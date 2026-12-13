@@ -79,6 +79,20 @@ ignore = [
     { id = "RUSTSEC-2026-0571", reason = "mmo-gameplay pins wasmtime with default-features = false (wasmtime-wasi-http disabled)." },
     { id = "RUSTSEC-2026-0572", reason = "mmo-gameplay pins wasmtime with default-features = false (component-model-async disabled)." },
     { id = "RUSTSEC-2026-0573", reason = "mmo-gameplay pins wasmtime with default-features = false (gc disabled) and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0633", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0634", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0635", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0636", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0637", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0638", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0639", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0640", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0641", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0642", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0643", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0646", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0647", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
+    { id = "RUSTSEC-2026-0648", reason = "mmo-gameplay pins wasmtime 49.0.5 with default-features = false and only executes trusted server-side scripts." },
 ]
 # If this is true, then cargo deny will use the git executable to fetch advisory database.
 # If this is false, then it uses a built-in git library.
