@@ -24,7 +24,7 @@ Authoritative invariants and guardrails for AI coding agents working in this rep
 ## 2. Hard Engineering Guardrails
 
 - **Never commit or push directly to `main`**: Work on a dedicated feature/fix branch, open a PR, and enable squash auto-merge.
-- **OpenSpec 2.0 Lifecycle**: Always scaffold new changes via `openspec new change "<change-name>"` (never hand-create `openspec/changes/<name>`). Active roadmap lives in [`openspec/ROADMAP.md`](openspec/ROADMAP.md).
+- **OpenSpec 2.0 Lifecycle**: Always scaffold new changes via `openspec new change "<change-name>"` (never hand-create `openspec/changes/<name>`). Active backlog is tracked in GitHub Issues (`gh issue list`).
 - **Zero-Warning Quality Gate**: All applicable formatting, `clippy -D warnings`, workspace/web tests, and `openspec validate --all` checks must pass before opening a PR.
 
 ---

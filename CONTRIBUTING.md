@@ -50,23 +50,34 @@ All non-trivial architectural enhancements and new features follow the 5-stage O
 
 ## 3. Local Development & Quality Gates
 
-Before opening a pull request, ensure all quality gates pass locally without warnings:
+For local full-stack playtesting (Director, Simulation Node, Gateway, and Vite Web Inspector):
 
 ```bash
-# 1. Code formatting
-cargo fmt --all -- --check
+./scripts/dev-local.sh asteroid   # or: village | both
+```
 
-# 2. Strict Clippy linter
+Before opening a pull request, run the path-aware quality gate script (see [`.agents/skills/quality-gates/SKILL.md`](.agents/skills/quality-gates/SKILL.md)):
+
+```bash
+./.agents/skills/quality-gates/scripts/check.sh
+```
+
+Or run individual gates manually:
+
+```bash
+# 1. Code formatting & strict Clippy linter
+cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 
-# 3. Full Rust test suite (all unit, property, and integration tests)
+# 2. Full Rust test suite (all unit, property, and integration tests)
 cargo test --workspace
 
-# 4. Web inspector unit tests & production bundle build (if web/ or client-wasm modified)
-npm --prefix web test -- --run
+# 3. Web inspector unit tests, production build & Playwright E2E (if web/ or client-wasm modified)
+npm --prefix web test
 npm --prefix web run build
+npm --prefix web run test:e2e
 
-# 5. OpenSpec 2.0 specification validation
+# 4. OpenSpec 2.0 specification validation
 openspec validate --all
 ```
 
