@@ -122,8 +122,6 @@ The network protocol operates across four transport mechanisms sharing the same 
 3. **Native QUIC UDP (Client, `8080/udp`)**: TLS 1.3 encryption with sub-millisecond datagram delivery.
 4. **Framed TCP (Bot Swarm & External Clients, `8080/tcp`)**: 8-byte header (`[0x4D, 0x4D]`, opcode `u16` LE, payload length `u32` LE).
 
-For connecting third-party engines such as Godot 4, see [`docs/GODOT_CLIENT_INTEGRATION.md`](docs/GODOT_CLIENT_INTEGRATION.md).
-
 ### Bit-Packing & Quantization
 To minimize network egress bandwidth:
 - **LEB128 Varints**: Entity IDs and field masks encoded with 7-bit variable-length chunks.
@@ -227,4 +225,4 @@ The storage tier separates high-frequency simulation state updates from relation
 | **Dual-Game K8s: Village RPG** | `kubectl kustomize k8s/overlays/game-village` / `kubectl apply -k ...` | Namespace `mmo-village`: shared `mmo-director`/`mmo-gateway`/`postgres`, `mmo-node` running `mmo-village-node`, `mmo-web` serving `village` mode | [`k8s/overlays/game-village/`](k8s/overlays/game-village/kustomization.yaml) |
 | **Dual-Game K8s: Asteroid Miners** | `kubectl kustomize k8s/overlays/game-asteroid` / `kubectl apply -k ...` | Namespace `mmo-asteroid`: shared `mmo-director`/`mmo-gateway`/`postgres`, `mmo-node` running `mmo-asteroid-node`, `mmo-web` serving `asteroid` mode | [`k8s/overlays/game-asteroid/`](k8s/overlays/game-asteroid/kustomization.yaml) |
 | **Cloud PoC & Flux GitOps** | `kubectl apply -k k8s/overlays/cloud` | `k8s/overlays/cloud/` + `k8s/flux-system/` with Let's Encrypt HTTPS ingress, `/cert-hash` routing, UDP `:4433`, WSS `:8443` | [`docs/CLOUD_POC_DEPLOYMENT.md`](docs/CLOUD_POC_DEPLOYMENT.md) |
-| **External Client & Godot SDKs** | `0x4D4D` Binary Framing | Custom native/Godot client connectivity, auth handshake, and `EntityDeltaBatch` decoding | [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md), [`docs/GODOT_CLIENT_INTEGRATION.md`](docs/GODOT_CLIENT_INTEGRATION.md) |
+| **External Client SDK** | `0x4D4D` Binary Framing | Custom native client connectivity, auth handshake, and `EntityDeltaBatch` decoding | [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md) |

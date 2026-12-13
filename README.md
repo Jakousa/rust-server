@@ -92,7 +92,7 @@ rust-server/
 │   └── client-wasm/     # Pure Rust WebAssembly leaf crate: zero-copy Float32Array render buffer, delta & voxel decoding
 ├── web/                 # Interactive 3D Web Client (Vite + Three.js), Village & Asteroid cartridges, Vitest + Playwright E2E
 ├── k8s/                 # Kubernetes manifests (base, local, cloud, game-village, game-asteroid, and Flux v2 GitOps)
-├── docs/                # Cloud PoC deployment, wire protocol SDK, Godot client integration, and architecture audits
+├── docs/                # Cloud PoC deployment, wire protocol SDK, and architecture audits
 ├── openspec/            # OpenSpec 2.0 capability specifications (openspec/specs/) and archived change history
 └── scripts/             # Cluster lifecycle, chaos failover testing, and deployment automation scripts
 ```
@@ -241,10 +241,9 @@ Each overlay configures `mmo-node`'s StatefulSet command (`exec mmo-village-node
 For public cloud VM sizing, firewall rules (`UDP 4433` WebTransport, `TCP 8443` WebSocket fallback, `TCP 8080` TCP ingress, `TCP 80/443/3000` web + `/cert-hash`), kernel UDP buffer tuning, `k8s/overlays/cloud/`, and Flux v2 GitOps (`k8s/flux-system/`), see:
 - [`docs/CLOUD_POC_DEPLOYMENT.md`](docs/CLOUD_POC_DEPLOYMENT.md)
 
-### 5. External Client SDK & Godot Integration
+### 5. External Client SDK
 Build external native or engine clients using the shared `0x4D4D` binary wire protocol, LEB128 varint delta decoding, and WebAssembly/SDK bindings:
 - **Wire Protocol & Client SDK Guide**: [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md)
-- **Godot Client Integration Guide**: [`docs/GODOT_CLIENT_INTEGRATION.md`](docs/GODOT_CLIENT_INTEGRATION.md)
 - **Browser WebAssembly Adapter**: [`crates/client-wasm`](crates/client-wasm)
 
 ### 6. Rust Workspace Build, Lint & Quality Gates
