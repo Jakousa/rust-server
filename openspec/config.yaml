@@ -23,13 +23,13 @@ rules:
     - "Preserve server-authoritative anti-cheat invariants (never trust client delta-time or coordinates), non-blocking 20 Hz tick hot paths, and lock-ordering discipline"
   tasks:
     - "Structure tasks to allow delegating self-contained implementations and test writing to local subagents where appropriate"
-    - "Include explicit verification steps (cargo fmt --all -- --check, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace, and openspec validate --all)"
+    - "Include explicit verification steps referencing .agents/skills/quality-gates/SKILL.md (./.agents/skills/quality-gates/scripts/check.sh and openspec validate --all)"
 
 operations:
   apply:
     guidance:
-      - "Run cargo fmt --all -- --check, cargo clippy --workspace --all-targets -- -D warnings, and targeted crate tests (cargo test -p <crate>) before marking implementation tasks complete"
-      - "If web/ or crates/client-wasm is modified, also run npm --prefix web test -- --run and npm --prefix web run build"
+      - "Run ./.agents/skills/quality-gates/scripts/check.sh (see .agents/skills/quality-gates/SKILL.md) and targeted crate tests (cargo test -p <crate>) before marking implementation tasks complete"
+      - "If web/ or crates/client-wasm is modified, also run npm --prefix web test, npm --prefix web run build, and WASM clippy"
   archive:
     guidance:
       - "Always sync delta specs to openspec/specs/ and verify openspec validate --all passes with zero errors and zero warnings before finishing archive"

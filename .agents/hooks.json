@@ -1,0 +1,16 @@
+{
+  "repo-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/guard-repo.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

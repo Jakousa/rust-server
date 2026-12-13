@@ -1,63 +1,53 @@
 # Engineering & Agent Architecture Guidelines (`AGENTS.md`)
 
-This document serves as the authoritative operational manual and architectural constraint guide for all AI coding agents working on this codebase.
+Authoritative invariants and guardrails for AI coding agents working in this repository. Detailed procedures live in [`.agents/skills/`](.agents/skills/).
 
 ---
 
 ## 1. Prime Directive: Unopinionated, Genre-Agnostic MMO Engine
 
 1. **Zero Game-Specific Assumptions in Core**:
-   * The core engine crates:
-     - [`crates/core`](crates/core) (`mmo-core`)
-     - [`crates/node`](crates/node) (`mmo-node`)
-     - [`crates/schema`](crates/schema) (`mmo-schema`)
-     - [`crates/storage`](crates/storage) (`mmo-storage`)
-     - [`crates/gateway`](crates/gateway) (`mmo-gateway`)
-     - [`crates/director`](crates/director) (`mmo-director`)
-   * MUST remain strictly **genre-agnostic, unopinionated, and mathematically generalized**.
-   * DO NOT hardcode fantasy RPG mechanics, space flight rules, survival crafting formulas, or voxel sandbox block arrays into core primitives.
+   - Core crates (`crates/core`, `crates/node`, `crates/schema`, `crates/storage`, `crates/gateway`, `crates/director`) MUST remain strictly **genre-agnostic, unopinionated, and mathematically generalized**.
+   - DO NOT hardcode fantasy RPG mechanics, space flight rules, survival crafting formulas, or voxel block arrays into core primitives.
 
 2. **Decoupled Plugin & Leaf-Crate Architecture**:
-   * ALL game-specific, genre-specific, and design-specific mechanics belong in:
-     - [`crates/gameplay`](crates/gameplay) (`mmo-gameplay`) via the [`GameplayPlugin`](crates/core/src/plugin.rs) trait, OR
-     - Dedicated modular extension crates under `crates/plugins/*` (e.g. [`crates/plugins/voxel`](crates/plugins/voxel) / `mmo-plugin-voxel`).
-   * Plugins hook into the simulation tick via typed event queues, veto hooks, dynamic component stores, and modular packet handlers.
-   * Client-specific crates ([`crates/client-wasm`](crates/client-wasm)) and browser assets ([`web/`](web/)) are strict leaf packages. Core server crates must never depend on `mmo-client-wasm` or WASM browser bindings.
+   - ALL game-specific mechanics belong in [`crates/gameplay`](crates/gameplay) (`GameplayPlugin`) or modular extension crates under `crates/plugins/*` (e.g., [`crates/plugins/voxel`](crates/plugins/voxel)).
+   - [`crates/client-wasm`](crates/client-wasm) and [`web/`](web/) are strict leaf packages. Core server crates must never depend on `mmo-client-wasm` or WASM browser bindings.
 
 3. **Core Primitives Are Generalized Substrates**:
-   * Spatial indexing uses generalized 3D bounding boxes, collision traits, navgrids, and octree spatial domains.
-   * Actions use generalized `TimedAction` state machines with interruption triggers.
-   * Persistence uses generic containers with 64-bit GUIDs, access control policies, and 2PC transfer coordinators.
-   * World persistence uses generalized spatial sectors, heightmaps, and dynamic entity/prefab instances.
+   - Spatial indexing uses generalized 3D AABBs, `CollisionWorld` traits, navgrids, and octree domains.
+   - Actions use generalized `TimedAction` state machines with interruption triggers.
+   - Persistence uses generic 64-bit GUID containers, access control policies, and 2PC transfer coordinators.
 
 ---
 
-## 2. Local Subagent Integration
+## 2. Hard Engineering Guardrails
 
-To preserve cloud model context and conserve API tokens, agents should utilize available local models or specialized subagents whenever configured in the environment.
-
-### What to Delegate to Subagents
-* **Boilerplate & Structs**: Writing field definitions, getters, conversion traits (`From`/`Into`), and builders.
-* **Codecs & Serializers**: Binary encoding/decoding implementations and packet match arms.
-* **Database Queries**: SQL repository methods and migration scripts.
-* **Unit & Property Tests**: Writing comprehensive edge-case test suites, boundary tests, and mutation-killing tests.
-
-Keep the primary orchestrator focused on system architecture, OpenSpec planning, cross-crate integration, and quality gate verification.
+- **Never commit or push directly to `main`**: Work on a dedicated feature/fix branch, open a PR, and enable squash auto-merge.
+- **OpenSpec 2.0 Lifecycle**: Always scaffold new changes via `openspec new change "<change-name>"` (never hand-create `openspec/changes/<name>`). Active roadmap lives in [`openspec/ROADMAP.md`](openspec/ROADMAP.md).
+- **Zero-Warning Quality Gate**: All applicable formatting, `clippy -D warnings`, workspace/web tests, and `openspec validate --all` checks must pass before opening a PR.
 
 ---
 
-## 3. Engineering Workflows & Quality Gates
+## 3. Subagent Delegation
 
-1. **Master Roadmap & OpenSpec 2.0 Lifecycle (`openspec/ROADMAP.md`)**:
-   * The repository maintains its active focus and upcoming initiatives in [`openspec/ROADMAP.md`](openspec/ROADMAP.md), with all completed changes archived under [`openspec/changes/archive/`](openspec/changes/archive/) and durable capability specifications under [`openspec/specs/`](openspec/specs/).
-   * The standalone OpenSpec 2.0 CLI (`openspec`) is installed and configured with project rules in [`openspec/config.yaml`](openspec/config.yaml).
-   * Always scaffold new changes via `openspec new change "<change-name>"` (using [`openspec-propose`](.agents/skills/openspec-propose/SKILL.md) or [`openspec-pro-workflow`](.agents/skills/openspec-pro-workflow/SKILL.md)). Never hand-create `openspec/changes/<name>` directories without CLI metadata.
-   * Execute implementation tasks via [`openspec-apply-change`](.agents/skills/openspec-apply-change/SKILL.md), verify coherence via [`openspec-verify-change`](.agents/skills/openspec-verify-change/SKILL.md), and sync specs + archive completed changes via [`openspec-archive-change`](.agents/skills/openspec-archive-change/SKILL.md).
+Delegate self-contained boilerplate (structs, `From`/`Into`, builders), binary codecs/match arms, SQL queries/migrations, and unit/property test suites to subagents when available. Keep the primary orchestrator focused on architecture, OpenSpec planning, cross-crate integration, and quality gate verification.
 
-2. **Strict CI Quality Gates**:
-   * Rust formatting: `cargo fmt --all -- --check`
-   * Strict Rust linter: `cargo clippy --workspace --all-targets -- -D warnings` (zero warnings allowed)
-   * Workspace test suite: `cargo test --workspace`
-   * Web frontend tests & build (when modifying `web/` or `crates/client-wasm`): `npm --prefix web test -- --run` and `npm --prefix web run build`
-   * OpenSpec specification validation: `openspec validate --all` (zero errors or warnings allowed)
-   * Never commit directly to `main`. Create a feature branch, open a PR, and enable auto-merge with squash.
+---
+
+## 4. Workspace Skills Index
+
+Load the relevant skill from `.agents/skills/` when performing these workflows:
+
+| Skill | When to Load |
+| :--- | :--- |
+| [`quality-gates`](.agents/skills/quality-gates/SKILL.md) | Before opening a PR or verifying CI checks (Rust, WASM, Web, K8s, OpenSpec) |
+| [`git-pr-workflow`](.agents/skills/git-pr-workflow/SKILL.md) | Branching, conventional commits, `gh pr create`, and squash auto-merge |
+| [`code-review`](.agents/skills/code-review/SKILL.md) | Reviewing PRs, diffs, or OpenSpec architectural proposals |
+| [`rust-testing-and-debugging`](.agents/skills/rust-testing-and-debugging/SKILL.md) | Targeted tests, Postgres storage tests, `llvm-cov`, and `cargo-mutants` |
+| [`k8s-cluster-ops`](.agents/skills/k8s-cluster-ops/SKILL.md) | Local `k3d` cluster, Kustomize overlay validation, load/chaos testing |
+| [`web-and-wasm-dev`](.agents/skills/web-and-wasm-dev/SKILL.md) | `web/` Three.js client, `mmo-client-wasm`, local playtesting, Playwright E2E |
+| [`gameplay-plugin-authoring`](.agents/skills/gameplay-plugin-authoring/SKILL.md) | Adding `GameplayPlugin` modules, `module_id`s, ECS components, or `crates/plugins/*` |
+| [`wire-protocol-and-schema`](.agents/skills/wire-protocol-and-schema/SKILL.md) | Evolving `crates/schema` (`0x4D4D` framing, quantizers, `client-wasm` sync) |
+| [`openspec-propose`](.agents/skills/openspec-propose/SKILL.md) / [`openspec-pro-workflow`](.agents/skills/openspec-pro-workflow/SKILL.md) | Proposing new OpenSpec changes (and Pro architectural review) |
+| [`openspec-apply-change`](.agents/skills/openspec-apply-change/SKILL.md) / [`openspec-verify-change`](.agents/skills/openspec-verify-change/SKILL.md) / [`openspec-archive-change`](.agents/skills/openspec-archive-change/SKILL.md) | Implementing, verifying, and archiving OpenSpec changes |
