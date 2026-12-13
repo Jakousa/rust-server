@@ -50,13 +50,13 @@ flowchart TD
 
 ### Stage 2: Pro Subagent Architectural Review
 
-1. Spawn an independent architecture reviewer subagent using `invoke_subagent`:
+1. Spawn an independent architecture reviewer subagent using `invoke_subagent` following the criteria in [`code-review`](../code-review/SKILL.md):
    ```json
    {
      "TypeName": "self",
      "Role": "Architecture Reviewer",
      "Model": "pro",
-     "Prompt": "Please conduct a rigorous architectural and code review of the newly drafted OpenSpec change for <change-name>.\n\nChange directory: openspec/changes/<change-name>\nFiles to examine:\n- proposal.md\n- specs/.../spec.md\n- design.md\n- tasks.md\n\nRelevant codebase files: ...\n\nEvaluate:\n1. Genre-Agnostic Core & Zero Server Pollution Invariants\n2. Concurrency, Lock Ordering, Race Conditions & Deadlocks\n3. Security, Server-Authoritative Anti-Cheat & Malformed Input Bounds\n4. Edge Cases, Failover & Task Verification Feasibility\n\nProvide a structured report with:\n- Summary of Findings\n- Critical Architectural Assessment\n- Concrete Recommendations / Adjustments\n- Final Verdict (APPROVED or APPROVED WITH MINOR ADJUSTMENTS)"
+     "Prompt": "Please conduct a rigorous architectural and code review of the newly drafted OpenSpec change for <change-name> using the .agents/skills/code-review/SKILL.md checklist.\n\nChange directory: openspec/changes/<change-name>\nFiles to examine:\n- proposal.md\n- specs/.../spec.md\n- design.md\n- tasks.md\n\nRelevant codebase files: ...\n\nReport findings under Summary, Critical Findings, Recommendations, and Verdict."
    }
    ```
 2. Wait for the subagent to report its findings without polling.
@@ -75,14 +75,11 @@ flowchart TD
 
 1. Implement tasks sequentially according to `tasks.md` (or via [`openspec-apply-change`](../openspec-apply-change/SKILL.md)).
 2. Keep edits focused and delegate self-contained boilerplate, codecs, SQL queries, and unit tests to subagents where appropriate.
-3. Verify every module incrementally:
-   - Unit & integration tests: `cargo test -p <crate-name>`
-   - Property tests: `cargo test -p <crate-name> --test <test_name>`
-   - Web frontend tests (if `web/` or `crates/client-wasm` touched): `npm --prefix web test -- --run` and `npm --prefix web run build`
-4. Run full workspace quality gates:
-   - Formatting: `cargo fmt --all -- --check`
-   - Strict linter checks: `cargo clippy --workspace --all-targets -- -D warnings`
-   - Full test suite: `cargo test --workspace`
+3. Verify every module incrementally (see [`rust-testing-and-debugging`](../rust-testing-and-debugging/SKILL.md) and [`web-and-wasm-dev`](../web-and-wasm-dev/SKILL.md)).
+4. Run all applicable CI quality gates via [`quality-gates`](../quality-gates/SKILL.md):
+   ```bash
+   ./.agents/skills/quality-gates/scripts/check.sh
+   ```
 5. Mark completed tasks `- [x]` in `tasks.md`.
 
 ---
@@ -94,19 +91,6 @@ flowchart TD
    ```bash
    openspec validate --all
    ```
-3. For infrastructure or Kubernetes changes, optionally validate on the local cluster:
-   - `./scripts/cluster.sh all` or `kubectl kustomize k8s/overlays/cloud`
-4. Commit and push on a dedicated feature branch (`feat/<change-name>` or `fix/<change-name>`):
-   ```bash
-   git add -A
-   git commit -m "feat(<scope>): <description>"
-   git push -u origin feat/<change-name>
-   ```
-5. Create Pull Request and enable Auto-Merge:
-   - `main` strictly requires PRs and green CI before merging. **Never push directly to `main`**.
-   - Create PR and enable squash auto-merge:
-     ```bash
-     gh pr create --title "feat(<scope>): <description>" --body "<summary>" --base main
-     gh pr merge <pr_number> --auto --squash
-     ```
-6. Report the completion summary with clickable file links and PR merge status.
+3. For infrastructure or Kubernetes changes, optionally validate on the local cluster (see [`k8s-cluster-ops`](../k8s-cluster-ops/SKILL.md)).
+4. Branch, commit, push, open a Pull Request, and enable squash auto-merge following [`git-pr-workflow`](../git-pr-workflow/SKILL.md).
+5. Report the completion summary with clickable file links and PR merge status.
