@@ -7,6 +7,7 @@ const HUD_PANEL_SELECTORS = [
   ".debug-panel",
   "#controls-hint",
   "#village-hud .inventory-panel",
+  "#village-chat-panel",
   "#target-panel",
   "#asteroid-hud .ship-status-panel",
   "#asteroid-hud .cargo-vault-panel",
@@ -274,6 +275,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await page.waitForTimeout(300);
     await assertWebGLCanvasReady(page);
     await expect(page.locator("#asteroid-hud")).toBeVisible();
+    await expect(page.locator("#asteroid-reticle")).toBeVisible();
     await expect(page.locator("#village-hud")).toBeHidden();
     await expect(page.locator("#btn-mode-asteroid")).toHaveClass(/active/);
     await expect(page.locator("#btn-mode-village")).not.toHaveClass(/active/);
@@ -285,12 +287,24 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await page.waitForTimeout(300);
     await assertWebGLCanvasReady(page);
     await expect(page.locator("#village-hud")).toBeVisible();
+    await expect(page.locator("#village-chat-panel")).toBeVisible();
     await expect(page.locator("#asteroid-hud")).toBeHidden();
     await expect(page.locator("#btn-mode-village")).toHaveClass(/active/);
     await expect(page.locator("#btn-mode-asteroid")).not.toHaveClass(/active/);
     await expect(page.locator("#controls-hint-title")).toContainText("Village");
     expect(await page.inputValue("#gateway-url")).toMatch(/:4433$/);
     await assertNoOverlappingHudPanels(page, "village");
+
+    // Verify Village proximity chat and /shout command
+    await page.fill("#village-chat-input", "Hello neighbors");
+    await page.click("#btn-village-chat-send");
+    await expect(page.locator("#village-chat-messages")).toContainText("[NEARBY]");
+    await expect(page.locator("#village-chat-messages")).toContainText("Hello neighbors");
+
+    await page.fill("#village-chat-input", "/shout Hear ye, village!");
+    await page.click("#btn-village-chat-send");
+    await expect(page.locator("#village-chat-messages")).toContainText("[SHOUT]");
+    await expect(page.locator("#village-chat-messages")).toContainText("Hear ye, village!");
 
     expect(pageErrors).toEqual([]);
     expect(unexpectedConsoleErrors).toEqual([]);
@@ -309,6 +323,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     // Switch Village -> Asteroid
     await page.click("#btn-mode-asteroid");
     await expect(page.locator("#asteroid-hud")).toBeVisible();
+    await expect(page.locator("#asteroid-reticle")).toBeVisible();
     await expect(page.locator("#village-hud")).toBeHidden();
     await expect(page.locator("#btn-mode-asteroid")).toHaveClass(/active/);
     await expect(page.locator("#btn-mode-village")).not.toHaveClass(/active/);
@@ -320,6 +335,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     // Switch Asteroid -> Village
     await page.click("#btn-mode-village");
     await expect(page.locator("#village-hud")).toBeVisible();
+    await expect(page.locator("#village-chat-panel")).toBeVisible();
     await expect(page.locator("#asteroid-hud")).toBeHidden();
     await expect(page.locator("#btn-mode-village")).toHaveClass(/active/);
     await expect(page.locator("#btn-mode-asteroid")).not.toHaveClass(/active/);

@@ -78,6 +78,12 @@ export class PlayerControls {
     this.onCastCallback = callback;
   }
 
+  clearKeys() {
+    for (const k of Object.keys(this.keys)) {
+      this.keys[k] = false;
+    }
+  }
+
   /**
    * Advances player position based on active keys and delta time.
    */

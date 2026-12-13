@@ -155,7 +155,10 @@ export class AsteroidRenderer {
     this.voxelHighlightMesh.userData.preserveWireframe = true;
     this.scene.add(this.voxelHighlightMesh);
 
-    // Orbit camera state around the active ship
+    // Camera mode & cockpit/orbit state around the active ship
+    this.cameraMode = "cockpit";
+    this.cockpitLookYaw = 0.0;
+    this.cockpitLookPitch = 0.0;
     this.orbitYaw = 0.0;
     this.orbitPitch = 0.32;
     this.orbitDistance = 20.0;
@@ -163,18 +166,26 @@ export class AsteroidRenderer {
     this.previousPointerPosition = { x: 0, y: 0 };
     this._lastShipYaw = null;
 
+    const aspect =
+      typeof window !== "undefined" && window.innerHeight > 0
+        ? window.innerWidth / window.innerHeight
+        : 16 / 9;
+    this.camera = new THREE.PerspectiveCamera(65, aspect, 0.05, 1200);
+    this.camera.position.set(0, 10, 28);
+    this.camera.lookAt(0, 0, 0);
+    if (this.camera) {
+      this.scene.add(this.camera);
+    }
+
+    this.cockpitRig = this.createCockpitRig();
+    if (this.cockpitRig && this.camera) {
+      this.cockpitRig.visible = this.cameraMode === "cockpit";
+      this.camera.add(this.cockpitRig);
+    }
+
     if (typeof window === "undefined" || !containerElement) {
       return;
     }
-
-    this.camera = new THREE.PerspectiveCamera(
-      65,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      1200
-    );
-    this.camera.position.set(0, 10, 28);
-    this.camera.lookAt(0, 0, 0);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -555,14 +566,29 @@ export class AsteroidRenderer {
       this.previousPointerPosition = { x: e.clientX, y: e.clientY };
 
       const sensitivity = 0.005;
-      this.orbitYaw += dx * sensitivity;
-      this.orbitPitch -= dy * sensitivity;
-      this.orbitPitch = Math.max(-1.4, Math.min(1.4, this.orbitPitch));
+      if (this.cameraMode === "cockpit") {
+        this.cockpitLookYaw = Math.max(
+          -0.85,
+          Math.min(0.85, this.cockpitLookYaw - dx * sensitivity)
+        );
+        this.cockpitLookPitch = Math.max(
+          -0.55,
+          Math.min(0.55, this.cockpitLookPitch - dy * sensitivity)
+        );
+      } else {
+        this.orbitYaw += dx * sensitivity;
+        this.orbitPitch -= dy * sensitivity;
+        this.orbitPitch = Math.max(-1.4, Math.min(1.4, this.orbitPitch));
+      }
     });
 
     const stopDrag = (e) => {
       if (this.isDragging) {
         this.isDragging = false;
+        if (this.cameraMode === "cockpit") {
+          this.cockpitLookYaw = 0.0;
+          this.cockpitLookPitch = 0.0;
+        }
         try {
           if (e && e.pointerId) canvas.releasePointerCapture(e.pointerId);
         } catch (_) {}
@@ -579,7 +605,9 @@ export class AsteroidRenderer {
           return;
         }
         e.preventDefault();
-        this.orbitDistance = Math.max(6.0, Math.min(75.0, this.orbitDistance + e.deltaY * 0.03));
+        if (this.cameraMode === "orbit") {
+          this.orbitDistance = Math.max(6.0, Math.min(75.0, this.orbitDistance + e.deltaY * 0.03));
+        }
       },
       { passive: false }
     );
@@ -940,6 +968,8 @@ export class AsteroidRenderer {
         this.applyShipShininess(group, stateFlags);
       }
 
+      group.userData.isLocal = isLocal;
+      group.visible = !(isLocal && this.cameraMode === "cockpit");
       group.position.set(x, y, z);
       group.rotation.y = yaw;
       group.rotation.x = -pitch;
@@ -1242,6 +1272,174 @@ export class AsteroidRenderer {
   }
 
   /**
+   * Builds the first-person cockpit canopy frame, dashboard cowling, instrument bars,
+   * and forward nose/weapon cowling tips attached to the camera.
+   */
+  createCockpitRig() {
+    const rig = new THREE.Group();
+    rig.name = "cockpitRig";
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      metalness: 0.82,
+      roughness: 0.34,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.75,
+      roughness: 0.42,
+    });
+    const cyanGlowMat = new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+      metalness: 0.3,
+    });
+    const amberGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+      metalness: 0.3,
+    });
+    const reticleMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+    });
+
+    // Lower angled metallic dashboard cowling
+    const dashGeo = new THREE.BoxGeometry(0.92, 0.16, 0.34);
+    const dashMesh = new THREE.Mesh(dashGeo, frameMat);
+    dashMesh.position.set(0, -0.34, -0.58);
+    dashMesh.rotation.x = 0.28;
+    rig.add(dashMesh);
+
+    const dashRimGeo = new THREE.BoxGeometry(0.96, 0.03, 0.06);
+    const dashRimMesh = new THREE.Mesh(dashRimGeo, trimMat);
+    dashRimMesh.position.set(0, -0.26, -0.44);
+    dashRimMesh.rotation.x = 0.28;
+    rig.add(dashRimMesh);
+
+    // Subtle emissive cyan/amber instrument bars
+    const leftBarGeo = new THREE.BoxGeometry(0.22, 0.014, 0.02);
+    const leftBar = new THREE.Mesh(leftBarGeo, cyanGlowMat);
+    leftBar.position.set(-0.24, -0.255, -0.49);
+    leftBar.rotation.x = 0.28;
+    rig.add(leftBar);
+
+    const centerBarGeo = new THREE.BoxGeometry(0.18, 0.012, 0.02);
+    const centerBar = new THREE.Mesh(centerBarGeo, cyanGlowMat);
+    centerBar.position.set(0, -0.252, -0.485);
+    centerBar.rotation.x = 0.28;
+    rig.add(centerBar);
+
+    const rightBarGeo = new THREE.BoxGeometry(0.22, 0.014, 0.02);
+    const rightBar = new THREE.Mesh(rightBarGeo, amberGlowMat);
+    rightBar.position.set(0.24, -0.255, -0.49);
+    rightBar.rotation.x = 0.28;
+    rig.add(rightBar);
+
+    // Subtle center targeting ring
+    const ringGeo = new THREE.RingGeometry(0.052, 0.058, 32);
+    const ringMesh = new THREE.Mesh(ringGeo, reticleMat);
+    ringMesh.position.set(0, 0.0, -0.85);
+    rig.add(ringMesh);
+
+    // Left & right angled canopy frame struts (center 70%+ viewport unobstructed)
+    const strutGeo = new THREE.BoxGeometry(0.042, 0.82, 0.05);
+    const leftStrut = new THREE.Mesh(strutGeo, frameMat);
+    leftStrut.position.set(-0.56, 0.03, -0.54);
+    leftStrut.rotation.set(0.18, 0, -0.32);
+    rig.add(leftStrut);
+
+    const rightStrut = new THREE.Mesh(strutGeo, frameMat);
+    rightStrut.position.set(0.56, 0.03, -0.54);
+    rightStrut.rotation.set(0.18, 0, 0.32);
+    rig.add(rightStrut);
+
+    // Upper canopy brow arch
+    const browGeo = new THREE.BoxGeometry(0.9, 0.045, 0.06);
+    const browMesh = new THREE.Mesh(browGeo, frameMat);
+    browMesh.position.set(0, 0.38, -0.52);
+    browMesh.rotation.x = -0.22;
+    rig.add(browMesh);
+
+    const browWingGeo = new THREE.BoxGeometry(0.26, 0.04, 0.05);
+    const leftBrowWing = new THREE.Mesh(browWingGeo, trimMat);
+    leftBrowWing.position.set(-0.44, 0.34, -0.53);
+    leftBrowWing.rotation.set(-0.2, 0, 0.28);
+    rig.add(leftBrowWing);
+
+    const rightBrowWing = new THREE.Mesh(browWingGeo, trimMat);
+    rightBrowWing.position.set(0.44, 0.34, -0.53);
+    rightBrowWing.rotation.set(-0.2, 0, -0.28);
+    rig.add(rightBrowWing);
+
+    // Left & right forward weapon/nose cowling tips peeking at lower edges
+    const noseTipGeo = new THREE.BoxGeometry(0.14, 0.08, 0.58);
+    const barrelGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.24, 8);
+    barrelGeo.rotateX(Math.PI / 2);
+
+    for (const side of [-1, 1]) {
+      const noseTip = new THREE.Mesh(noseTipGeo, trimMat);
+      noseTip.position.set(side * 0.55, -0.3, -1.35);
+      noseTip.rotation.y = side * -0.08;
+      rig.add(noseTip);
+
+      const barrel = new THREE.Mesh(barrelGeo, cyanGlowMat);
+      barrel.position.set(side * 0.55, -0.28, -1.64);
+      rig.add(barrel);
+    }
+
+    return rig;
+  }
+
+  /**
+   * Switches between "cockpit" (first-person) and "orbit" (third-person) camera modes.
+   */
+  setCameraMode(mode) {
+    if (mode !== "cockpit" && mode !== "orbit") return;
+    this.cameraMode = mode;
+    this.cockpitLookYaw = 0.0;
+    this.cockpitLookPitch = 0.0;
+    if (this.cockpitRig) {
+      this.cockpitRig.visible = mode === "cockpit";
+    }
+    for (const mesh of this.entities.values()) {
+      if (mesh.userData?.isLocal) {
+        mesh.visible = mode !== "cockpit";
+      }
+    }
+  }
+
+  /**
+   * Computes world-space left and right forward weapon hardpoint origins for the ship.
+   */
+  getCockpitWeaponOrigins(shipPos, shipYaw = 0, shipPitch = 0, shipBank = 0) {
+    const px = shipPos?.x ?? 0;
+    const py = shipPos?.y ?? 0;
+    const pz = shipPos?.z ?? 0;
+    const yaw = Number.isFinite(shipYaw) ? shipYaw : (this._lastShipYaw ?? Math.PI);
+    const pitch = Number(shipPitch) || 0;
+    const bank = Number(shipBank) || 0;
+
+    const shipQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(-pitch, yaw, bank, "YXZ")
+    );
+    const leftOrigin = new THREE.Vector3(-0.62, -0.24, 1.15)
+      .applyQuaternion(shipQuat)
+      .add(new THREE.Vector3(px, py, pz));
+    const rightOrigin = new THREE.Vector3(0.62, -0.24, 1.15)
+      .applyQuaternion(shipQuat)
+      .add(new THREE.Vector3(px, py, pz));
+
+    return [leftOrigin, rightOrigin];
+  }
+
+  /**
    * Immediately aligns the orbit camera directly behind the ship's current nose heading.
    */
   alignCameraBehindShip(shipYaw, shipPitch = 0.0) {
@@ -1249,13 +1447,15 @@ export class AsteroidRenderer {
     this.orbitYaw = shipYaw + Math.PI;
     this.orbitPitch = Math.max(-1.2, Math.min(1.2, 0.28 - (Number(shipPitch) || 0) * 0.4));
     this._lastShipYaw = shipYaw;
+    this.cockpitLookYaw = 0.0;
+    this.cockpitLookPitch = 0.0;
   }
 
   /**
-   * Follows the player ship in 3D with interactive spherical orbit camera.
+   * Follows the player ship in 3D in either first-person cockpit mode or interactive spherical orbit mode.
    * Gently tracks heading changes when the ship rotates unless the player is dragging.
    */
-  updateCamera(targetPos, shipYaw = null) {
+  updateCamera(targetPos, shipYaw = null, shipPitch = 0.0, shipBank = 0.0) {
     if (!targetPos) return;
 
     if (this.aoiRing) {
@@ -1277,6 +1477,31 @@ export class AsteroidRenderer {
     }
 
     if (!this.camera) return;
+
+    if (this.cameraMode === "cockpit") {
+      const yaw = Number.isFinite(shipYaw) ? shipYaw : (this._lastShipYaw ?? Math.PI);
+      const pitch = Number(shipPitch) || 0;
+      const bank = Number(shipBank) || 0;
+
+      const shipEuler = (this._camTmpEuler ??= new THREE.Euler(0, 0, 0, "YXZ"));
+      shipEuler.set(-pitch, yaw, bank, "YXZ");
+      const shipQuat = (this._camTmpQuat ??= new THREE.Quaternion()).setFromEuler(shipEuler);
+
+      const seatOffset = (this._camTmpOffset ??= new THREE.Vector3()).set(0, 0.42, 0.25);
+      seatOffset.applyQuaternion(shipQuat);
+      this.camera.position.set(
+        targetPos.x + seatOffset.x,
+        targetPos.y + seatOffset.y,
+        targetPos.z + seatOffset.z
+      );
+
+      const lookEuler = (this._camLookEuler ??= new THREE.Euler(0, 0, 0, "YXZ"));
+      lookEuler.set(this.cockpitLookPitch, Math.PI + this.cockpitLookYaw, 0, "YXZ");
+      const lookQuat = (this._camLookQuat ??= new THREE.Quaternion()).setFromEuler(lookEuler);
+
+      this.camera.quaternion.copy(shipQuat).multiply(lookQuat);
+      return;
+    }
 
     const cosPitch = Math.cos(this.orbitPitch);
     const sinPitch = Math.sin(this.orbitPitch);
@@ -1453,6 +1678,11 @@ export class AsteroidRenderer {
     this.clear();
     if (typeof window !== "undefined" && this._onResizeBound) {
       window.removeEventListener("resize", this._onResizeBound);
+    }
+    if (this.cockpitRig) {
+      this.camera?.remove?.(this.cockpitRig);
+      disposeHierarchy(this.cockpitRig);
+      this.cockpitRig = null;
     }
     disposeHierarchy(this.scene);
     this.voxelMaterial?.dispose?.();

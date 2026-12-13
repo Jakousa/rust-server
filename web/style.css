@@ -1728,6 +1728,180 @@ kbd {
   color: #e9d5ff;
 }
 
+/* Village Chat HUD Panel (Bottom-Center) */
+.village-hud-container .village-chat-panel {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 680px));
+  min-width: 300px;
+  pointer-events: auto;
+  z-index: 16;
+  padding: 10px 12px;
+  margin-bottom: 0;
+}
+
+.chat-hint-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.village-chat-messages {
+  max-height: 130px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-right: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.chat-msg {
+  word-break: break-word;
+  color: var(--text-primary);
+}
+
+.chat-msg-system {
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: 11px;
+}
+
+.chat-badge-proximity {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-right: 5px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.chat-badge-shout {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-right: 5px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.chat-sender {
+  font-weight: 600;
+  color: #e2e8f0;
+  margin-right: 4px;
+}
+
+.chat-text {
+  color: var(--text-secondary);
+}
+
+#village-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#village-chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(8, 13, 24, 0.78);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+#village-chat-input:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+}
+
+#btn-village-chat-send {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 11.5px;
+}
+
+/* Asteroid Cockpit Reticle */
+#asteroid-reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.reticle-ring {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.12);
+}
+
+.reticle-tick {
+  position: absolute;
+  background: rgba(125, 211, 252, 0.62);
+}
+
+.reticle-tick-top {
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 6px;
+  transform: translateX(-50%);
+}
+
+.reticle-tick-bottom {
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  height: 6px;
+  transform: translateX(-50%);
+}
+
+.reticle-tick-left {
+  left: 0;
+  top: 50%;
+  width: 6px;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.reticle-tick-right {
+  right: 0;
+  top: 50%;
+  width: 6px;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.reticle-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(224, 242, 254, 0.78);
+  transform: translate(-50%, -50%);
+}
+
 /* Responsive Zero-Overlap HUD Rules */
 @media (max-width: 1180px) {
   .game-mode-switcher {

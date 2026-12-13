@@ -693,6 +693,13 @@ impl AoiManager {
         self.guid_to_session.get(&player_guid).copied()
     }
 
+    /// Iterates over all active `(session_id, player_guid)` observer pairs.
+    pub fn iter_observers(&self) -> impl Iterator<Item = (u64, Guid)> + '_ {
+        self.observers
+            .iter()
+            .map(|(&session_id, observer)| (session_id, observer.player_guid))
+    }
+
     /// Returns the number of registered observers.
     pub fn observer_count(&self) -> usize {
         self.observers.len()

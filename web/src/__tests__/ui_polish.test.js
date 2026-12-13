@@ -13,7 +13,33 @@ function createMockElement(id = "", className = "") {
     title: "",
     value: "",
     disabled: false,
+    scrollTop: 0,
+    scrollHeight: 120,
+    _listeners: {},
     _innerHTML: "",
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    addEventListener(type, fn) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of this._listeners[type] || []) {
+        fn(event);
+      }
+    },
+    focus: vi.fn(() => {
+      if (globalThis.document) globalThis.document.activeElement = el;
+      el.dispatch("focus");
+    }),
+    blur: vi.fn(() => {
+      if (globalThis.document && globalThis.document.activeElement === el) {
+        globalThis.document.activeElement = null;
+      }
+      el.dispatch("blur");
+    }),
     get innerHTML() {
       return this._innerHTML;
     },
@@ -265,5 +291,131 @@ describe("PlayerControls Editable Input Isolation", () => {
     // Space outside editable inputs triggers cast normally
     controls.setKeyState({ key: " ", code: "Space", target: { tagName: "CANVAS" } }, true);
     expect(castSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("UIController Village Chat HUD", () => {
+  let elements;
+
+  beforeEach(() => {
+    elements = new Map();
+    elements.set("village-chat-panel", createMockElement("village-chat-panel", "hud-panel village-chat-panel"));
+    elements.set("village-chat-messages", createMockElement("village-chat-messages", "village-chat-messages"));
+    elements.set("village-chat-form", createMockElement("village-chat-form", "village-chat-form"));
+    elements.set("village-chat-input", createMockElement("village-chat-input"));
+    elements.set("btn-village-chat-send", createMockElement("btn-village-chat-send"));
+
+    globalThis.document = {
+      activeElement: null,
+      getElementById(id) {
+        return elements.has(id) ? elements.get(id) : null;
+      },
+      createElement() {
+        return createMockElement();
+      },
+    };
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders proximity and shout messages safely via textContent and caps history at 80", () => {
+    const ui = new UIController();
+    const list = document.getElementById("village-chat-messages");
+
+    ui.appendVillageChatMessage(
+      {
+        sender_guid: "42",
+        sender_name: "Alden",
+        channel: "proximity",
+        text: '<img src=x onerror="alert(1)">Hello square!',
+      },
+      "42"
+    );
+
+    expect(list.children.length).toBe(1);
+    const firstMsg = list.children[0];
+    expect(firstMsg._innerHTML).toBe("");
+    expect(firstMsg.children[0].className).toBe("chat-badge-proximity");
+    expect(firstMsg.children[0].textContent).toBe("[NEARBY]");
+    expect(firstMsg.children[1].className).toBe("chat-sender");
+    expect(firstMsg.children[1].textContent).toBe("You (Alden):");
+    expect(firstMsg.children[2].className).toBe("chat-text");
+    expect(firstMsg.children[2].textContent).toBe('<img src=x onerror="alert(1)">Hello square!');
+    expect(firstMsg.children[2]._innerHTML).toBe("");
+
+    ui.appendVillageChatMessage(
+      {
+        sender_guid: "99",
+        sender_name: "<script>bad</script>",
+        channel: "shout",
+        text: "Barter at the well!",
+      },
+      "42"
+    );
+
+    expect(list.children.length).toBe(2);
+    const secondMsg = list.children[1];
+    expect(secondMsg.children[0].className).toBe("chat-badge-shout");
+    expect(secondMsg.children[0].textContent).toBe("[SHOUT]");
+    expect(secondMsg.children[1].textContent).toBe("<script>bad</script>:");
+    expect(secondMsg.children[1]._innerHTML).toBe("");
+    expect(secondMsg.children[2].textContent).toBe("Barter at the well!");
+    expect(list.scrollTop).toBe(list.scrollHeight);
+
+    for (let i = 0; i < 85; i++) {
+      ui.appendVillageChatMessage(
+        { sender_guid: "99", sender_name: "Traveler", channel: "proximity", text: `msg ${i}` },
+        "42"
+      );
+    }
+    expect(list.children.length).toBe(80);
+    expect(list.children[79].children[2].textContent).toBe("msg 84");
+  });
+
+  it("bindVillageChat submits trimmed messages, clears/blurs input, and ignores empty/whitespace", () => {
+    const ui = new UIController();
+    const form = document.getElementById("village-chat-form");
+    const input = document.getElementById("village-chat-input");
+    const onSend = vi.fn();
+    const onFocusChange = vi.fn();
+
+    ui.bindVillageChat(onSend, onFocusChange);
+
+    ui.focusVillageChat();
+    expect(ui.isVillageChatFocused()).toBe(true);
+    expect(onFocusChange).toHaveBeenCalledWith(true);
+
+    // Whitespace-only submission is ignored
+    input.value = "   \t  ";
+    const preventDefault1 = vi.fn();
+    form.dispatch("submit", { preventDefault: preventDefault1 });
+    expect(preventDefault1).toHaveBeenCalledTimes(1);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input.value).toBe("");
+    expect(ui.isVillageChatFocused()).toBe(false);
+    expect(onFocusChange).toHaveBeenCalledWith(false);
+
+    // Non-empty submission trims text, sends, clears, and blurs
+    ui.focusVillageChat();
+    input.value = "  /shout Meet at the forge!  ";
+    const preventDefault2 = vi.fn();
+    form.dispatch("submit", { preventDefault: preventDefault2 });
+    expect(preventDefault2).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledWith("/shout Meet at the forge!");
+    expect(input.value).toBe("");
+    expect(ui.isVillageChatFocused()).toBe(false);
+
+    // Escape blurs focused chat input and stops propagation
+    ui.focusVillageChat();
+    expect(ui.isVillageChatFocused()).toBe(true);
+    const escPrevent = vi.fn();
+    const escStop = vi.fn();
+    input.dispatch("keydown", { key: "Escape", preventDefault: escPrevent, stopPropagation: escStop });
+    expect(escPrevent).toHaveBeenCalledTimes(1);
+    expect(escStop).toHaveBeenCalledTimes(1);
+    expect(ui.isVillageChatFocused()).toBe(false);
   });
 });

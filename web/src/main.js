@@ -1313,6 +1313,19 @@ if (typeof window !== "undefined") {
       }
     }
 
+    function spawnCockpitLaserBeams(targetPos, color, durationMs) {
+      const origins =
+        activeRenderer?.getCockpitWeaponOrigins?.(
+          activeControls.position,
+          activeControls.yaw,
+          activeControls.pitch,
+          activeControls.bankAngle
+        ) ?? [activeControls.position];
+      for (const origin of origins) {
+        activeRenderer?.spawnLaserBeam?.(origin, targetPos, color, durationMs);
+      }
+    }
+
     function fireMiningLaser(explicitTarget = null) {
       if (activeGameMode !== "asteroid" || !voxelClient || !activeControls) {
         return;
@@ -1345,7 +1358,7 @@ if (typeof window !== "undefined") {
         y: target.y + 0.5,
         z: target.z + 0.5,
       };
-      activeRenderer?.spawnLaserBeam?.(activeControls.position, targetCenter, 0x38bdf8, 220);
+      spawnCockpitLaserBeams(targetCenter, 0x38bdf8, 220);
 
       if (devTools.sandboxEnabled) {
         devTools.mineVoxelLocally(target.x, target.y, target.z, activeControls.position);
@@ -1377,7 +1390,7 @@ if (typeof window !== "undefined") {
         }
         const res = devTools.fireSandboxLaser(target.id, activeControls.position);
         if (res.ok) {
-          activeRenderer?.spawnLaserBeam?.(activeControls.position, target, 0xf43f5e, 240);
+          spawnCockpitLaserBeams(target, 0xf43f5e, 240);
           if (res.destroyed) {
             ui.showToast("Target destroyed! Cargo looted.", "success", 2200);
           }
@@ -1387,7 +1400,7 @@ if (typeof window !== "undefined") {
         return;
       }
       if (!transport.connected || !world.isAuthenticated) return;
-      activeRenderer?.spawnLaserBeam?.(activeControls.position, target, 0xf43f5e, 240);
+      spawnCockpitLaserBeams(target, 0xf43f5e, 240);
       sendAsteroidInteraction(
         2,
         target.id,
@@ -1638,6 +1651,11 @@ if (typeof window !== "undefined") {
       }
 
       // 3. Village RPG (0x0002) state responses
+      if (res.data.chat_message) {
+        ui.appendVillageChatMessage(res.data.chat_message, world.localPlayerGuid);
+        return;
+      }
+
       const inv = res.data.inventory || res.data.player_inventory;
       const currentWeight = res.data.current_weight ?? inv?.current_weight;
       if (inv) {
@@ -1992,7 +2010,56 @@ if (typeof window !== "undefined") {
       updateDevToolsUi();
     });
 
-    // Keyboard shortcut: backtick (`) toggles Playtest Workbench, E interacts in Village mode
+    const VILLAGE_CHAT_SUB_OPCODE = 7;
+
+    ui.bindVillageChat(
+      (rawMessage) => {
+        if (activeGameMode !== "village") return;
+        const message = typeof rawMessage === "string" ? rawMessage.trim() : "";
+        if (!message) return;
+
+        if (transport.connected && world.isAuthenticated && !devTools.sandboxEnabled) {
+          sendVillageInteraction(VILLAGE_CHAT_SUB_OPCODE, 0n, { message });
+          return;
+        }
+
+        // Offline / sandbox fallback so chat works smoothly in local playtests
+        let channel = "proximity";
+        let text = message;
+        if (message.length >= 6 && message.slice(0, 6).toLowerCase() === "/shout") {
+          if (message.length === 6) {
+            ui.showToast("Type a message after /shout.", "info", 1800);
+            return;
+          }
+          if (/\s/.test(message[6])) {
+            const shoutBody = message.slice(6).trim();
+            if (!shoutBody) {
+              ui.showToast("Type a message after /shout.", "info", 1800);
+              return;
+            }
+            channel = "shout";
+            text = shoutBody;
+          }
+        }
+        const localGuid = world.localPlayerGuid ?? 0n;
+        ui.appendVillageChatMessage(
+          {
+            sender_guid: localGuid.toString(),
+            sender_name: `Traveler #${localGuid}`,
+            channel,
+            text,
+          },
+          localGuid
+        );
+      },
+      (focused) => {
+        if (focused) {
+          activeControls?.clearKeys?.();
+        }
+      }
+    );
+
+    // Keyboard shortcut: backtick (`) toggles Playtest Workbench, E interacts and Enter chats in Village mode
     window.addEventListener("keydown", (e) => {
       const tag = typeof e?.target?.tagName === "string" ? e.target.tagName.toUpperCase() : "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e?.target?.isContentEditable) {
@@ -2003,6 +2070,13 @@ if (typeof window !== "undefined") {
         return;
       }
       if (activeGameMode !== "village") return;
+      if (e.key === "Enter" && !e.repeat) {
+        if (ui.npcBarterModal && ui.npcBarterModal.style.display !== "none") return;
+        if (ui.playerTradeModal && ui.playerTradeModal.style.display !== "none") return;
+        e.preventDefault();
+        ui.focusVillageChat();
+        return;
+      }
       if ((e.key === "e" || e.key === "E") && !e.repeat) {
         if (ui.npcBarterModal && ui.npcBarterModal.style.display !== "none") return;
         if (ui.playerTradeModal && ui.playerTradeModal.style.display !== "none") return;
@@ -2148,9 +2222,15 @@ if (typeof window !== "undefined") {
               : 0);
           activeRenderer.syncEntities(renderBuffer, world.localPlayerGuid, world.entities, {
             pitch: activeControls.pitch,
+            bankAngle: activeControls.bankAngle,
             stateFlags: localFlags,
           });
-          activeRenderer.updateCamera(activeControls.position, activeControls.yaw);
+          activeRenderer.updateCamera(
+            activeControls.position,
+            activeControls.yaw,
+            activeControls.pitch,
+            activeControls.bankAngle
+          );
         } else {
           activeRenderer.syncEntities(renderBuffer, world.localPlayerGuid);
           activeRenderer.updateWorldObjects(world.getWorldObjectsRenderBuffer());

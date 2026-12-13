@@ -1419,3 +1419,130 @@ describe("DevToolsController Isolated Offline Sandbox", () => {
     expect(world.entities.has(dummy.id)).toBe(false);
   });
 });
+
+describe("AsteroidRenderer First-Person Cockpit Mode", () => {
+  it("defaults to cockpit mode with cockpitRig attached to camera and preserved across clear()", () => {
+    const renderer = new AsteroidRenderer(null);
+    expect(renderer.cameraMode).toBe("cockpit");
+    expect(renderer.cockpitLookYaw).toBe(0);
+    expect(renderer.cockpitLookPitch).toBe(0);
+    expect(renderer.camera).toBeDefined();
+    expect(renderer.camera.near).toBeCloseTo(0.05, 5);
+    expect(renderer.scene.children).toContain(renderer.camera);
+    expect(renderer.cockpitRig).toBeDefined();
+    expect(renderer.camera.children).toContain(renderer.cockpitRig);
+    expect(renderer.cockpitRig.visible).toBe(true);
+
+    renderer.clear();
+    expect(renderer.camera.children).toContain(renderer.cockpitRig);
+    expect(renderer.cockpitRig.visible).toBe(true);
+  });
+
+  it("hides local ship mesh in cockpit mode while keeping remote ships visible, and toggles on setCameraMode", () => {
+    const renderer = new AsteroidRenderer(null);
+    const localGuid = 101n;
+    const remoteGuid = 202n;
+
+    const buf = new Float32Array(2 * 9);
+    const u32 = new Uint32Array(buf.buffer);
+    // Local ship
+    u32[0] = Number(localGuid & 0xffffffffn);
+    u32[1] = Number((localGuid >> 32n) & 0xffffffffn);
+    buf[2] = 0;
+    buf[3] = 0;
+    buf[4] = 8;
+    buf[5] = Math.PI;
+    buf[6] = 1.0;
+    // Remote ship
+    u32[9] = Number(remoteGuid & 0xffffffffn);
+    u32[10] = Number((remoteGuid >> 32n) & 0xffffffffn);
+    buf[11] = 15;
+    buf[12] = 2;
+    buf[13] = -10;
+    buf[14] = 0;
+    buf[15] = 1.0;
+
+    renderer.syncEntities(buf, localGuid);
+    expect(renderer.entities.get(localGuid).visible).toBe(false);
+    expect(renderer.entities.get(remoteGuid).visible).toBe(true);
+
+    // Invalid mode is ignored
+    renderer.setCameraMode("invalid-mode");
+    expect(renderer.cameraMode).toBe("cockpit");
+
+    // Switching to orbit shows local ship and hides cockpitRig
+    renderer.setCameraMode("orbit");
+    expect(renderer.cameraMode).toBe("orbit");
+    expect(renderer.cockpitRig.visible).toBe(false);
+    expect(renderer.entities.get(localGuid).visible).toBe(true);
+    expect(renderer.entities.get(remoteGuid).visible).toBe(true);
+
+    // Switching back to cockpit hides local ship and shows cockpitRig
+    renderer.setCameraMode("cockpit");
+    renderer.syncEntities(buf, localGuid);
+    expect(renderer.cockpitRig.visible).toBe(true);
+    expect(renderer.entities.get(localGuid).visible).toBe(false);
+  });
+
+  it("positions camera at cockpit seat and aligns forward vector with ship yaw, pitch, and bank", () => {
+    const renderer = new AsteroidRenderer(null);
+    const targetPos = { x: 10, y: -4, z: 22 };
+    const cases = [
+      { yaw: Math.PI, pitch: 0.0, bank: 0.0 },
+      { yaw: 0.75, pitch: 0.35, bank: -0.25 },
+      { yaw: -1.2, pitch: -0.4, bank: 0.3 },
+    ];
+
+    for (const { yaw, pitch, bank } of cases) {
+      renderer.updateCamera(targetPos, yaw, pitch, bank);
+
+      const shipEuler = new THREE.Euler(-pitch, yaw, bank, "YXZ");
+      const shipQuat = new THREE.Quaternion().setFromEuler(shipEuler);
+      const expectedSeat = new THREE.Vector3(0, 0.42, 0.25)
+        .applyQuaternion(shipQuat)
+        .add(new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z));
+
+      expect(renderer.camera.position.x).toBeCloseTo(expectedSeat.x, 5);
+      expect(renderer.camera.position.y).toBeCloseTo(expectedSeat.y, 5);
+      expect(renderer.camera.position.z).toBeCloseTo(expectedSeat.z, 5);
+
+      const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(renderer.camera.quaternion);
+      const expectedForward = new THREE.Vector3(
+        Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch)
+      );
+
+      expect(camForward.x).toBeCloseTo(expectedForward.x, 5);
+      expect(camForward.y).toBeCloseTo(expectedForward.y, 5);
+      expect(camForward.z).toBeCloseTo(expectedForward.z, 5);
+    }
+  });
+
+  it("getCockpitWeaponOrigins returns two symmetric world-space hardpoints ahead of cockpit", () => {
+    const renderer = new AsteroidRenderer(null);
+    const shipPos = { x: 5, y: 2, z: -10 };
+    const yaw = 0.6;
+    const pitch = 0.2;
+    const bank = -0.15;
+
+    const [left, right] = renderer.getCockpitWeaponOrigins(shipPos, yaw, pitch, bank);
+    const midpoint = new THREE.Vector3(
+      (left.x + right.x) * 0.5,
+      (left.y + right.y) * 0.5,
+      (left.z + right.z) * 0.5
+    );
+    const toMid = midpoint.clone().sub(new THREE.Vector3(shipPos.x, shipPos.y, shipPos.z));
+    const shipForward = new THREE.Vector3(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.cos(yaw) * Math.cos(pitch)
+    );
+
+    // Midpoint of the two hardpoints lies ahead of the ship along its forward vector
+    expect(toMid.dot(shipForward)).toBeGreaterThan(1.0);
+    // Symmetric separation of 2 * 0.62 = 1.24m
+    const separation = new THREE.Vector3(left.x - right.x, left.y - right.y, left.z - right.z).length();
+    expect(separation).toBeCloseTo(1.24, 5);
+  });
+});
