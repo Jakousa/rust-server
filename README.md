@@ -92,7 +92,7 @@ rust-server/
 │   └── client-wasm/     # Pure Rust WebAssembly leaf crate: zero-copy Float32Array render buffer, delta & voxel decoding
 ├── web/                 # Interactive 3D Web Client (Vite + Three.js), Village & Asteroid cartridges, Vitest + Playwright E2E
 ├── k8s/                 # Kubernetes manifests (base, local, cloud, game-village, game-asteroid, and Flux v2 GitOps)
-├── docs/                # Cloud PoC deployment, wire protocol SDK, and architecture audits
+├── docs/                # Cloud PoC deployment and wire protocol SDK
 ├── openspec/            # OpenSpec 2.0 capability specifications (openspec/specs/) and archived change history
 └── scripts/             # Cluster lifecycle, chaos failover testing, and deployment automation scripts
 ```
@@ -173,14 +173,20 @@ npm --prefix web install
 npm --prefix web run dev
 
 # Run Vitest unit tests and Vite production bundle build
-npm --prefix web test -- --run
+npm --prefix web test
 npm --prefix web run build
 
 # Run headless WebGL Playwright E2E browser tests
 npm --prefix web run test:e2e
 ```
 
-To run the native Rust cluster locally alongside `npm --prefix web run dev` (in separate terminals):
+To run the native Rust cluster locally alongside `npm --prefix web run dev`, either use the single-command local dev runner:
+
+```bash
+./scripts/dev-local.sh asteroid   # or: village | both
+```
+
+Or launch the daemons manually in separate terminals:
 
 - **Game A (Medieval Village & Barter RPG)** — open [http://localhost:3000/?game=village](http://localhost:3000/?game=village) (default):
   ```bash
@@ -247,6 +253,14 @@ Build external native or engine clients using the shared `0x4D4D` binary wire pr
 - **Browser WebAssembly Adapter**: [`crates/client-wasm`](crates/client-wasm)
 
 ### 6. Rust Workspace Build, Lint & Quality Gates
+Run the path-aware quality gate script:
+
+```bash
+./.agents/skills/quality-gates/scripts/check.sh
+```
+
+Or run individual checks manually:
+
 ```bash
 # Check formatting and strict linter (zero warnings allowed)
 cargo fmt --all -- --check
