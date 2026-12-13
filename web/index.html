@@ -109,6 +109,7 @@
         <div class="hint-item"><span class="hint-keys"><kbd>Drag</kbd> / <kbd>Wheel</kbd></span> Orbit &amp; Zoom</div>
         <div class="hint-item"><span class="hint-keys"><kbd>E</kbd></span> Talk / Barter / Trade</div>
         <div class="hint-item"><span class="hint-keys"><kbd>Space</kbd></span> Action / Cast</div>
+        <div class="hint-item"><span class="hint-keys"><kbd>Enter</kbd></span> Chat (/shout)</div>
       </div>
       <div id="controls-hint-subtext" class="hint-subtext">Approach a Villager or Traveler (&le;5m) and press <kbd>E</kbd> to barter or trade.</div>
     </div>
@@ -116,6 +117,14 @@
 
   <!-- Game B: Asteroid Miners HUD -->
   <div id="asteroid-hud" class="asteroid-hud-container" style="display: none;">
+    <div id="asteroid-reticle" class="asteroid-reticle" aria-hidden="true">
+      <span class="reticle-ring"></span>
+      <span class="reticle-tick reticle-tick-top"></span>
+      <span class="reticle-tick reticle-tick-right"></span>
+      <span class="reticle-tick reticle-tick-bottom"></span>
+      <span class="reticle-tick reticle-tick-left"></span>
+      <span class="reticle-dot"></span>
+    </div>
     <div class="hud-panel ship-status-panel">
       <div class="panel-header">
         <span class="panel-title">Ship Status</span>
@@ -228,6 +237,20 @@
       <div class="hud-buttons">
         <button id="btn-interact" class="primary-btn" type="button">Interact [E]</button>
       </div>
+    </div>
+
+    <div id="village-chat-panel" class="hud-panel village-chat-panel">
+      <div class="panel-header">
+        <span class="panel-title">Village Chat</span>
+        <span class="chat-hint-label">Nearby 25m &middot; /shout for all</span>
+      </div>
+      <div id="village-chat-messages" class="village-chat-messages" role="log" aria-live="polite">
+        <div class="chat-msg chat-msg-system">Welcome to Village Square. Press Enter to chat nearby or use /shout.</div>
+      </div>
+      <form id="village-chat-form" class="village-chat-form">
+        <input id="village-chat-input" type="text" maxlength="240" placeholder="Say nearby... or /shout to everyone" autocomplete="off" />
+        <button id="btn-village-chat-send" class="primary-btn compact-btn" type="submit">Send</button>
+      </form>
     </div>
   </div>
 

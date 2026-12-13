@@ -429,12 +429,13 @@ impl TickSimulation {
                     )
                 };
                 if self.packets.has_module(module_id) {
-                    match self.packets.dispatch(
+                    match self.packets.dispatch_with_events(
                         module_id,
                         sub_opcode,
                         guid,
                         &interact.payload,
                         &mut self.entity_store,
+                        &mut self.event_queue,
                     ) {
                         Ok(response_payload) => {
                             if let Some(payload) = response_payload {
@@ -460,6 +461,7 @@ impl TickSimulation {
                             metrics::counter!("mmo_node_modular_packet_error_total").increment(1);
                         }
                     }
+                    self.flush_outbound_module_messages();
                 } else {
                     let target = Guid::from_raw(interact.target_guid);
                     let ctx = self.hooks.dispatch_with_entities(
@@ -1632,6 +1634,7 @@ impl TickSimulation {
                 system.end_of_tick(&mut tick_ctx);
             }
         }
+        self.flush_outbound_module_messages();
         self.event_queue.clear_ephemeral();
 
         // 3.8. Detect entities that crossed partition boundaries beyond hysteresis margin
@@ -1710,6 +1713,50 @@ impl TickSimulation {
     /// Drains and returns all queued AoI broadcast jobs accumulated during ticks.
     pub fn drain_broadcast_jobs(&mut self) -> Vec<AoiBroadcastJob> {
         std::mem::take(&mut self.pending_broadcast_jobs)
+    }
+
+    /// Drains any deferred [`mmo_core::plugin::OutboundModuleMessage`]s from `event_queue`
+    /// and converts them into [`AoiBroadcastJob`]s addressed to the resolved observer sessions.
+    fn flush_outbound_module_messages(&mut self) {
+        let messages = self
+            .event_queue
+            .drain::<mmo_core::plugin::OutboundModuleMessage>();
+        for msg in messages {
+            let packet = mmo_schema::client::ClientPacket::InteractionResult(
+                mmo_schema::client::InteractionResultPacket {
+                    action_id: msg.action_id,
+                    success: true,
+                    error_code: 0,
+                    payload: msg.payload,
+                },
+            );
+            match msg.target {
+                mmo_core::plugin::OutboundModuleTarget::Entities(guids) => {
+                    let mut seen = HashSet::new();
+                    for target_guid in guids {
+                        if !seen.insert(target_guid) {
+                            continue;
+                        }
+                        if let Some(session_id) = self.aoi.get_session_by_guid(target_guid) {
+                            self.pending_broadcast_jobs.push(AoiBroadcastJob {
+                                session_id,
+                                player_guid: target_guid,
+                                packets: vec![packet.clone()],
+                            });
+                        }
+                    }
+                }
+                mmo_core::plugin::OutboundModuleTarget::BroadcastAll => {
+                    for (session_id, player_guid) in self.aoi.iter_observers() {
+                        self.pending_broadcast_jobs.push(AoiBroadcastJob {
+                            session_id,
+                            player_guid,
+                            packets: vec![packet.clone()],
+                        });
+                    }
+                }
+            }
+        }
     }
 
     /// Registers a player session as an AoI observer.
@@ -3883,5 +3930,106 @@ mod tests {
         let res = sim.process_client_move_with_seq(p3, (0.1, 0.1, 0.1), 1);
         assert!(res.is_ok());
         assert_eq!(sim.kinematic_states[&p3].motion_mode, custom_mode);
+    }
+
+    #[test]
+    fn test_village_chat_end_to_end_proximity_and_shout_broadcast_jobs() {
+        use mmo_gameplay::village::{
+            VillageChatChannel, VillageChatEventResponse, VillageChatRequest, VillagePlugin,
+            VILLAGE_CHAT_ACTION_ID, VILLAGE_CHAT_SUB_OPCODE,
+        };
+        use mmo_schema::client::{ClientPacket, InteractionPacket, InteractionType};
+
+        let bounds = BoundingBox3D::new((-200.0, -200.0, -200.0), (200.0, 200.0, 200.0));
+        let mut sim = TickSimulation::new(1, bounds);
+        sim.add_plugin(Box::new(VillagePlugin::new()));
+        sim.init_plugins();
+
+        let p1 = Guid::new(EntityType::Player, 1, 1);
+        let p2 = Guid::new(EntityType::Player, 1, 2);
+        let p3 = Guid::new(EntityType::Player, 1, 3);
+
+        // p1 and p2 nearby (10m apart), p3 far away (60m away)
+        sim.hydrate_player_session(p1, 101, 1, None, 80.0);
+        sim.hydrate_player_session(p2, 102, 1, None, 80.0);
+        sim.hydrate_player_session(p3, 103, 1, None, 80.0);
+        sim.entity_store.get_mut_by_guid(p1).unwrap().position = (0.0, 0.0, 0.0);
+        sim.entity_store.get_mut_by_guid(p2).unwrap().position = (10.0, 0.0, 0.0);
+        sim.entity_store.get_mut_by_guid(p3).unwrap().position = (60.0, 0.0, 0.0);
+
+        // Clear any initial broadcast jobs
+        sim.drain_broadcast_jobs();
+
+        // 1. Proximity chat from p1 -> delivered only to sessions 101 (p1) and 102 (p2)
+        let prox_payload = serde_json::to_vec(&VillageChatRequest {
+            message: "Hey neighbor!".to_string(),
+        })
+        .unwrap();
+        sim.handle_client_input(QueuedClientInput {
+            session_id: 101,
+            entity_guid: p1.raw(),
+            session_epoch: 1,
+            packet: ClientPacket::Interaction(InteractionPacket {
+                source_guid: p1.raw(),
+                target_guid: 0,
+                interaction_type: InteractionType::Custom(VILLAGE_CHAT_SUB_OPCODE as u8),
+                action_id: VILLAGE_CHAT_ACTION_ID,
+                payload: bytes::Bytes::from(prox_payload),
+            }),
+        });
+
+        let jobs = sim.drain_broadcast_jobs();
+        let prox_sessions: HashSet<u64> = jobs.iter().map(|j| j.session_id).collect();
+        assert_eq!(prox_sessions, HashSet::from([101, 102]));
+        for job in &jobs {
+            assert_eq!(job.packets.len(), 1);
+            match &job.packets[0] {
+                ClientPacket::InteractionResult(res) => {
+                    assert_eq!(res.action_id, VILLAGE_CHAT_ACTION_ID);
+                    assert!(res.success);
+                    let decoded: VillageChatEventResponse =
+                        serde_json::from_slice(&res.payload).unwrap();
+                    assert_eq!(decoded.chat_message.channel, VillageChatChannel::Proximity);
+                    assert_eq!(decoded.chat_message.text, "Hey neighbor!");
+                }
+                other => panic!("Expected InteractionResult, got {:?}", other),
+            }
+        }
+
+        // 2. /shout from p1 -> delivered to all 3 sessions (101, 102, 103)
+        let shout_payload = serde_json::to_vec(&VillageChatRequest {
+            message: "/shout Hear ye!".to_string(),
+        })
+        .unwrap();
+        sim.handle_client_input(QueuedClientInput {
+            session_id: 101,
+            entity_guid: p1.raw(),
+            session_epoch: 1,
+            packet: ClientPacket::Interaction(InteractionPacket {
+                source_guid: p1.raw(),
+                target_guid: 0,
+                interaction_type: InteractionType::Custom(VILLAGE_CHAT_SUB_OPCODE as u8),
+                action_id: VILLAGE_CHAT_ACTION_ID,
+                payload: bytes::Bytes::from(shout_payload),
+            }),
+        });
+
+        let shout_jobs = sim.drain_broadcast_jobs();
+        let shout_sessions: HashSet<u64> = shout_jobs.iter().map(|j| j.session_id).collect();
+        assert_eq!(shout_sessions, HashSet::from([101, 102, 103]));
+        for job in &shout_jobs {
+            assert_eq!(job.packets.len(), 1);
+            match &job.packets[0] {
+                ClientPacket::InteractionResult(res) => {
+                    assert_eq!(res.action_id, VILLAGE_CHAT_ACTION_ID);
+                    assert!(res.success);
+                    let decoded: VillageChatEventResponse =
+                        serde_json::from_slice(&res.payload).unwrap();
+                    assert_eq!(decoded.chat_message.channel, VillageChatChannel::Shout);
+                    assert_eq!(decoded.chat_message.text, "Hear ye!");
+                }
+                other => panic!("Expected InteractionResult, got {:?}", other),
+            }
+        }
     }
 }

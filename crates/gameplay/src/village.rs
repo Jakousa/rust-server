@@ -15,7 +15,10 @@ use mmo_core::container::ContainerOwner;
 use mmo_core::guid::{EntityType, Guid};
 use mmo_core::hook::{Event, EventContext, HookHandler};
 use mmo_core::octree::BoundingBox3D;
-use mmo_core::plugin::{GameplayPlugin, ModularPacketHandler, PacketHandlerError, PluginContext};
+use mmo_core::plugin::{
+    EventQueue, GameplayPlugin, ModularPacketHandler, OutboundModuleMessage, OutboundModuleTarget,
+    PacketHandlerError, PluginContext,
+};
 use mmo_core::world::{Transform3D, WorldObject};
 use mmo_core::EntityStore;
 
@@ -24,6 +27,37 @@ use crate::navigation::{
     NavAgentComponent, NpcMovementPlugin, WaypointComponent, WaypointLoopMode,
 };
 use crate::trade::{TradeManager, TradeOffer, TradePlugin, TradeSession};
+
+pub const VILLAGE_CHAT_SUB_OPCODE: u16 = 7;
+pub const VILLAGE_CHAT_ACTION_ID: u32 =
+    ((VillagePlugin::MODULE_ID as u32) << 16) | (VILLAGE_CHAT_SUB_OPCODE as u32);
+pub const VILLAGE_PROXIMITY_CHAT_RADIUS: f32 = 25.0;
+pub const VILLAGE_MAX_CHAT_LEN: usize = 240;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VillageChatRequest {
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VillageChatChannel {
+    Proximity,
+    Shout,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VillageChatMessage {
+    pub sender_guid: u64,
+    pub sender_name: String,
+    pub channel: VillageChatChannel,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VillageChatEventResponse {
+    pub chat_message: VillageChatMessage,
+}
 
 /// Recipe for bartering items and currency with a villager NPC.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -725,6 +759,122 @@ impl ModularPacketHandler for VillageTradePacketHandler {
                 message: format!("Unknown village trade sub_opcode {}", sub_opcode),
             }),
         }
+    }
+
+    fn handle_with_events(
+        &self,
+        entity_guid: Guid,
+        sub_opcode: u16,
+        payload: &[u8],
+        entities: &mut EntityStore,
+        events: &mut EventQueue,
+    ) -> Result<Option<Vec<u8>>, PacketHandlerError> {
+        if sub_opcode != VILLAGE_CHAT_SUB_OPCODE {
+            return self.handle(entity_guid, sub_opcode, payload, entities);
+        }
+
+        let req: VillageChatRequest =
+            serde_json::from_slice(payload).map_err(|e| PacketHandlerError::MalformedPayload {
+                module_id: VillagePlugin::MODULE_ID,
+                message: e.to_string(),
+            })?;
+
+        let trimmed = req.message.trim();
+        if trimmed.is_empty() {
+            return Err(PacketHandlerError::MalformedPayload {
+                module_id: VillagePlugin::MODULE_ID,
+                message: "Chat message cannot be empty".to_string(),
+            });
+        }
+
+        let (channel, raw_text) =
+            if trimmed.len() >= 6 && trimmed[..6].eq_ignore_ascii_case("/shout") {
+                if trimmed.len() == 6 {
+                    return Err(PacketHandlerError::MalformedPayload {
+                        module_id: VillagePlugin::MODULE_ID,
+                        message: "Shout message cannot be empty".to_string(),
+                    });
+                }
+                if trimmed.as_bytes()[6].is_ascii_whitespace() {
+                    let rest = trimmed[6..].trim();
+                    if rest.is_empty() {
+                        return Err(PacketHandlerError::MalformedPayload {
+                            module_id: VillagePlugin::MODULE_ID,
+                            message: "Shout message cannot be empty".to_string(),
+                        });
+                    }
+                    (VillageChatChannel::Shout, rest)
+                } else {
+                    (VillageChatChannel::Proximity, trimmed)
+                }
+            } else {
+                (VillageChatChannel::Proximity, trimmed)
+            };
+
+        let text: String = raw_text
+            .chars()
+            .filter_map(|c| match c {
+                '\r' | '\n' | '\t' => Some(' '),
+                c if c.is_control() => None,
+                other => Some(other),
+            })
+            .take(VILLAGE_MAX_CHAT_LEN)
+            .collect();
+
+        if text.trim().is_empty() {
+            return Err(PacketHandlerError::MalformedPayload {
+                module_id: VillagePlugin::MODULE_ID,
+                message: "Chat message cannot be empty".to_string(),
+            });
+        }
+
+        let sender_pos = entities
+            .get_by_guid(entity_guid)
+            .ok_or(PacketHandlerError::EntityNotFound(entity_guid))?
+            .position;
+
+        let response = VillageChatEventResponse {
+            chat_message: VillageChatMessage {
+                sender_guid: entity_guid.raw(),
+                sender_name: format!("Traveler #{}", entity_guid.raw()),
+                channel,
+                text,
+            },
+        };
+        let encoded =
+            serde_json::to_vec(&response).map_err(|e| PacketHandlerError::Custom(e.to_string()))?;
+
+        let target = match channel {
+            VillageChatChannel::Shout => OutboundModuleTarget::BroadcastAll,
+            VillageChatChannel::Proximity => {
+                let radius_sq = VILLAGE_PROXIMITY_CHAT_RADIUS * VILLAGE_PROXIMITY_CHAT_RADIUS;
+                let recipients: Vec<Guid> = entities
+                    .iter()
+                    .filter_map(|(_key, entity)| {
+                        if entity.guid == entity_guid {
+                            return Some(entity.guid);
+                        }
+                        if entity.guid.entity_type() != EntityType::Player {
+                            return None;
+                        }
+                        let dx = entity.position.0 - sender_pos.0;
+                        let dy = entity.position.1 - sender_pos.1;
+                        let dz = entity.position.2 - sender_pos.2;
+                        let dist_sq = dx * dx + dy * dy + dz * dz;
+                        (dist_sq <= radius_sq).then_some(entity.guid)
+                    })
+                    .collect();
+                OutboundModuleTarget::Entities(recipients)
+            }
+        };
+
+        events.push(OutboundModuleMessage {
+            action_id: VILLAGE_CHAT_ACTION_ID,
+            target,
+            payload: encoded,
+        });
+
+        Ok(None)
     }
 }
 
@@ -1688,5 +1838,195 @@ mod tests {
             primary.sectors.query_aabb(&bounds).len(),
             secondary.sectors.query_aabb(&bounds).len()
         );
+    }
+
+    #[test]
+    fn test_village_proximity_chat_filters_players_within_25m_and_excludes_npcs() {
+        let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let mut sim = TickSimulation::new(1, bounds);
+
+        let sender = Guid::new(EntityType::Player, 1, 1);
+        let nearby_player = Guid::new(EntityType::Player, 1, 2);
+        let edge_player = Guid::new(EntityType::Player, 1, 3);
+        let far_player = Guid::new(EntityType::Player, 1, 4);
+        let nearby_npc = Guid::new(EntityType::Npc, 1, 5);
+
+        sim.spawn_entity(sender, (0.0, 0.0, 0.0));
+        sim.spawn_entity(nearby_player, (10.0, 0.0, 0.0));
+        sim.spawn_entity(edge_player, (25.0, 0.0, 0.0));
+        sim.spawn_entity(far_player, (25.1, 0.0, 0.0));
+        sim.spawn_entity(nearby_npc, (2.0, 0.0, 0.0));
+
+        let handler =
+            VillageTradePacketHandler::new(Arc::new(std::sync::Mutex::new(TradeManager::new())));
+        let req = serde_json::to_vec(&VillageChatRequest {
+            message: "  Hello village!  ".to_string(),
+        })
+        .unwrap();
+        let mut events = EventQueue::new();
+
+        let resp = handler
+            .handle_with_events(
+                sender,
+                VILLAGE_CHAT_SUB_OPCODE,
+                &req,
+                &mut sim.entity_store,
+                &mut events,
+            )
+            .unwrap();
+        assert_eq!(resp, None);
+
+        let msgs = events.drain::<OutboundModuleMessage>();
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0].action_id, VILLAGE_CHAT_ACTION_ID);
+
+        match &msgs[0].target {
+            OutboundModuleTarget::Entities(guids) => {
+                assert!(guids.contains(&sender));
+                assert!(guids.contains(&nearby_player));
+                assert!(guids.contains(&edge_player));
+                assert!(!guids.contains(&far_player));
+                assert!(!guids.contains(&nearby_npc));
+                assert_eq!(guids.len(), 3);
+            }
+            other => panic!("Expected Entities target, got {:?}", other),
+        }
+
+        let decoded: VillageChatEventResponse = serde_json::from_slice(&msgs[0].payload).unwrap();
+        assert_eq!(decoded.chat_message.sender_guid, sender.raw());
+        assert_eq!(
+            decoded.chat_message.sender_name,
+            format!("Traveler #{}", sender.raw())
+        );
+        assert_eq!(decoded.chat_message.channel, VillageChatChannel::Proximity);
+        assert_eq!(decoded.chat_message.text, "Hello village!");
+    }
+
+    #[test]
+    fn test_village_shout_chat_and_shouting_prefix_handling() {
+        let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let mut sim = TickSimulation::new(1, bounds);
+        let sender = Guid::new(EntityType::Player, 1, 10);
+        sim.spawn_entity(sender, (0.0, 0.0, 0.0));
+
+        let handler =
+            VillageTradePacketHandler::new(Arc::new(std::sync::Mutex::new(TradeManager::new())));
+        let mut events = EventQueue::new();
+
+        // /shout and /SHOUT emit BroadcastAll with stripped prefix
+        for cmd in ["/shout Meet at the well!", "/SHOUT   Bartering herbs!"] {
+            let req = serde_json::to_vec(&VillageChatRequest {
+                message: cmd.to_string(),
+            })
+            .unwrap();
+            handler
+                .handle_with_events(
+                    sender,
+                    VILLAGE_CHAT_SUB_OPCODE,
+                    &req,
+                    &mut sim.entity_store,
+                    &mut events,
+                )
+                .unwrap();
+        }
+
+        // /shouting stays Proximity
+        let req_shouting = serde_json::to_vec(&VillageChatRequest {
+            message: "/shouting softly".to_string(),
+        })
+        .unwrap();
+        handler
+            .handle_with_events(
+                sender,
+                VILLAGE_CHAT_SUB_OPCODE,
+                &req_shouting,
+                &mut sim.entity_store,
+                &mut events,
+            )
+            .unwrap();
+
+        let msgs = events.drain::<OutboundModuleMessage>();
+        assert_eq!(msgs.len(), 3);
+
+        assert_eq!(msgs[0].target, OutboundModuleTarget::BroadcastAll);
+        let d0: VillageChatEventResponse = serde_json::from_slice(&msgs[0].payload).unwrap();
+        assert_eq!(d0.chat_message.channel, VillageChatChannel::Shout);
+        assert_eq!(d0.chat_message.text, "Meet at the well!");
+
+        assert_eq!(msgs[1].target, OutboundModuleTarget::BroadcastAll);
+        let d1: VillageChatEventResponse = serde_json::from_slice(&msgs[1].payload).unwrap();
+        assert_eq!(d1.chat_message.channel, VillageChatChannel::Shout);
+        assert_eq!(d1.chat_message.text, "Bartering herbs!");
+
+        assert!(matches!(msgs[2].target, OutboundModuleTarget::Entities(_)));
+        let d2: VillageChatEventResponse = serde_json::from_slice(&msgs[2].payload).unwrap();
+        assert_eq!(d2.chat_message.channel, VillageChatChannel::Proximity);
+        assert_eq!(d2.chat_message.text, "/shouting softly");
+    }
+
+    #[test]
+    fn test_village_chat_validation_sanitization_and_truncation() {
+        let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let mut sim = TickSimulation::new(1, bounds);
+        let sender = Guid::new(EntityType::Player, 1, 20);
+        sim.spawn_entity(sender, (0.0, 0.0, 0.0));
+
+        let handler =
+            VillageTradePacketHandler::new(Arc::new(std::sync::Mutex::new(TradeManager::new())));
+        let mut events = EventQueue::new();
+
+        // Empty / whitespace / bare /shout rejected
+        for bad in ["", "   \t\n ", "/shout", "/SHOUT   "] {
+            let req = serde_json::to_vec(&VillageChatRequest {
+                message: bad.to_string(),
+            })
+            .unwrap();
+            let err = handler
+                .handle_with_events(
+                    sender,
+                    VILLAGE_CHAT_SUB_OPCODE,
+                    &req,
+                    &mut sim.entity_store,
+                    &mut events,
+                )
+                .unwrap_err();
+            assert!(matches!(err, PacketHandlerError::MalformedPayload { .. }));
+        }
+
+        // Invalid JSON rejected
+        let err = handler
+            .handle_with_events(
+                sender,
+                VILLAGE_CHAT_SUB_OPCODE,
+                b"{not json",
+                &mut sim.entity_store,
+                &mut events,
+            )
+            .unwrap_err();
+        assert!(matches!(err, PacketHandlerError::MalformedPayload { .. }));
+
+        // Control chars sanitized and length capped at 240 chars
+        let long_msg = format!("hi\nthere\r\t!\x07{}", "ä".repeat(300));
+        let req = serde_json::to_vec(&VillageChatRequest { message: long_msg }).unwrap();
+        handler
+            .handle_with_events(
+                sender,
+                VILLAGE_CHAT_SUB_OPCODE,
+                &req,
+                &mut sim.entity_store,
+                &mut events,
+            )
+            .unwrap();
+
+        let msgs = events.drain::<OutboundModuleMessage>();
+        assert_eq!(msgs.len(), 1);
+        let decoded: VillageChatEventResponse = serde_json::from_slice(&msgs[0].payload).unwrap();
+        assert_eq!(
+            decoded.chat_message.text.chars().count(),
+            VILLAGE_MAX_CHAT_LEN
+        );
+        assert!(decoded.chat_message.text.starts_with("hi there  !ä"));
+        assert!(!decoded.chat_message.text.contains('\x07'));
+        assert!(!decoded.chat_message.text.contains('\n'));
     }
 }

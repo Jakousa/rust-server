@@ -494,6 +494,23 @@ pub struct EntityIncapacitatedEvent {
 
 impl DomainEvent for EntityIncapacitatedEvent {}
 
+/// Target audience for a deferred outbound module message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OutboundModuleTarget {
+    Entities(Vec<Guid>),
+    BroadcastAll,
+}
+
+/// Genre-agnostic deferred outbound module payload emitted by plugins into [`EventQueue`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutboundModuleMessage {
+    pub action_id: u32,
+    pub target: OutboundModuleTarget,
+    pub payload: Vec<u8>,
+}
+
+impl DomainEvent for OutboundModuleMessage {}
+
 /// Type-erased event queue for deferred domain events bucketed by [`TypeId`].
 #[derive(Default)]
 pub struct EventQueue {
@@ -624,6 +641,20 @@ pub trait ModularPacketHandler: Send + Sync {
         payload: &[u8],
         entities: &mut EntityStore,
     ) -> Result<Option<Vec<u8>>, PacketHandlerError>;
+
+    /// Handles a modular client packet with mutable access to the deferred [`EventQueue`].
+    ///
+    /// Defaults to delegating to [`ModularPacketHandler::handle`].
+    fn handle_with_events(
+        &self,
+        entity_guid: Guid,
+        sub_opcode: u16,
+        payload: &[u8],
+        entities: &mut EntityStore,
+        _events: &mut EventQueue,
+    ) -> Result<Option<Vec<u8>>, PacketHandlerError> {
+        self.handle(entity_guid, sub_opcode, payload, entities)
+    }
 }
 
 /// Router dispatching modular packets based on a 16-bit `module_id`.
@@ -656,6 +687,23 @@ impl ModularPacketRouter {
             .get(&module_id)
             .ok_or(PacketHandlerError::ModuleNotFound(module_id))?;
         handler.handle(entity_guid, sub_opcode, payload, entities)
+    }
+
+    /// Dispatches a packet to the registered module handler with access to [`EventQueue`].
+    pub fn dispatch_with_events(
+        &self,
+        module_id: u16,
+        sub_opcode: u16,
+        entity_guid: Guid,
+        payload: &[u8],
+        entities: &mut EntityStore,
+        events: &mut EventQueue,
+    ) -> Result<Option<Vec<u8>>, PacketHandlerError> {
+        let handler = self
+            .handlers
+            .get(&module_id)
+            .ok_or(PacketHandlerError::ModuleNotFound(module_id))?;
+        handler.handle_with_events(entity_guid, sub_opcode, payload, entities, events)
     }
 
     /// Returns `true` if a handler exists for `module_id`.
@@ -1204,5 +1252,70 @@ mod tests {
             router.dispatch(7, 99, guid, b"", &mut entities),
             Err(PacketHandlerError::MalformedPayload { module_id: 7, .. })
         ));
+    }
+
+    #[test]
+    fn test_modular_packet_router_dispatch_with_events_and_outbound_message() {
+        struct EventEmittingHandler;
+
+        impl ModularPacketHandler for EventEmittingHandler {
+            fn handle(
+                &self,
+                _entity_guid: Guid,
+                _sub_opcode: u16,
+                _payload: &[u8],
+                _entities: &mut EntityStore,
+            ) -> Result<Option<Vec<u8>>, PacketHandlerError> {
+                Ok(Some(b"fallback".to_vec()))
+            }
+
+            fn handle_with_events(
+                &self,
+                entity_guid: Guid,
+                sub_opcode: u16,
+                payload: &[u8],
+                entities: &mut EntityStore,
+                events: &mut EventQueue,
+            ) -> Result<Option<Vec<u8>>, PacketHandlerError> {
+                if sub_opcode == 1 {
+                    events.push(OutboundModuleMessage {
+                        action_id: 0x0009_0001,
+                        target: OutboundModuleTarget::Entities(vec![entity_guid]),
+                        payload: payload.to_vec(),
+                    });
+                    return Ok(None);
+                }
+                self.handle(entity_guid, sub_opcode, payload, entities)
+            }
+        }
+
+        let mut router = ModularPacketRouter::new();
+        router.register(9, Box::new(EventEmittingHandler));
+
+        let mut entities = EntityStore::new();
+        let mut events = EventQueue::new();
+        let guid = Guid::new(EntityType::Player, 1, 77);
+        entities.spawn(guid, (0.0, 0.0, 0.0));
+
+        let resp = router
+            .dispatch_with_events(9, 1, guid, b"hello", &mut entities, &mut events)
+            .unwrap();
+        assert_eq!(resp, None);
+
+        let drained = events.drain::<OutboundModuleMessage>();
+        assert_eq!(
+            drained,
+            vec![OutboundModuleMessage {
+                action_id: 0x0009_0001,
+                target: OutboundModuleTarget::Entities(vec![guid]),
+                payload: b"hello".to_vec(),
+            }]
+        );
+
+        let fallback = router
+            .dispatch_with_events(9, 2, guid, b"", &mut entities, &mut events)
+            .unwrap();
+        assert_eq!(fallback, Some(b"fallback".to_vec()));
+        assert!(events.is_empty());
     }
 }

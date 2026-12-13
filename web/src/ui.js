@@ -42,6 +42,11 @@ export class UIController {
     this.valGold = document.getElementById("val-gold");
     this.valWeight = document.getElementById("val-weight");
     this.inventoryGrid = document.getElementById("inventory-grid");
+    this.villageChatPanel = document.getElementById("village-chat-panel");
+    this.villageChatMessages = document.getElementById("village-chat-messages");
+    this.villageChatForm = document.getElementById("village-chat-form");
+    this.villageChatInput = document.getElementById("village-chat-input");
+    this.btnVillageChatSend = document.getElementById("btn-village-chat-send");
 
     // Asteroid Miners HUD
     this.asteroidSafeZoneBadge = document.getElementById("asteroid-safe-zone-badge");
@@ -352,6 +357,7 @@ export class UIController {
               ["Drag / Wheel", "Orbit & Zoom"],
               ["E", "Talk / Barter / Trade"],
               ["Space", "Action / Cast"],
+              ["Enter", "Chat (/shout)"],
             ];
       this._clearChildren(this.controlsHintGrid);
       for (const [keysText, labelText] of hints) {
@@ -1191,6 +1197,103 @@ export class UIController {
       if (idx !== -1) classes.splice(idx, 1);
     }
     el.className = classes.join(" ");
+  }
+
+  /**
+   * Binds Village chat form submission, focus/blur callbacks, and Escape-to-blur.
+   */
+  bindVillageChat(onSend, onFocusChange) {
+    this.villageChatForm?.addEventListener?.("submit", (e) => {
+      e?.preventDefault?.();
+      const text = (this.villageChatInput?.value || "").trim();
+      if (text && onSend) {
+        onSend(text);
+      }
+      if (this.villageChatInput) {
+        this.villageChatInput.value = "";
+        this.villageChatInput.blur?.();
+      }
+    });
+
+    this.villageChatInput?.addEventListener?.("focus", () => {
+      onFocusChange?.(true);
+    });
+
+    this.villageChatInput?.addEventListener?.("blur", () => {
+      onFocusChange?.(false);
+    });
+
+    this.villageChatInput?.addEventListener?.("keydown", (e) => {
+      if (e?.key === "Escape") {
+        e.preventDefault?.();
+        e.stopPropagation?.();
+        this.villageChatInput?.blur?.();
+      }
+    });
+  }
+
+  focusVillageChat() {
+    this.villageChatInput?.focus?.();
+  }
+
+  isVillageChatFocused() {
+    return Boolean(
+      this.villageChatInput &&
+      typeof document !== "undefined" &&
+      document.activeElement === this.villageChatInput
+    );
+  }
+
+  /**
+   * Appends a chat message safely using textContent, capped at 80 entries.
+   */
+  appendVillageChatMessage({ sender_guid, sender_name, channel, text }, localPlayerGuid) {
+    if (!this.villageChatMessages || typeof document?.createElement !== "function") return;
+
+    const row = document.createElement("div");
+    row.className = "chat-msg";
+
+    const isShout = channel === "shout";
+    const badge = document.createElement("span");
+    badge.className = isShout ? "chat-badge-shout" : "chat-badge-proximity";
+    badge.textContent = isShout ? "[SHOUT]" : "[NEARBY]";
+    row.appendChild(badge);
+
+    let isLocal = false;
+    if (sender_guid != null && localPlayerGuid != null) {
+      try {
+        isLocal = BigInt(sender_guid) === BigInt(localPlayerGuid);
+      } catch {
+        isLocal = String(sender_guid) === String(localPlayerGuid);
+      }
+    }
+    const baseName = sender_name || "Traveler";
+    const displaySender = isLocal ? (sender_name ? `You (${sender_name})` : "You") : baseName;
+
+    const senderEl = document.createElement("span");
+    senderEl.className = "chat-sender";
+    senderEl.textContent = `${displaySender}:`;
+    row.appendChild(senderEl);
+
+    const textEl = document.createElement("span");
+    textEl.className = "chat-text";
+    textEl.textContent = String(text ?? "");
+    row.appendChild(textEl);
+
+    this.villageChatMessages.appendChild(row);
+
+    while (this.villageChatMessages.children.length > 80) {
+      if (
+        typeof this.villageChatMessages.removeChild === "function" &&
+        this.villageChatMessages.firstElementChild
+      ) {
+        this.villageChatMessages.removeChild(this.villageChatMessages.firstElementChild);
+      } else {
+        this.villageChatMessages.children.shift();
+      }
+    }
+
+    this.villageChatMessages.scrollTop = this.villageChatMessages.scrollHeight || 0;
   }
 
   updateTelemetry(telemetryJson, pingMs, bandwidthKb, pos) {
