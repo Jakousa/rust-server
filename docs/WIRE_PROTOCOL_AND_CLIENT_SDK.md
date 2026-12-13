@@ -1,6 +1,6 @@
 # Wire Protocol & External Client SDK Reference
 
-This document is the authoritative specification for connecting external clients (Godot, Unreal, custom native engines, bots, or web runtimes) to the distributed MMO server platform.
+This document is the authoritative specification for connecting external clients (custom native engines, bots, or web runtimes) to the distributed MMO server platform.
 
 All core protocol definitions live in [`crates/schema`](../crates/schema/src/lib.rs) (`mmo-schema`), edge termination in [`crates/gateway`](../crates/gateway/src/lib.rs) (`mmo-gateway`), and browser/WASM prediction & interpolation primitives in [`crates/client-wasm`](../crates/client-wasm/src/lib.rs) (`mmo-client-wasm`).
 

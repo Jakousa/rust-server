@@ -1,7 +1,7 @@
 # Wire Protocol & External Client SDK Contract Specification
 
 ## Purpose
-Defines the stabilized little-endian `0x4D4D` binary wire envelope, protocol version constant, top-level schema exports, byte-exact packet layouts, delta-compression and baseline ACK semantics, client-side prediction/replica helper primitives, and external engine (Godot 4) integration documentation contract.
+Defines the stabilized little-endian `0x4D4D` binary wire envelope, protocol version constant, top-level schema exports, byte-exact packet layouts, delta-compression and baseline ACK semantics, client-side prediction/replica helper primitives, and external client SDK integration documentation contract.
 
 ## Requirements
 
@@ -52,10 +52,10 @@ The client SDK (`mmo-client-wasm`) SHALL expose unopinionated helper methods on 
 - **WHEN** `health_fraction()` and `has_state_flag(flag)` are called
 - **THEN** `health_fraction()` SHALL return `0.0` when `max_health == 0` and `(health as f32 / max_health as f32).clamp(0.0, 1.0)` otherwise, and `has_state_flag(flag)` MUST return `true` if and only if `flag != 0` and all bits of `flag` are set in `state_flags`.
 
-### Requirement: External Client and Godot Integration Contract Documentation
-The repository SHALL provide up-to-date protocol and Godot 4 integration documentation matching the verified gateway transports, discovery endpoints, wire framing, codecs, and synchronization loops.
+### Requirement: External Client SDK Contract Documentation
+The repository SHALL provide up-to-date protocol and external client SDK documentation matching the verified gateway transports, discovery endpoints, wire framing, codecs, and synchronization loops.
 
 #### Scenario: Documentation Accuracy Against Gateway and Schema Implementations
-- **GIVEN** `docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md` and `docs/GODOT_CLIENT_INTEGRATION.md`
-- **WHEN** an external developer implements a client in Godot 4 or another runtime using the documented byte layouts, gateway defaults (TCP `:8080`, WebTransport UDP `:4433` + `/cert-hash` on admin `:9091`, WebSocket `:8443`), LEB128 varint codecs, and fixed-point dequantizers
+- **GIVEN** `docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`
+- **WHEN** an external developer implements a client in a native engine or custom runtime using the documented byte layouts, gateway defaults (TCP `:8080`, WebTransport UDP `:4433` + `/cert-hash` on admin `:9091`, WebSocket `:8443`), LEB128 varint codecs, and fixed-point dequantizers
 - **THEN** every opcode (`0x0001`..`0x001A`), byte offset, quantization scale, and handshake flow matches the compiled `mmo-schema`, `mmo-gateway`, and `mmo-client-wasm` behavior with zero fabricated endpoints or opcodes.
