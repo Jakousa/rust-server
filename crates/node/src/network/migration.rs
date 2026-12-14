@@ -287,7 +287,45 @@ pub fn ingest_migrated_entity(
         sim.register_aoi_observer(req.session_id, guid, crate::aoi::ObserverConfig::default());
     }
 
+    // 7. Enqueue an authoritative post-migration snapshot with a strictly newer version
+    // than the donor's last_migration_tick so delayed donor writes cannot overwrite recipient state.
+    if let Some(ref sender) = sim.snapshot_sender {
+        if let Some(entity) = sim.entity_store.get_by_guid(guid) {
+            let snapshot_version = req
+                .last_migration_tick
+                .max(sim.tick_counter)
+                .saturating_add(1);
+            let payload = crate::snapshotter::WriteBehindSnapshotter::capture_entity_payload(
+                entity,
+                &sim.codecs,
+                snapshot_version,
+            );
+            if sender.try_send(payload).is_err() {
+                metrics::counter!("mmo_node_snapshot_dropped_channel_full").increment(1);
+            }
+        }
+    }
+
     Ok(())
+}
+
+/// Captures and persists an authoritative post-migration snapshot for `entity` at `topology_epoch`.
+///
+/// Uses `(epoch, version)` conditional upsert so a delayed write from a prior epoch or lower
+/// version on the donor node cannot overwrite the recipient's authoritative state.
+/// Returns `Ok(true)` if persisted, or `Ok(false)` if rejected as stale.
+pub async fn persist_migrated_entity_snapshot(
+    repo: &mmo_storage::CharacterRepository,
+    entity: &mmo_core::Entity,
+    codecs: &mmo_core::ComponentCodecRegistry,
+    topology_epoch: u64,
+    version: u64,
+) -> Result<bool, mmo_storage::StorageError> {
+    let snapshot = crate::snapshotter::WriteBehindSnapshotter::capture_entity_snapshot(
+        entity, codecs, version,
+    );
+    repo.save_snapshot_with_epoch(&snapshot, topology_epoch)
+        .await
 }
 
 /// Executes an authoritative two-phase entity migration for a single player or NPC using a pooled client connection.
@@ -906,5 +944,80 @@ mod tests {
             unreg_err,
             MigrationError::UnregisteredComponents { guid, count: 1 }
         );
+    }
+
+    #[tokio::test]
+    async fn test_live_migration_snapshot_epoch_prevents_stale_donor_overwrite() {
+        let db = mmo_storage::Database::connect_memory().await.unwrap();
+        let repo = mmo_storage::CharacterRepository::new(db);
+
+        let mut donor = TickSimulation::new(1, test_bounds());
+        let mut recipient = TickSimulation::new(2, test_bounds());
+        let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+        recipient.set_snapshot_sender(tx);
+
+        let guid = Guid::from_raw(801);
+        donor.entity_store.spawn(guid, (10.0, 10.0, 10.0));
+        let donor_tick = 500;
+        let donor_epoch = 1;
+        let donor_entity = donor.entity_store.get_by_guid(guid).unwrap();
+        assert!(persist_migrated_entity_snapshot(
+            &repo,
+            donor_entity,
+            &donor.codecs,
+            donor_epoch,
+            donor_tick,
+        )
+        .await
+        .unwrap());
+
+        // Export from donor at tick 500 and move entity to new position on recipient at epoch 2
+        let mut req = export_migrated_entity(&donor, guid, 2, donor_tick).unwrap();
+        req.position = Some(Vector3 {
+            x: 42.0,
+            y: 10.0,
+            z: 24.0,
+        });
+        req.topology_epoch = 2;
+
+        ingest_migrated_entity(&mut recipient, &req).expect("ingest must succeed");
+
+        // Recipient enqueued a post-migration snapshot with version strictly > donor_tick
+        let queued = rx
+            .try_recv()
+            .expect("recipient should enqueue post-migration snapshot");
+        assert_eq!(queued.guid, guid);
+        assert!(queued.version > donor_tick);
+
+        // Recipient persists authoritative state at epoch 2 (even with low local tick version = 1)
+        let recipient_entity = recipient.entity_store.get_by_guid(guid).unwrap();
+        assert!(
+            persist_migrated_entity_snapshot(&repo, recipient_entity, &recipient.codecs, 2, 1,)
+                .await
+                .unwrap()
+        );
+
+        // Delayed donor write at epoch 1 (even with version 999) must NOT overwrite recipient state
+        let delayed_donor = mmo_storage::EntitySnapshot {
+            guid: guid.raw(),
+            position: (10.0, 10.0, 10.0),
+            rotation: 0.0,
+            attributes: serde_json::json!({}),
+            state_blob: None,
+            version: 999,
+            timestamp: 9999,
+        };
+        assert!(!repo
+            .save_snapshot_with_epoch(&delayed_donor, donor_epoch)
+            .await
+            .unwrap());
+
+        let (persisted, persisted_epoch) = repo
+            .get_snapshot_with_epoch(guid.raw())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(persisted_epoch, 2);
+        assert_eq!(persisted.position, (42.0, 10.0, 24.0));
     }
 }

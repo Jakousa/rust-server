@@ -217,17 +217,48 @@ impl CharacterRepository {
         Ok(rows_affected > 0)
     }
 
-    /// Saves or updates an entity snapshot in the database.
+    /// Saves or updates an entity snapshot in the database at default epoch `0`.
     pub async fn save_snapshot(&self, snapshot: &EntitySnapshot) -> Result<(), StorageError> {
         self.save_snapshot_batch(std::slice::from_ref(snapshot))
             .await?;
         Ok(())
     }
 
-    /// Batch saves a slice of entity snapshots inside a transaction using batched multi-row execution.
+    /// Saves or updates an entity snapshot at the given topology/migration `epoch`.
+    ///
+    /// Returns `Ok(true)` if the snapshot was inserted or updated, or `Ok(false)` if rejected
+    /// because an existing snapshot has a newer or equal `(epoch, version)`.
+    pub async fn save_snapshot_with_epoch(
+        &self,
+        snapshot: &EntitySnapshot,
+        epoch: u64,
+    ) -> Result<bool, StorageError> {
+        let affected = self
+            .save_snapshot_batch_with_epoch(&[(snapshot, epoch)])
+            .await?;
+        Ok(affected > 0)
+    }
+
+    /// Batch saves a slice of entity snapshots at default epoch `0`, returning the number of
+    /// rows actually inserted or updated (stale versions are rejected).
     pub async fn save_snapshot_batch(
         &self,
         snapshots: &[EntitySnapshot],
+    ) -> Result<usize, StorageError> {
+        if snapshots.is_empty() {
+            return Ok(0);
+        }
+        let pairs: Vec<(&EntitySnapshot, u64)> = snapshots.iter().map(|s| (s, 0)).collect();
+        self.save_snapshot_batch_with_epoch(&pairs).await
+    }
+
+    /// Batch saves `(snapshot, epoch)` pairs inside a transaction using batched multi-row execution.
+    ///
+    /// Enforces monotonic `(epoch, version)` ordering so stale writes from a prior epoch or lower
+    /// version can never overwrite a newer snapshot. Returns the number of rows inserted or updated.
+    pub async fn save_snapshot_batch_with_epoch(
+        &self,
+        snapshots: &[(&EntitySnapshot, u64)],
     ) -> Result<usize, StorageError> {
         if snapshots.is_empty() {
             return Ok(0);
@@ -242,34 +273,37 @@ impl CharacterRepository {
                     rotation = excluded.rotation,
                     attributes_json = excluded.attributes_json,
                     state_blob = excluded.state_blob,
+                    epoch = excluded.epoch,
                     version = excluded.version,
                     timestamp = excluded.timestamp
-                WHERE excluded.version >= entity_snapshots.version
+                WHERE (excluded.epoch > entity_snapshots.epoch)
+                   OR (excluded.epoch = entity_snapshots.epoch AND excluded.version > entity_snapshots.version)
                 "#);
+            let mut total_affected = 0usize;
             for chunk in snapshots.chunks(50) {
                 // A multi-row upsert cannot touch the same key twice (PostgreSQL rejects it),
-                // so collapse duplicate GUIDs: highest version wins, later entry wins ties.
+                // so collapse duplicate GUIDs: highest (epoch, version) wins, later entry wins ties.
                 let mut latest: std::collections::HashMap<u64, usize> =
                     std::collections::HashMap::with_capacity(chunk.len());
-                for (i, snap) in chunk.iter().enumerate() {
+                for (i, &(snap, epoch)) in chunk.iter().enumerate() {
                     match latest.get(&snap.guid) {
-                        Some(&j) if chunk[j].version > snap.version => {}
+                        Some(&j) if (chunk[j].1, chunk[j].0.version) > (epoch, snap.version) => {}
                         _ => {
                             latest.insert(snap.guid, i);
                         }
                     }
                 }
-                let rows: Vec<(&EntitySnapshot, String)> = chunk
+                let rows: Vec<(&EntitySnapshot, u64, String)> = chunk
                     .iter()
                     .enumerate()
-                    .filter(|(i, s)| latest.get(&s.guid) == Some(i))
-                    .map(|(_, s)| Ok((s, serde_json::to_string(&s.attributes)?)))
+                    .filter(|(i, (s, _))| latest.get(&s.guid) == Some(i))
+                    .map(|(_, &(s, epoch))| Ok((s, epoch, serde_json::to_string(&s.attributes)?)))
                     .collect::<Result<_, StorageError>>()?;
 
                 let mut qb = sqlx::QueryBuilder::new(
-                    "INSERT INTO entity_snapshots (guid, pos_x, pos_y, pos_z, rotation, attributes_json, state_blob, version, timestamp) ",
+                    "INSERT INTO entity_snapshots (guid, pos_x, pos_y, pos_z, rotation, attributes_json, state_blob, epoch, version, timestamp) ",
                 );
-                qb.push_values(rows.iter(), |mut b, (snap, attrs_str)| {
+                qb.push_values(rows.iter(), |mut b, (snap, epoch, attrs_str)| {
                     b.push_bind(snap.guid as i64)
                         .push_bind(snap.position.0)
                         .push_bind(snap.position.1)
@@ -277,25 +311,35 @@ impl CharacterRepository {
                         .push_bind(snap.rotation)
                         .push_bind(attrs_str.as_str())
                         .push_bind(snap.state_blob.as_deref())
+                        .push_bind(*epoch as i64)
                         .push_bind(snap.version as i64)
                         .push_bind(snap.timestamp as i64);
                 });
                 qb.push(" ");
                 qb.push(conflict_sql.as_ref());
-                qb.build().execute(&mut *conn).await?;
+                let res = qb.build().execute(&mut *conn).await?;
+                total_affected += res.rows_affected() as usize;
             }
 
-            Ok(snapshots.len())
+            Ok(total_affected)
         })
     }
 
     /// Retrieves an entity snapshot by GUID.
     pub async fn get_snapshot(&self, guid: u64) -> Result<Option<EntitySnapshot>, StorageError> {
+        Ok(self.get_snapshot_with_epoch(guid).await?.map(|(s, _)| s))
+    }
+
+    /// Retrieves an entity snapshot and its persisted `epoch` by GUID.
+    pub async fn get_snapshot_with_epoch(
+        &self,
+        guid: u64,
+    ) -> Result<Option<(EntitySnapshot, u64)>, StorageError> {
         let q = self.db.sql(
-            "SELECT guid, pos_x, pos_y, pos_z, rotation, attributes_json, state_blob, version, timestamp FROM entity_snapshots WHERE guid = ?",
+            "SELECT guid, pos_x, pos_y, pos_z, rotation, attributes_json, state_blob, epoch, version, timestamp FROM entity_snapshots WHERE guid = ?",
         );
 
-        let (x, y, z, rotation, attrs_str, state_blob, version, timestamp) =
+        let (x, y, z, rotation, attrs_str, state_blob, epoch, version, timestamp) =
             crate::with_dialect_pool!(self.db, |pool| {
                 let row = sqlx::query(&q)
                     .bind(guid as i64)
@@ -310,6 +354,7 @@ impl CharacterRepository {
                         r.try_get::<f32, _>("rotation")?,
                         r.try_get::<String, _>("attributes_json")?,
                         r.try_get::<Option<Vec<u8>>, _>("state_blob")?,
+                        r.try_get::<i64, _>("epoch")?,
                         r.try_get::<i64, _>("version")?,
                         r.try_get::<i64, _>("timestamp")?,
                     )
@@ -320,15 +365,18 @@ impl CharacterRepository {
 
         let attributes: serde_json::Value = serde_json::from_str(&attrs_str)?;
 
-        Ok(Some(EntitySnapshot {
-            guid,
-            position: (x, y, z),
-            rotation,
-            attributes,
-            state_blob,
-            version: version as u64,
-            timestamp: timestamp as u64,
-        }))
+        Ok(Some((
+            EntitySnapshot {
+                guid,
+                position: (x, y, z),
+                rotation,
+                attributes,
+                state_blob,
+                version: version as u64,
+                timestamp: timestamp as u64,
+            },
+            epoch as u64,
+        )))
     }
 
     /// Alias for `get_snapshot`.
@@ -852,6 +900,145 @@ mod tests {
         // Verify that no row was created in characters table
         let char_lookup = repo.get_character(9001).await.unwrap();
         assert!(char_lookup.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_snapshot_version_and_epoch_ordering_rejects_stale_writes() {
+        let db = Database::connect_memory().await.unwrap();
+        let repo = CharacterRepository::new(db);
+
+        let initial = EntitySnapshot {
+            guid: 6001,
+            position: (1.0, 2.0, 3.0),
+            rotation: 0.25,
+            attributes: serde_json::json!({"hp": 100}),
+            state_blob: Some(vec![1]),
+            version: 10,
+            timestamp: 1000,
+        };
+        assert!(repo.save_snapshot_with_epoch(&initial, 1).await.unwrap());
+
+        // Equal (epoch, version) must be rejected
+        let same_ver = EntitySnapshot {
+            position: (99.0, 99.0, 99.0),
+            attributes: serde_json::json!({"hp": 1}),
+            ..initial.clone()
+        };
+        assert!(!repo.save_snapshot_with_epoch(&same_ver, 1).await.unwrap());
+
+        // Lower version in same epoch must be rejected
+        let lower_ver = EntitySnapshot {
+            version: 9,
+            position: (88.0, 88.0, 88.0),
+            ..initial.clone()
+        };
+        assert!(!repo.save_snapshot_with_epoch(&lower_ver, 1).await.unwrap());
+
+        // Lower epoch even with much higher version must be rejected
+        let stale_epoch_high_ver = EntitySnapshot {
+            version: 9999,
+            position: (77.0, 77.0, 77.0),
+            ..initial.clone()
+        };
+        assert!(!repo
+            .save_snapshot_with_epoch(&stale_epoch_high_ver, 0)
+            .await
+            .unwrap());
+
+        let (loaded, epoch) = repo.get_snapshot_with_epoch(6001).await.unwrap().unwrap();
+        assert_eq!(epoch, 1);
+        assert_eq!(loaded.version, 10);
+        assert_eq!(loaded.position, (1.0, 2.0, 3.0));
+        assert_eq!(loaded.attributes["hp"], 100);
+
+        // Higher version in same epoch must succeed
+        let higher_ver = EntitySnapshot {
+            version: 11,
+            position: (10.0, 20.0, 30.0),
+            attributes: serde_json::json!({"hp": 90}),
+            ..initial.clone()
+        };
+        assert!(repo.save_snapshot_with_epoch(&higher_ver, 1).await.unwrap());
+
+        let (loaded_v11, epoch_v11) = repo.get_snapshot_with_epoch(6001).await.unwrap().unwrap();
+        assert_eq!(epoch_v11, 1);
+        assert_eq!(loaded_v11.version, 11);
+        assert_eq!(loaded_v11.position, (10.0, 20.0, 30.0));
+
+        // Higher epoch even with lower version (e.g. newly spawned recipient node) must succeed
+        let newer_epoch_low_ver = EntitySnapshot {
+            version: 1,
+            position: (50.0, 60.0, 70.0),
+            attributes: serde_json::json!({"hp": 80}),
+            state_blob: Some(vec![2, 3]),
+            ..initial
+        };
+        assert!(repo
+            .save_snapshot_with_epoch(&newer_epoch_low_ver, 2)
+            .await
+            .unwrap());
+
+        let (loaded_e2, epoch_e2) = repo.get_snapshot_with_epoch(6001).await.unwrap().unwrap();
+        assert_eq!(epoch_e2, 2);
+        assert_eq!(loaded_e2.version, 1);
+        assert_eq!(loaded_e2.position, (50.0, 60.0, 70.0));
+        assert_eq!(loaded_e2.state_blob, Some(vec![2, 3]));
+    }
+
+    #[tokio::test]
+    async fn test_snapshot_batch_with_epoch_counts_only_accepted_rows_and_deduplicates() {
+        let db = Database::connect_memory().await.unwrap();
+        let repo = CharacterRepository::new(db);
+
+        let base_6002 = EntitySnapshot {
+            guid: 6002,
+            position: (1.0, 1.0, 1.0),
+            rotation: 0.0,
+            attributes: serde_json::json!({}),
+            state_blob: None,
+            version: 5,
+            timestamp: 100,
+        };
+        assert!(repo.save_snapshot_with_epoch(&base_6002, 2).await.unwrap());
+
+        let stale_6002 = EntitySnapshot {
+            version: 99,
+            position: (9.0, 9.0, 9.0),
+            ..base_6002.clone()
+        };
+        let fresh_6003_old = EntitySnapshot {
+            guid: 6003,
+            version: 1,
+            position: (2.0, 2.0, 2.0),
+            ..base_6002.clone()
+        };
+        let fresh_6003_new = EntitySnapshot {
+            guid: 6003,
+            version: 3,
+            position: (3.0, 3.0, 3.0),
+            ..base_6002
+        };
+
+        // 6002 at epoch 1 is stale (0 affected), 6003 deduplicates to version 3 (1 affected)
+        let affected = repo
+            .save_snapshot_batch_with_epoch(&[
+                (&stale_6002, 1),
+                (&fresh_6003_old, 1),
+                (&fresh_6003_new, 1),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(affected, 1);
+
+        let (loaded_6002, ep_6002) = repo.get_snapshot_with_epoch(6002).await.unwrap().unwrap();
+        assert_eq!(ep_6002, 2);
+        assert_eq!(loaded_6002.version, 5);
+        assert_eq!(loaded_6002.position, (1.0, 1.0, 1.0));
+
+        let (loaded_6003, ep_6003) = repo.get_snapshot_with_epoch(6003).await.unwrap().unwrap();
+        assert_eq!(ep_6003, 1);
+        assert_eq!(loaded_6003.version, 3);
+        assert_eq!(loaded_6003.position, (3.0, 3.0, 3.0));
     }
 
     #[tokio::test]
