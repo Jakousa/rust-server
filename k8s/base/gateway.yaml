@@ -44,6 +44,8 @@ spec:
           env:
             - name: LISTEN_ADDR
               value: "0.0.0.0:8080"
+            - name: WEBSOCKET_ADDR
+              value: "0.0.0.0:8443"
             - name: ADMIN_ADDR
               value: "0.0.0.0:9091"
             - name: GRPC_ADDR
