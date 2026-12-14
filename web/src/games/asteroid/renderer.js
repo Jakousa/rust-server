@@ -1,6 +1,10 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { disposeHierarchy } from "../../renderer.js";
-import { CHUNK_SIZE, chunkKey, getVoxelMaterialInfo } from "./voxel_client.js";
+import { getSoundscapeEngine } from "../../audio.js";
+import { CHUNK_SIZE, VOXEL_VOID_CRYSTAL, chunkKey, getVoxelMaterialInfo } from "./voxel_client.js";
 
 export const HOME_STATION_POS = Object.freeze({ x: 0, y: 0, z: 0 });
 export const HOME_STATION_SAFE_RADIUS = 15.0;
@@ -89,6 +93,10 @@ function applyBeaconState(group, props) {
   };
   updateMat(group.userData.beaconOuterMat, outerColor);
   updateMat(group.userData.beaconInnerMat, innerColor);
+  if (props.tier > 0) {
+    if (group.userData.beaconOuterMat) group.userData.beaconOuterMat.toneMapped = false;
+    if (group.userData.beaconInnerMat) group.userData.beaconInnerMat.toneMapped = false;
+  }
 }
 
 function createDeltaWingGeometry() {
@@ -129,7 +137,16 @@ export class AsteroidRenderer {
     this.entities = new Map();
     this.voxelChunkMeshes = new Map();
     this.chunkBeacons = new Map();
+    this.crystalVeins = new Map();
     this.laserBeams = [];
+    this.voxelBursts = [];
+    this.floatingSprites = [];
+    this._recoilState = null;
+    this._wasDocked = null;
+    this.bloomEnabled = true;
+    this.composer = null;
+    this.bloomPass = null;
+    this.audio = getSoundscapeEngine();
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x030712);
@@ -191,6 +208,7 @@ export class AsteroidRenderer {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.container.appendChild(this.renderer.domElement);
+    this._initPostProcessing();
 
     this.initLighting();
     this.initEnvironment();
@@ -198,6 +216,29 @@ export class AsteroidRenderer {
 
     this._onResizeBound = () => this.onResize();
     window.addEventListener("resize", this._onResizeBound);
+  }
+
+  _initPostProcessing() {
+    if (!this.renderer || !this.scene || !this.camera) return;
+    try {
+      const width = window.innerWidth || 1280;
+      const height = window.innerHeight || 720;
+      const composer = new EffectComposer(this.renderer);
+      const renderPass = new RenderPass(this.scene, this.camera);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.58,
+        0.36,
+        0.85
+      );
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      this.composer = composer;
+      this.bloomPass = bloomPass;
+    } catch {
+      this.composer = null;
+      this.bloomPass = null;
+    }
   }
 
   initLighting() {
@@ -696,7 +737,7 @@ export class AsteroidRenderer {
     // and forward mining/laser emitter pods
     const thrusterCones = [];
     const emitterCrystalMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-    const thrusterCoreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    const thrusterCoreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, toneMapped: false });
 
     for (const sideSign of [-1, 1]) {
       // Canted wingtip stabilizer fin
@@ -732,6 +773,7 @@ export class AsteroidRenderer {
         color: thrusterHex,
         transparent: true,
         opacity: 0.78,
+        toneMapped: false,
       });
       const outerCone = new THREE.Mesh(
         new THREE.ConeGeometry(0.16, 0.74, 10).rotateX(-Math.PI / 2),
@@ -744,6 +786,7 @@ export class AsteroidRenderer {
         color: 0xe0f2fe,
         transparent: true,
         opacity: 0.92,
+        toneMapped: false,
       });
       const innerCone = new THREE.Mesh(
         new THREE.ConeGeometry(0.085, 0.45, 8).rotateX(-Math.PI / 2),
@@ -961,13 +1004,24 @@ export class AsteroidRenderer {
       }
 
       let group = this.entities.get(guid);
+      const nextTier = extractShininessTier(stateFlags);
       if (!group) {
         group = this.createShipMesh(isLocal, stateFlags);
         group.userData.guid = guid;
+        group.userData._lastShininessTier = nextTier;
         this.entities.set(guid, group);
         this.scene.add(group);
       } else if (group.userData.stateFlags !== stateFlags) {
         this.applyShipShininess(group, stateFlags);
+        if (
+          isLocal &&
+          typeof group.userData._lastShininessTier === "number" &&
+          nextTier > group.userData._lastShininessTier
+        ) {
+          this.spawnFloatingSprite({ x, y: y + 2.4, z }, "+ORE", "#facc15");
+          this.audio?.playOreChime?.(nextTier >= 180 ? 3 : nextTier >= 60 ? 2 : 1);
+        }
+        group.userData._lastShininessTier = nextTier;
       }
 
       group.userData.isLocal = isLocal;
@@ -1005,6 +1059,30 @@ export class AsteroidRenderer {
         group.rotation.z = 0.0;
       }
 
+      if (isLocal) {
+        if (group.userData._prevPos && group.userData._prevSyncTime) {
+          const dtMs = now - group.userData._prevSyncTime;
+          if (dtMs >= 1 && dtMs <= 500) {
+            const dx = x - group.userData._prevPos.x;
+            const dy = y - group.userData._prevPos.y;
+            const dz = z - group.userData._prevPos.z;
+            const speed = Math.hypot(dx, dy, dz) / (dtMs / 1000);
+            this.audio?.setThrusterLevel?.(Math.min(1.0, speed / 22));
+          }
+        }
+        const distToStation = Math.hypot(
+          x - HOME_STATION_POS.x,
+          y - HOME_STATION_POS.y,
+          z - HOME_STATION_POS.z
+        );
+        const isDocked = distToStation <= HOME_STATION_SAFE_RADIUS;
+        if (this._wasDocked === false && isDocked) {
+          this.audio?.playDockingLock?.();
+          this.spawnFloatingSprite({ x, y: y + 2.6, z }, "DOCKED", "#38bdf8");
+        }
+        this._wasDocked = isDocked;
+      }
+
       group.userData._prevYaw = yaw;
       if (!group.userData._prevPos) {
         group.userData._prevPos = { x, y, z };
@@ -1015,8 +1093,19 @@ export class AsteroidRenderer {
       }
       group.userData._prevSyncTime = now;
 
+      const clampedHp = Math.max(0.01, Math.min(1.0, hpPct));
+      const prevHp = group.userData._lastHpPct;
+      if (typeof prevHp === "number" && clampedHp < prevHp - 0.01) {
+        const dropPct = Math.max(1, Math.round((prevHp - clampedHp) * 100));
+        this.spawnFloatingSprite({ x, y: y + 2.3, z }, `-${dropPct}%`, "#ef4444");
+        this.audio?.playHullHit?.();
+        if (isLocal) {
+          this.triggerCameraRecoil(0.24, 160);
+        }
+      }
+      group.userData._lastHpPct = clampedHp;
+
       if (group.userData.hpBar) {
-        const clampedHp = Math.max(0.01, Math.min(1.0, hpPct));
         group.userData.hpBar.scale.x = clampedHp;
         if (group.userData.hpBar.material?.color) {
           const hpColor = clampedHp > 0.5 ? 0x22c55e : clampedHp > 0.25 ? 0xf59e0b : 0xef4444;
@@ -1112,6 +1201,56 @@ export class AsteroidRenderer {
     }
   }
 
+  _removeCrystalVeins(key) {
+    const existing = this.crystalVeins.get(key);
+    if (existing) {
+      this.scene.remove(existing);
+      disposeHierarchy(existing);
+      this.crystalVeins.delete(key);
+    }
+  }
+
+  _upsertCrystalVeins(key, entry) {
+    this._removeCrystalVeins(key);
+    const voxels = entry?.voxels;
+    if (!voxels) return;
+
+    const positions = [];
+    const maxNodes = 12;
+    const stride = 19; // Deterministic sparse sampling for glowing Void Crystal vein accents
+    for (let idx = 0; idx < voxels.length && positions.length < maxNodes; idx += stride) {
+      if (voxels[idx] === VOXEL_VOID_CRYSTAL) {
+        const lx = idx % CHUNK_SIZE;
+        const ly = Math.floor(idx / CHUNK_SIZE) % CHUNK_SIZE;
+        const lz = Math.floor(idx / (CHUNK_SIZE * CHUNK_SIZE));
+        positions.push({
+          x: entry.x * CHUNK_SIZE + lx + 0.5,
+          y: entry.y * CHUNK_SIZE + ly + 0.5,
+          z: entry.z * CHUNK_SIZE + lz + 0.5,
+        });
+      }
+    }
+    if (positions.length === 0) return;
+
+    const group = new THREE.Group();
+    const geo = new THREE.OctahedronGeometry(0.28, 0);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xc084fc,
+      emissive: 0xc084fc,
+      emissiveIntensity: 1.85,
+      roughness: 0.2,
+      metalness: 0.3,
+      toneMapped: false,
+    });
+    for (const p of positions) {
+      const crystal = new THREE.Mesh(geo, mat);
+      crystal.position.set(p.x, p.y, p.z);
+      group.add(crystal);
+    }
+    this.crystalVeins.set(key, group);
+    this.scene.add(group);
+  }
+
   /**
    * Rebuilds any dirty voxel asteroid chunk meshes and cluster beacons from `AsteroidVoxelClient`.
    */
@@ -1130,6 +1269,7 @@ export class AsteroidRenderer {
           this.voxelChunkMeshes.delete(key);
         }
         this._removeChunkBeacon(key);
+        this._removeCrystalVeins(key);
         continue;
       }
 
@@ -1143,6 +1283,7 @@ export class AsteroidRenderer {
           this.voxelChunkMeshes.delete(key);
         }
         this._removeChunkBeacon(key);
+        this._removeCrystalVeins(key);
         continue;
       }
 
@@ -1157,6 +1298,7 @@ export class AsteroidRenderer {
         this.scene.add(mesh);
       }
       this._upsertChunkBeacon(key, entry);
+      this._upsertCrystalVeins(key, entry);
     }
   }
 
@@ -1206,6 +1348,7 @@ export class AsteroidRenderer {
       opacity: 0.98,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     beamGroup.add(coreMesh);
@@ -1220,6 +1363,7 @@ export class AsteroidRenderer {
       opacity: 0.45,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     });
     const glowMesh = new THREE.Mesh(glowGeo, glowMat);
     beamGroup.add(glowMesh);
@@ -1231,6 +1375,7 @@ export class AsteroidRenderer {
       opacity: 0.95,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     });
     const flashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), flashMat);
     flashMesh.position.set(0, 0, length);
@@ -1243,6 +1388,7 @@ export class AsteroidRenderer {
       opacity: 0.85,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     });
     const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.48, 20), ringMat);
     ringMesh.position.set(0, 0, length);
@@ -1266,7 +1412,144 @@ export class AsteroidRenderer {
       expiresAt: performance.now() + safeDurationMs,
       durationMs: safeDurationMs,
     });
+
+    const isPvp = color === 0xef4444 || color === 0xf97316;
+    this.spawnVoxelBurst(toPos, color, isPvp ? 14 : 10, 440);
+    this.triggerCameraRecoil(isPvp ? 0.2 : 0.12, 140);
+    if (isPvp) {
+      this.audio?.playPvpLaser?.();
+    } else {
+      this.audio?.playMiningBeam?.(safeDurationMs / 1000);
+    }
+
     return beamGroup;
+  }
+
+  /**
+   * Spawns a 3D voxel excavation/destruction particle burst at `pos`.
+   */
+  spawnVoxelBurst(pos, color = 0x38bdf8, count = 14, durationMs = 520) {
+    if (!pos || !this.scene) return null;
+    const group = new THREE.Group();
+    group.position.set(pos.x, pos.y, pos.z);
+    const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const particles = [];
+    const safeCount = Math.max(1, Math.min(36, count));
+    for (let i = 0; i < safeCount; i++) {
+      const mesh = new THREE.Mesh(geo, mat);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const speed = 2.4 + Math.random() * 4.8;
+      group.add(mesh);
+      particles.push({
+        mesh,
+        vx: Math.sin(phi) * Math.cos(theta) * speed,
+        vy: Math.cos(phi) * speed,
+        vz: Math.sin(phi) * Math.sin(theta) * speed,
+      });
+    }
+    this.scene.add(group);
+    this.voxelBursts.push({
+      group,
+      geo,
+      mat,
+      particles,
+      startedAt: performance.now(),
+      lastAt: performance.now(),
+      durationMs: Math.max(80, durationMs),
+    });
+    return group;
+  }
+
+  /**
+   * Spawns a floating loot/damage feedback sprite that rises and fades out.
+   */
+  spawnFloatingSprite(pos, text, color = "#fef08a", options = {}) {
+    if (!pos || !this.scene) return null;
+    const durationMs = Math.max(120, Number(options.durationMs) || 950);
+    let map = null;
+    if (typeof document !== "undefined" && typeof document.createElement === "function") {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext?.("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "rgba(3, 7, 18, 0.88)";
+          ctx.strokeText(String(text), 128, 32);
+          ctx.fillStyle = color;
+          ctx.fillText(String(text), 128, 32);
+          map = new THREE.CanvasTexture(canvas);
+        }
+      } catch {
+        map = null;
+      }
+    }
+
+    const mat = new THREE.SpriteMaterial({
+      map,
+      color: map ? 0xffffff : color,
+      transparent: true,
+      opacity: 1.0,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(pos.x, pos.y, pos.z);
+    sprite.scale.set(options.scaleX ?? 2.8, options.scaleY ?? 0.7, 1);
+    this.scene.add(sprite);
+
+    this.floatingSprites.push({
+      sprite,
+      mat,
+      map,
+      startedAt: performance.now(),
+      durationMs,
+      baseY: pos.y,
+      riseSpeed: options.riseSpeed ?? 1.6,
+    });
+    return sprite;
+  }
+
+  /**
+   * Triggers a subtle damped camera recoil kick.
+   */
+  triggerCameraRecoil(intensity = 0.16, durationMs = 140) {
+    const safeIntensity = Math.max(0, Math.min(1.5, Number(intensity) || 0.16));
+    const safeDuration = Math.max(30, Number(durationMs) || 140);
+    this._recoilState = {
+      intensity: safeIntensity,
+      durationMs: safeDuration,
+      startedAt: performance.now(),
+      dirX: (Math.random() - 0.5) * 2,
+      dirY: 0.55 + Math.random() * 0.45,
+    };
+  }
+
+  _applyCameraRecoil() {
+    if (!this._recoilState || !this.camera) return;
+    const elapsed = performance.now() - this._recoilState.startedAt;
+    if (elapsed >= this._recoilState.durationMs) {
+      this._recoilState = null;
+      return;
+    }
+    const remaining = 1.0 - elapsed / this._recoilState.durationMs;
+    const kick = Math.sin(elapsed * 0.065) * this._recoilState.intensity * remaining * remaining;
+    this.camera.position.x += this._recoilState.dirX * kick * 0.45;
+    this.camera.position.y += this._recoilState.dirY * kick;
   }
 
   updateWorldObjects(_buffer) {
@@ -1502,6 +1785,7 @@ export class AsteroidRenderer {
       const lookQuat = (this._camLookQuat ??= new THREE.Quaternion()).setFromEuler(lookEuler);
 
       this.camera.quaternion.copy(shipQuat).multiply(lookQuat);
+      this._applyCameraRecoil();
       return;
     }
 
@@ -1516,6 +1800,7 @@ export class AsteroidRenderer {
 
     this.camera.position.set(cx, cy, cz);
     this.camera.lookAt(targetPos.x, targetPos.y + 0.5, targetPos.z);
+    this._applyCameraRecoil();
   }
 
   setPartitionsVisible(visible) {
@@ -1675,8 +1960,53 @@ export class AsteroidRenderer {
       }
     }
 
+    // Animate & expire voxel excavation/destruction particle bursts
+    for (let i = this.voxelBursts.length - 1; i >= 0; i--) {
+      const burst = this.voxelBursts[i];
+      const elapsed = now - burst.startedAt;
+      if (elapsed >= burst.durationMs) {
+        this.scene.remove(burst.group);
+        burst.geo?.dispose?.();
+        burst.mat?.dispose?.();
+        this.voxelBursts.splice(i, 1);
+      } else {
+        const dt = Math.min(0.05, (now - burst.lastAt) / 1000);
+        burst.lastAt = now;
+        const progress = elapsed / burst.durationMs;
+        for (const p of burst.particles) {
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += dt * 5;
+          p.mesh.rotation.y += dt * 4;
+          p.mesh.scale.setScalar(Math.max(0.05, 1.0 - progress));
+        }
+        burst.mat.opacity = Math.max(0, 1.0 - progress);
+      }
+    }
+
+    // Animate & expire floating loot/damage feedback sprites
+    for (let i = this.floatingSprites.length - 1; i >= 0; i--) {
+      const item = this.floatingSprites[i];
+      const elapsed = now - item.startedAt;
+      if (elapsed >= item.durationMs) {
+        this.scene.remove(item.sprite);
+        item.map?.dispose?.();
+        item.mat?.dispose?.();
+        this.floatingSprites.splice(i, 1);
+      } else {
+        const progress = elapsed / item.durationMs;
+        item.sprite.position.y = item.baseY + progress * item.riseSpeed;
+        item.mat.opacity = Math.max(0, 1.0 - progress * progress);
+      }
+    }
+
     if (this.renderer && this.camera) {
-      this.renderer.render(this.scene, this.camera);
+      if (this.composer && this.bloomEnabled) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     }
   }
 
@@ -1685,6 +2015,8 @@ export class AsteroidRenderer {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.composer?.setSize?.(window.innerWidth, window.innerHeight);
+    this.bloomPass?.setSize?.(window.innerWidth, window.innerHeight);
   }
 
   clear() {
@@ -1715,10 +2047,31 @@ export class AsteroidRenderer {
       disposeHierarchy(beam.mesh);
     }
     this.laserBeams.length = 0;
+
+    for (const vein of this.crystalVeins.values()) {
+      this.scene.remove(vein);
+      disposeHierarchy(vein);
+    }
+    this.crystalVeins.clear();
+
+    for (const burst of this.voxelBursts) {
+      this.scene.remove(burst.group);
+      burst.geo?.dispose?.();
+      burst.mat?.dispose?.();
+    }
+    this.voxelBursts.length = 0;
+
+    for (const item of this.floatingSprites) {
+      this.scene.remove(item.sprite);
+      item.map?.dispose?.();
+      item.mat?.dispose?.();
+    }
+    this.floatingSprites.length = 0;
   }
 
   dispose() {
     this.clear();
+    this.audio?.setThrusterLevel?.(0);
     if (typeof window !== "undefined" && this._onResizeBound) {
       window.removeEventListener("resize", this._onResizeBound);
     }
@@ -1727,6 +2080,10 @@ export class AsteroidRenderer {
       disposeHierarchy(this.cockpitRig);
       this.cockpitRig = null;
     }
+    this.composer?.dispose?.();
+    this.bloomPass?.dispose?.();
+    this.composer = null;
+    this.bloomPass = null;
     disposeHierarchy(this.scene);
     this.voxelMaterial?.dispose?.();
     this.renderer?.dispose?.();
