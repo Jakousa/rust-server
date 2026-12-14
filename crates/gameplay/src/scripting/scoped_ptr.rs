@@ -21,8 +21,8 @@ use std::ptr::NonNull;
 ///    `Clone`, ensuring at most one handle exists for the underlying `&mut T`.
 ///    - [`ScopedPtr::as_ref`] borrows `&self` and yields `Option<&T>`.
 ///    - [`ScopedPtr::as_mut`] borrows `&mut self` and yields `Option<&mut T>`.
-///    Rust's borrow checker statically prevents overlapping `&T` and `&mut T`
-///    references through the same `ScopedPtr<T>`.
+///      Rust's borrow checker statically prevents overlapping `&T` and `&mut T`
+///      references through the same `ScopedPtr<T>`.
 /// 3. **Synchronous Access**: Implementing `Send` allows `HostContext` to live
 ///    inside `wasmtime::Store<HostContext>`, provided the store is not accessed
 ///    concurrently from multiple threads while a `ScopedPtr<T>` is active.
