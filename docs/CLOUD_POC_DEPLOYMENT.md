@@ -64,7 +64,7 @@ The stack launches:
 - `postgres:16-alpine` (durable storage for characters and inventories)
 - `mmo-director` (cluster topology coordinator via `jakousa/mmo-server`)
 - `mmo-village-node` (authoritative village simulation, 3 NPC villagers, village structures, and barter/trade logic via `jakousa/mmo-server`)
-- `mmo-gateway` (WebTransport UDP `:4433` + TCP `:8080` + `/cert-hash` `:9091` via `jakousa/mmo-server`)
+- `mmo-gateway` (WebTransport UDP `:4433` + WebSocket fallback TCP `:8443` + TCP `:8080` + `/cert-hash` `:9091` via `jakousa/mmo-server`)
 - `mmo-web` (Nginx serving the compiled `web/dist` browser client on `:80` / `:3000` via `jakousa/mmo-web`)
 
 ### Option B: Cloud Kubernetes Cluster (`k8s/overlays/cloud`)
@@ -73,9 +73,9 @@ To run the full stack on a public k3s/Kubernetes VM using pre-built images from 
 kubectl apply -k k8s/overlays/cloud
 ```
 The overlay orchestrates:
-- `mmo-director`, `mmo-gateway`, and `mmo-node` (bootstrapping `mmo-village-node` on Node 1 for authoritative village NPCs and structures)
+- `mmo-director`, `mmo-gateway` (`4433/UDP` WebTransport, `8443/TCP` WebSocket fallback, `8080/TCP` game/loadtest, `9091/TCP` `/cert-hash` & metrics), and `mmo-node` (bootstrapping `mmo-village-node` on Node 1 for authoritative village NPCs and structures)
 - `postgres:16-alpine` with durable PVC persistence
-- `mmo-web` frontend served on HTTP port `:80` (via Traefik Ingress) and port `:3000` (LoadBalancer)
+- `mmo-web` frontend served on HTTPS/HTTP (via Traefik Ingress, which also proxies `/ws`, `/village/ws`, and `/asteroid/ws` to `:8443` and `/cert-hash` to `:9091`) and port `:3000` (LoadBalancer)
 - Prometheus (`:9090`) and Grafana (`:3001`, `admin`/`admin`) with the pre-provisioned `mmo-overview` dashboard
 
 ### Option C: Local K3d Development Cluster (`k8s/overlays/local`)
@@ -91,7 +91,7 @@ Live validation was conducted against the deployed `k3s` cluster (`49.13.149.126
 ### Ingress & Transport Endpoint Verification
 - **TCP Game Protocol (`49.13.149.126:8080`)**: Active (`service/mmo-gateway` `8080:30286/TCP`) and sustained 25-, 65-, and 120-bot `mmo-loadtest` swarms with `0` connection errors and `0` authentication failures.
 - **WebTransport / HTTP/3 Certificate Hash (`https://rust-server.kousa.dev/cert-hash`)**: Returned HTTP `200` with `{"cert_hash":"1d:f0:d6:89:82:51:04:f2:64:14:b3:51:1f:6d:4e:db:a8:ff:b0:28:b4:a4:d2:6a:03:ca:22:bf:07:8a:1c:40"}`, matching the SHA-256 fingerprint logged by `mmo-gateway`; `49.13.149.126:4433/UDP` is exposed on `service/mmo-gateway` (`4433:30337/UDP`) and bound by `mmo-gateway`.
-- **WebSocket Fallback Gap (`:8443`)**: Although `mmo-gateway` binds `0.0.0.0:8443 (WS/TCP)` inside the pod, port `8443` is not exposed in `service/mmo-gateway` (`4433/UDP, 8080/UDP, 8080/TCP, 9091/TCP, 50050/TCP`) or `ingress/mmo-web` (which routes `/cert-hash` -> `mmo-gateway:9091` and `/` -> `mmo-web:3000`).
+- **WebSocket Fallback (`:8443`)**: During the initial soak validation, `mmo-gateway` bound `0.0.0.0:8443 (WS/TCP)` inside the pod, but port `8443` was not yet exposed in `service/mmo-gateway` or `ingress/mmo-web`. Port `8443/TCP` (`WEBSOCKET_ADDR=0.0.0.0:8443`) is now exposed on `service/mmo-gateway` (`k8s/base/gateway.yaml`) and routed via Traefik Ingress (`/ws`, `/village/ws`, and `/asteroid/ws` in `k8s/overlays/cloud/web.yaml`).
 
 ### Live `mmo-loadtest` Swarm Benchmarks (`49.13.149.126:8080`, 20 Hz, `RandomWalk`, max speed `9.5 m/s`)
 
