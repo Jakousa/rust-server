@@ -1,0 +1,148 @@
+name: PR Triage & Review Summary
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    name: Auto-Label & Post Review Summary
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Auto-label PR by changed paths
+        uses: actions/labeler@8558fd74291d67161a8a78ce36a881fa63b766a9 # v5
+        with:
+          configuration-path: .github/labeler.yml
+          sync-labels: false
+
+      - name: Post or update PR triage summary comment
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const marker = '<!-- mmo-pr-triage-summary -->';
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+
+            const paths = files.map((f) => f.filename);
+
+            // 1. Changed crates & tracks
+            const crates = new Set();
+            const tracks = new Set();
+            for (const p of paths) {
+              if (p.startsWith('crates/plugins/')) {
+                const parts = p.split('/');
+                if (parts[2]) crates.add(`crates/plugins/${parts[2]}`);
+                tracks.add('gameplay');
+              } else if (p.startsWith('crates/')) {
+                const parts = p.split('/');
+                if (parts[1]) crates.add(`crates/${parts[1]}`);
+                if (['core', 'node', 'gateway', 'director', 'storage'].includes(parts[1])) {
+                  tracks.add('core');
+                } else if (parts[1] === 'schema') {
+                  tracks.add('schema');
+                } else if (parts[1] === 'gameplay') {
+                  tracks.add('gameplay');
+                } else if (parts[1] === 'client-wasm') {
+                  tracks.add('web');
+                }
+              } else if (p.startsWith('web/')) {
+                tracks.add('web');
+              } else if (p.startsWith('k8s/')) {
+                tracks.add('k8s');
+              } else if (p.startsWith('openspec/')) {
+                tracks.add('openspec');
+              } else if (p.startsWith('docs/') || p.startsWith('site/') || p === 'README.md') {
+                tracks.add('docs');
+              } else if (p.startsWith('.github/') || p.startsWith('scripts/')) {
+                tracks.add('ci');
+              }
+            }
+
+            // 2. Mutation-test risk paths
+            const mutationRiskFiles = paths.filter(
+              (p) =>
+                p.startsWith('crates/schema/') ||
+                p.startsWith('crates/storage/') ||
+                p === 'crates/node/src/kinematics.rs' ||
+                p === 'crates/gameplay/src/trade.rs'
+            );
+
+            // 3. Cargo.toml / Cargo.lock dependency changes
+            const cargoFiles = paths.filter(
+              (p) => p === 'Cargo.toml' || p === 'Cargo.lock' || p.endsWith('/Cargo.toml')
+            );
+
+            // 4. OpenSpec delta files
+            const openspecFiles = paths.filter((p) => p.startsWith('openspec/'));
+
+            const formatList = (items, emptyMsg) =>
+              items.length > 0 ? items.map((i) => `\`${i}\``).join(', ') : emptyMsg;
+
+            const lines = [
+              marker,
+              '## 🤖 PR Triage & Architectural Review Summary',
+              '',
+              `| Signal | Status | Details |`,
+              `| :--- | :--- | :--- |`,
+              `| **Tracks** | ${tracks.size > 0 ? [...tracks].sort().map((t) => `\`${t}\``).join(', ') : '_none_'} | ${paths.length} file(s) changed |`,
+              `| **Crates** | ${crates.size > 0 ? [...crates].sort().map((c) => `\`${c}\``).join(', ') : '_none_'} | — |`,
+              `| **Mutation-Test Risk** | ${mutationRiskFiles.length > 0 ? '⚠️ Triggered (`mutation-test`)' : '✅ Not triggered'} | ${formatList(mutationRiskFiles.slice(0, 10), 'No risk paths touched')}${mutationRiskFiles.length > 10 ? ` (+${mutationRiskFiles.length - 10} more)` : ''} |`,
+              `| **Cargo Dependencies** | ${cargoFiles.length > 0 ? '📦 Modified' : '✅ Unchanged'} | ${formatList(cargoFiles, 'No `Cargo.toml`/`Cargo.lock` changes')} |`,
+              `| **OpenSpec Deltas** | ${openspecFiles.length > 0 ? `📐 ${openspecFiles.length} file(s)` : '— None'} | ${formatList(openspecFiles.slice(0, 10), 'No `openspec/` changes')}${openspecFiles.length > 10 ? ` (+${openspecFiles.length - 10} more)` : ''} |`,
+              '',
+              '### 📋 Architectural Review Checklist (`.agents/skills/code-review/SKILL.md`)',
+              '- [ ] **Genre-Agnostic Core & Leaf-Crate Boundaries**: `crates/{core,node,schema,storage,gateway,director}` contain zero game-specific rules; mechanics live in `crates/gameplay` or `crates/plugins/*`; `crates/client-wasm` & `web/` remain strict leaf packages.',
+              '- [ ] **Concurrency & Lock Ordering**: No `Mutex`/`RwLock` guards held across `.await`; no `DashMap` re-entrant shard deadlocks; bounded channels preferred; 2PC live entity migration preserves zero-duplication.',
+              '- [ ] **Server Authority & Anti-Cheat**: Server monotonic clocks used for elapsed time; kinematic bounds, RFC 1982 sequence continuity, and bounded wire decoding enforced.',
+              '- [ ] **Wire Protocol & Persistence Safety**: `0x4D4D` framing, `PROTOCOL_VERSION`, and golden byte-vector tests verified for `crates/schema`; ACID/2PC invariants preserved in `crates/storage`.',
+              '- [ ] **Quality & Test Coverage**: Zero `clippy -D warnings` issues, no `dbg!`/`todo!`, edge-case/property tests added for behavioral changes.',
+              '',
+              `_Updated for commit \`${context.payload.pull_request.head.sha.slice(0, 7)}\`._`,
+            ];
+
+            const body = lines.join('\n');
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+
+            const existing = comments.find(
+              (c) => c.body && c.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body,
+              });
+            }

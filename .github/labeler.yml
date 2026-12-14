@@ -1,0 +1,56 @@
+core:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'crates/core/**'
+          - 'crates/node/**'
+          - 'crates/gateway/**'
+          - 'crates/director/**'
+          - 'crates/storage/**'
+
+schema:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'crates/schema/**'
+
+gameplay:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'crates/gameplay/**'
+          - 'crates/plugins/**'
+
+web:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'web/**'
+          - 'crates/client-wasm/**'
+
+k8s:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'k8s/**'
+
+openspec:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'openspec/**'
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - 'site/**'
+          - 'README.md'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'scripts/**'
+
+mutation-test:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'crates/schema/**'
+          - 'crates/storage/**'
+          - 'crates/node/src/kinematics.rs'
+          - 'crates/gameplay/src/trade.rs'
