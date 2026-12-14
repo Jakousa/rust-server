@@ -114,6 +114,8 @@ sequenceDiagram
 2. **Input Freeze**: During transit, incoming actions from the client are queued or buffered rather than discarded.
 3. **Rollback on Failure**: If Node B fails during Phase 1, Node A aborts the migration, releases the lease, and retains simulation authority.
 
+<MigrationVisualizer />
+
 ---
 
 ## 4. Network Wire Protocol & Compression
@@ -132,6 +134,8 @@ To minimize network egress bandwidth:
 - **Fixed-Point Coordinates**: Delta positions quantized to `1/128 m` resolution (`≈ 7.8 mm` error).
 - **8-Bit Angles**: Yaw (`≈ 1.41°`) and Pitch quantized into single bytes.
 - **Baseline Acknowledgement Protocol**: The server tracks per-client baseline ticks. Unchanged fields are suppressed via bitmasks, achieving **88.05% bandwidth reduction**.
+
+<BandwidthExplorer />
 
 ---
 
