@@ -131,12 +131,14 @@ async fn test_end_to_end_aoi_broadcasting_lifecycle() {
         .expect("packet present");
 
     match decoded {
-        ClientPacket::EntityState(state) => {
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(batch.deltas.len(), 1);
+            let state = &batch.deltas[0];
             assert_eq!(state.entity_id, player_b.raw());
-            assert_eq!(state.position.x, 46.0);
-            assert_eq!(state.yaw, std::f32::consts::PI);
+            assert!((state.position.0 - 46.0).abs() < 0.05);
+            assert!((state.yaw - std::f32::consts::PI).abs() < 0.01);
         }
-        other => panic!("Expected EntityState on enter, got {:?}", other),
+        other => panic!("Expected EntityDeltaBatch on enter, got {:?}", other),
     }
 
     // --- PHASE 3: Continuous Movement inside range (from 46m to 38m) -> Delta update ---
@@ -157,11 +159,14 @@ async fn test_end_to_end_aoi_broadcasting_lifecycle() {
         .expect("packet present");
 
     match decoded {
-        ClientPacket::EntityState(state) => {
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(batch.deltas.len(), 1);
+            let state = &batch.deltas[0];
             assert_eq!(state.entity_id, player_b.raw());
-            assert_eq!(state.position.x, 38.0);
+            // Without an ACK yet, baseline is 0 so this is a keyframe at x=38.0
+            assert!((state.position.0 - 38.0).abs() < 0.05);
         }
-        other => panic!("Expected EntityState on delta move, got {:?}", other),
+        other => panic!("Expected EntityDeltaBatch on delta move, got {:?}", other),
     }
 
     // --- PHASE 4: Player B moves out of range (from 38m to 120m) -> Exit: EntityDespawn received ---
@@ -185,10 +190,13 @@ async fn test_end_to_end_aoi_broadcasting_lifecycle() {
         .expect("packet present");
 
     match decoded {
-        ClientPacket::EntityDespawn(despawn) => {
-            assert_eq!(despawn.entity_id, player_b.raw());
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(batch.despawns, vec![player_b.raw()]);
         }
-        other => panic!("Expected EntityDespawn on leave, got {:?}", other),
+        other => panic!(
+            "Expected EntityDeltaBatch despawn on leave, got {:?}",
+            other
+        ),
     }
 
     // --- PHASE 5: NPC Spawns, takes damage -> AttributeSet change broadcast ---
@@ -215,12 +223,17 @@ async fn test_end_to_end_aoi_broadcasting_lifecycle() {
         .expect("packet present");
 
     match decoded {
-        ClientPacket::EntityState(state) => {
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(batch.deltas.len(), 1);
+            let state = &batch.deltas[0];
             assert_eq!(state.entity_id, npc_guid.raw());
             assert_eq!(state.health, 60);
             assert_eq!(state.max_health, 100);
             assert_eq!(state.state_flags, 0); // alive
         }
-        other => panic!("Expected EntityState for NPC with 60 HP, got {:?}", other),
+        other => panic!(
+            "Expected EntityDeltaBatch for NPC with 60 HP, got {:?}",
+            other
+        ),
     }
 }
