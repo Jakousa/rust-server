@@ -203,6 +203,9 @@ deny = [
     # Wrapper crates can optionally be specified to allow the crate when it
     # is a direct dependency of the otherwise banned crate
     #{ crate = "ansi_term@0.11.0", wrappers = ["this-crate-directly-depends-on-ansi_term"] },
+    { crate = "wasm-bindgen", wrappers = ["mmo-client-wasm", "js-sys", "web-sys", "getrandom", "web-time"], reason = "WASM bindings are restricted to mmo-client-wasm and target-gated platform crates." },
+    { crate = "js-sys", wrappers = ["web-sys", "getrandom", "jsonwebtoken", "web-time"], reason = "JS/WASM bindings are restricted to browser/WASM leaf crates and target-gated platform crates." },
+    { crate = "web-sys", wrappers = ["quanta"], reason = "Web DOM/Browser APIs are restricted to browser/WASM leaf crates and target-gated platform crates." },
 ]
 
 # List of features to allow/deny

@@ -69,10 +69,11 @@ matches_any() {
 
 RAN_GATES=()
 
-if matches_any '^(crates/|Cargo\.toml$|Cargo\.lock$|deny\.toml$)'; then
+if matches_any '^(crates/|Cargo\.toml$|Cargo\.lock$|deny\.toml$|scripts/check-architecture-boundaries\.py$)'; then
     echo "=== Gate: Rust Workspace ==="
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
+    python3 scripts/check-architecture-boundaries.py
     cargo test --workspace
     if command -v cargo-deny >/dev/null 2>&1; then
         cargo deny check
