@@ -297,7 +297,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Buf CLI
-        uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
 
       - name: Run buf lint
         run: buf lint
@@ -306,7 +306,11 @@ jobs:
         if: github.event_name == 'pull_request' && needs.filter.outputs.proto_files == 'true'
         run: |
           git fetch origin main:main
-          buf breaking --against '.git#branch=main'
+          if git cat-file -e main:buf.yaml 2>/dev/null; then
+            buf breaking --against '.git#branch=main'
+          else
+            buf breaking crates/schema/proto --against '.git#branch=main,subdir=crates/schema/proto'
+          fi
 
   verify:
     name: Lint, Test & Verify
