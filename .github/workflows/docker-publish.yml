@@ -72,7 +72,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=mmo-server
 
       - name: Scan mmo-server image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ github.event_name == 'pull_request' && format('jakousa/mmo-server:pr-{0}', github.event.pull_request.number) || format('jakousa/mmo-server:sha-{0}', steps.vars.outputs.short_sha) }}
           format: 'table'
@@ -108,7 +108,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=mmo-web
 
       - name: Scan mmo-web image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ github.event_name == 'pull_request' && format('jakousa/mmo-web:pr-{0}', github.event.pull_request.number) || format('jakousa/mmo-web:sha-{0}', steps.vars.outputs.short_sha) }}
           format: 'table'
