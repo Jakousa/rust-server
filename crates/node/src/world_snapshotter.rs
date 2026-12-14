@@ -103,6 +103,9 @@ pub struct WorldObjectWriteBehindSnapshotter {
     chunk_size: usize,
 }
 
+/// Alias for [`WorldObjectWriteBehindSnapshotter`].
+pub type WorldSnapshotter = WorldObjectWriteBehindSnapshotter;
+
 impl WorldObjectWriteBehindSnapshotter {
     /// Constructs a new snapshotter wrapping the given repository.
     pub fn new(repository: WorldObjectRepository) -> Self {

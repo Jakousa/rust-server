@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::RwLock;
@@ -13,32 +14,241 @@ use mmo_schema::cluster::{
 };
 use mmo_storage::db::Database;
 use mmo_storage::repository::CharacterRepository;
+use mmo_storage::world_repo::WorldObjectRepository;
 
+use crate::network::migration::validate_migration_codecs;
 use crate::network::NodeServiceImpl;
 use crate::sim::TickSimulation;
 use crate::snapshotter::{drain_and_shutdown_node, WriteBehindSnapshotter};
+use crate::world_snapshotter::WorldSnapshotter;
+
+/// Default periodic entity snapshot interval in seconds (20 ticks/sec * 1s = 20 ticks).
+pub const DEFAULT_NODE_SNAPSHOT_INTERVAL_SECS: u64 = 1;
+
+/// Configuration for running an authoritative simulation node daemon.
+#[derive(Debug, Clone)]
+pub struct NodeRunnerConfig {
+    pub listen_addr: SocketAddr,
+    pub admin_addr: SocketAddr,
+    pub director_addr: String,
+    pub gateway_grpc_addr: String,
+    pub database_url: Option<String>,
+    pub snapshot_interval_secs: u64,
+    pub world_id: u64,
+    pub data_store_dir: Option<PathBuf>,
+    pub expected_migration_codecs: Vec<String>,
+    pub lease_timeout: Option<Duration>,
+}
+
+impl Default for NodeRunnerConfig {
+    fn default() -> Self {
+        Self {
+            listen_addr: "0.0.0.0:50052".parse().expect("valid default listen_addr"),
+            admin_addr: "0.0.0.0:9091".parse().expect("valid default admin_addr"),
+            director_addr: "http://127.0.0.1:50051".to_string(),
+            gateway_grpc_addr: "http://127.0.0.1:50050".to_string(),
+            database_url: None,
+            snapshot_interval_secs: DEFAULT_NODE_SNAPSHOT_INTERVAL_SECS,
+            world_id: 1,
+            data_store_dir: None,
+            expected_migration_codecs: Vec::new(),
+            lease_timeout: None,
+        }
+    }
+}
+
+impl NodeRunnerConfig {
+    /// Parses node daemon configuration from environment variables with sensible defaults.
+    pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
+        let listen_addr: SocketAddr = std::env::var("LISTEN_ADDR")
+            .unwrap_or_else(|_| "0.0.0.0:50052".to_string())
+            .parse()?;
+
+        let admin_addr: SocketAddr = std::env::var("ADMIN_ADDR")
+            .unwrap_or_else(|_| "0.0.0.0:9091".to_string())
+            .parse()?;
+
+        let director_addr =
+            std::env::var("DIRECTOR_ADDR").unwrap_or_else(|_| "http://127.0.0.1:50051".to_string());
+
+        let gateway_grpc_addr = std::env::var("GATEWAY_GRPC_ADDR")
+            .unwrap_or_else(|_| "http://127.0.0.1:50050".to_string());
+
+        let database_url = std::env::var("DATABASE_URL")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        let snapshot_interval_secs = std::env::var("NODE_SNAPSHOT_INTERVAL_SECS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(DEFAULT_NODE_SNAPSHOT_INTERVAL_SECS)
+            .max(1);
+
+        let world_id = std::env::var("NODE_WORLD_ID")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(1);
+
+        let data_store_dir = std::env::var("NODE_DATA_DIR")
+            .or_else(|_| std::env::var("DATA_STORE_DIR"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+
+        let expected_migration_codecs = std::env::var("NODE_EXPECTED_MIGRATION_CODECS")
+            .ok()
+            .map(|raw| {
+                raw.split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let lease_timeout = std::env::var("DIRECTOR_LEASE_TIMEOUT_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|&ms| ms > 0)
+            .map(Duration::from_millis);
+
+        Ok(Self {
+            listen_addr,
+            admin_addr,
+            director_addr,
+            gateway_grpc_addr,
+            database_url,
+            snapshot_interval_secs,
+            world_id,
+            data_store_dir,
+            expected_migration_codecs,
+            lease_timeout,
+        })
+    }
+}
+
+/// Active background persistence handles attached to a running node daemon.
+pub struct AttachedNodePersistence {
+    pub snapshotter: Option<Arc<WriteBehindSnapshotter>>,
+    pub snapshot_worker_handle: Option<tokio::task::JoinHandle<()>>,
+    pub world_snapshotter: Option<Arc<WorldSnapshotter>>,
+    pub world_snapshot_worker_handle: Option<tokio::task::JoinHandle<()>>,
+}
+
+/// Validates migration codecs, applies `NodeRunnerConfig` to `tick_sim`, ingests any configured
+/// `DataStore` directory, and attaches `WriteBehindSnapshotter` + `WorldSnapshotter` when a database
+/// is configured.
+pub async fn configure_simulation_runtime(
+    node_id: u16,
+    tick_sim: &mut TickSimulation,
+    config: &NodeRunnerConfig,
+) -> Result<AttachedNodePersistence, Box<dyn std::error::Error>> {
+    let extra_codecs: Vec<&str> = config
+        .expected_migration_codecs
+        .iter()
+        .map(String::as_str)
+        .collect();
+    validate_migration_codecs(tick_sim, &extra_codecs)?;
+
+    tick_sim.set_snapshot_interval_ticks(config.snapshot_interval_secs.saturating_mul(20).max(1));
+    tick_sim.world_id = config.world_id;
+    tick_sim.gateway_grpc_addr = config.gateway_grpc_addr.clone();
+
+    if let Some(ref data_dir) = config.data_store_dir {
+        let report = tick_sim.data_store.load_directory(data_dir);
+        println!(
+            "[Node {}] DataStore loaded {} document(s) from {} ({} error(s))",
+            node_id,
+            report.loaded,
+            data_dir.display(),
+            report.errors.len()
+        );
+        for err in &report.errors {
+            eprintln!("[Node {}] DataStore load error: {}", node_id, err);
+        }
+    }
+
+    let mut attached = AttachedNodePersistence {
+        snapshotter: None,
+        snapshot_worker_handle: None,
+        world_snapshotter: None,
+        world_snapshot_worker_handle: None,
+    };
+
+    if let Some(ref url) = config.database_url {
+        match Database::connect(url).await {
+            Ok(db) => {
+                println!("[Node {}] Connected to database at {}", node_id, url);
+                if tick_sim.snapshot_sender.is_none() {
+                    let repo = CharacterRepository::new(db.clone());
+                    let snapshotter = Arc::new(WriteBehindSnapshotter::new(repo));
+                    tick_sim.set_snapshot_sender(snapshotter.sender());
+                    let handle = snapshotter.clone().start_worker();
+                    println!(
+                        "[Node {}] Asynchronous write-behind snapshot worker active",
+                        node_id
+                    );
+                    attached.snapshotter = Some(snapshotter);
+                    attached.snapshot_worker_handle = Some(handle);
+                }
+
+                if tick_sim.world_snapshotter.is_none() {
+                    let world_repo = WorldObjectRepository::new(db);
+                    let world_snap = Arc::new(WorldSnapshotter::new(world_repo));
+                    tick_sim.set_world_snapshotter(config.world_id, Arc::clone(&world_snap));
+                    let ws_handle = world_snap.clone().start_worker();
+                    println!(
+                        "[Node {}] Asynchronous world object snapshot worker active (world_id={})",
+                        node_id, config.world_id
+                    );
+                    attached.world_snapshotter = Some(world_snap);
+                    attached.world_snapshot_worker_handle = Some(ws_handle);
+                }
+            }
+            Err(e) => {
+                eprintln!("[Node {}] Database connection failed: {}", node_id, e);
+            }
+        }
+    }
+
+    Ok(attached)
+}
+
+async fn flush_world_snapshotter_on_shutdown(
+    world_snapshotter: Option<Arc<WorldSnapshotter>>,
+    world_snapshot_worker_handle: Option<tokio::task::JoinHandle<()>>,
+) {
+    if let Some(ws) = world_snapshotter {
+        ws.shutdown();
+        if let Some(worker) = world_snapshot_worker_handle {
+            let _ = tokio::time::timeout(Duration::from_secs(5), worker).await;
+        }
+        ws.flush_batch().await;
+    }
+}
 
 /// Reusable entry point running an authoritative simulation node daemon with a custom pre-initialized simulation.
 pub async fn run_node_daemon_with_sim(
     node_id: u16,
     bounds: BoundingBox3D,
-    mut tick_sim: TickSimulation,
+    tick_sim: TickSimulation,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let listen_addr: SocketAddr = std::env::var("LISTEN_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:50052".to_string())
-        .parse()?;
+    let config = NodeRunnerConfig::from_env()?;
+    run_node_daemon_with_config(node_id, bounds, tick_sim, config).await
+}
 
-    let admin_addr: SocketAddr = std::env::var("ADMIN_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:9091".to_string())
-        .parse()?;
-
-    let director_addr =
-        std::env::var("DIRECTOR_ADDR").unwrap_or_else(|_| "http://127.0.0.1:50051".to_string());
-
-    let gateway_grpc_addr =
-        std::env::var("GATEWAY_GRPC_ADDR").unwrap_or_else(|_| "http://127.0.0.1:50050".to_string());
-
-    let db_url = std::env::var("DATABASE_URL").ok();
+/// Runs an authoritative simulation node daemon using an explicit [`NodeRunnerConfig`].
+pub async fn run_node_daemon_with_config(
+    node_id: u16,
+    bounds: BoundingBox3D,
+    mut tick_sim: TickSimulation,
+    config: NodeRunnerConfig,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let listen_addr = config.listen_addr;
+    let admin_addr = config.admin_addr;
+    let director_addr = config.director_addr.clone();
+    let gateway_grpc_addr = config.gateway_grpc_addr.clone();
 
     println!("============================================================");
     println!("        MMO Simulation Node Daemon Initialized             ");
@@ -48,45 +258,35 @@ pub async fn run_node_daemon_with_sim(
     println!("Admin Address    : {}", admin_addr);
     println!("Director Address : {}", director_addr);
     println!("Gateway Address  : {}", gateway_grpc_addr);
+    println!("Snapshot Interval: {}s", config.snapshot_interval_secs);
+    println!("World ID         : {}", config.world_id);
     println!(
         "Database URL     : {}",
-        db_url
+        config
+            .database_url
             .as_deref()
             .unwrap_or("Disabled (DATABASE_URL not set)")
     );
+    println!(
+        "DataStore Dir    : {}",
+        config
+            .data_store_dir
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "None".to_string())
+    );
     println!("------------------------------------------------------------");
+
+    let AttachedNodePersistence {
+        snapshotter,
+        snapshot_worker_handle,
+        world_snapshotter,
+        world_snapshot_worker_handle,
+    } = configure_simulation_runtime(node_id, &mut tick_sim, &config).await?;
 
     let telemetry = mmo_core::TelemetryServer::init()?;
     telemetry.spawn(admin_addr);
 
-    let (snapshotter, snapshot_worker_handle) = if let Some(ref url) = db_url {
-        if tick_sim.snapshot_sender.is_none() {
-            match Database::connect(url).await {
-                Ok(db) => {
-                    println!("[Node {}] Connected to database at {}", node_id, url);
-                    let repo = CharacterRepository::new(db);
-                    let snapshotter = Arc::new(WriteBehindSnapshotter::new(repo));
-                    tick_sim.set_snapshot_sender(snapshotter.sender());
-                    let handle = snapshotter.clone().start_worker();
-                    println!(
-                        "[Node {}] Asynchronous write-behind snapshot worker active",
-                        node_id
-                    );
-                    (Some(snapshotter), Some(handle))
-                }
-                Err(e) => {
-                    eprintln!("[Node {}] Database connection failed: {}", node_id, e);
-                    (None, None)
-                }
-            }
-        } else {
-            (None, None)
-        }
-    } else {
-        (None, None)
-    };
-
-    tick_sim.gateway_grpc_addr = gateway_grpc_addr.clone();
     let input_tx = tick_sim.input_sender();
     let ghost_store = tick_sim.ghost_store.clone();
     let sim = Arc::new(RwLock::new(tick_sim));
@@ -123,11 +323,7 @@ pub async fn run_node_daemon_with_sim(
 
     // 2. Connect and register with Director (with retry backoff)
     let (fenced_tx, mut fenced_rx) = tokio::sync::mpsc::channel::<String>(1);
-    let lease_timeout = std::env::var("DIRECTOR_LEASE_TIMEOUT_MS")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .filter(|&ms| ms > 0)
-        .map(Duration::from_millis);
+    let lease_timeout = config.lease_timeout;
     let hb_config = DirectorHeartbeatConfig {
         node_id,
         listen_addr,
@@ -333,6 +529,7 @@ pub async fn run_node_daemon_with_sim(
     let _ = tokio::time::timeout(Duration::from_secs(1), ghost_handle).await;
 
     if was_fenced {
+        flush_world_snapshotter_on_shutdown(world_snapshotter, world_snapshot_worker_handle).await;
         drain_and_shutdown_node(
             node_id,
             &telemetry,
@@ -367,6 +564,7 @@ pub async fn run_node_daemon_with_sim(
                 .await;
         }
 
+        flush_world_snapshotter_on_shutdown(world_snapshotter, world_snapshot_worker_handle).await;
         crate::snapshotter::flush_snapshotter_on_shutdown(snapshotter, snapshot_worker_handle)
             .await;
         let _ = grpc_shutdown_tx.send(());
@@ -1083,5 +1281,91 @@ mod tests {
         assert_eq!(built[0].2, "127.0.0.1:50051");
         assert_eq!(built[1].1, 2);
         assert_eq!(built[1].2, "127.0.0.1:50052");
+    }
+
+    #[tokio::test]
+    async fn test_configure_simulation_runtime_wires_world_snapshotter_and_datastore() {
+        let temp_root =
+            std::env::temp_dir().join(format!("mmo_node_runner_test_{}", std::process::id()));
+        let items_dir = temp_root.join("items");
+        std::fs::create_dir_all(&items_dir).unwrap();
+        std::fs::write(
+            items_dir.join("laser_drill.json"),
+            r#"{"id":"laser_drill","power":42}"#,
+        )
+        .unwrap();
+
+        let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let mut sim = TickSimulation::new(1, bounds);
+
+        let config = NodeRunnerConfig {
+            database_url: Some("sqlite::memory:".to_string()),
+            snapshot_interval_secs: 3,
+            world_id: 7,
+            data_store_dir: Some(temp_root.clone()),
+            ..Default::default()
+        };
+
+        let attached = configure_simulation_runtime(1, &mut sim, &config)
+            .await
+            .expect("runtime configuration must succeed");
+
+        assert_eq!(sim.snapshot_interval_ticks, 60);
+        assert_eq!(sim.world_id, 7);
+        assert!(sim.snapshot_sender.is_some());
+        assert!(sim.world_snapshotter.is_some());
+        assert_eq!(
+            sim.data_store
+                .get("items", "laser_drill")
+                .and_then(|d| d.get_i64("power")),
+            Some(42)
+        );
+
+        let obj = mmo_core::world::WorldObject::new(
+            mmo_core::Guid::from_raw(9001),
+            10,
+            mmo_core::world::Transform3D::new(
+                (1.0, 2.0, 3.0),
+                (0.0, 0.0, 0.0, 1.0),
+                (1.0, 1.0, 1.0),
+            ),
+            BoundingBox3D::new((-1.0, -1.0, -1.0), (1.0, 1.0, 1.0)),
+            mmo_core::container::ContainerOwner::Character(1),
+        );
+        sim.insert_world_object(obj);
+        let ws = attached
+            .world_snapshotter
+            .as_ref()
+            .expect("world snapshotter attached");
+        assert_eq!(ws.dirty_count(), 1);
+
+        flush_world_snapshotter_on_shutdown(
+            attached.world_snapshotter,
+            attached.world_snapshot_worker_handle,
+        )
+        .await;
+        crate::snapshotter::flush_snapshotter_on_shutdown(
+            attached.snapshotter,
+            attached.snapshot_worker_handle,
+        )
+        .await;
+        let _ = std::fs::remove_dir_all(&temp_root);
+    }
+
+    #[tokio::test]
+    async fn test_configure_simulation_runtime_fails_on_missing_migration_codec() {
+        let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let mut sim = TickSimulation::new(1, bounds);
+
+        let config = NodeRunnerConfig {
+            expected_migration_codecs: vec!["unregistered_plugin_component".to_string()],
+            ..Default::default()
+        };
+
+        let err = configure_simulation_runtime(1, &mut sim, &config)
+            .await
+            .err()
+            .expect("missing expected migration codec must fail startup validation");
+        assert!(err.to_string().contains("unregistered_plugin_component"));
     }
 }

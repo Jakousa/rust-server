@@ -180,6 +180,11 @@ impl DataStore {
         snap.collections.values().map(|col| col.len()).sum()
     }
 
+    /// Returns `true` if the store contains zero documents.
+    pub fn is_empty(&self) -> bool {
+        self.count() == 0
+    }
+
     /// Returns the count of documents in a specific collection.
     pub fn collection_count(&self, collection: &str) -> usize {
         let snap = self.snapshot.load();
