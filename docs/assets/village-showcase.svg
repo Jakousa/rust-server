@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460" width="800" height="460" role="img" aria-label="Medieval Village RPG Showcase with Two-Tab Atomic Trade and Engine X-Ray Octree Overlay">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1020" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <linearGradient id="plazaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="tradeGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <pattern id="cobbleGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#334155" stroke-width="0.7" stroke-opacity="0.45" />
+    </pattern>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <style>
+    .title { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; fill: #cbd5e1; }
+    .small { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; fill: #94a3b8; }
+    .badge-txt { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; font-weight: 700; }
+    .pulse-aoi { animation: aoiPulse 3.2s ease-in-out infinite; transform-origin: 215px 235px; }
+    .npc-patrol-1 { animation: patrolOne 8s ease-in-out infinite; }
+    .npc-patrol-2 { animation: patrolTwo 9s ease-in-out infinite; }
+    .commit-bar { animation: commitProgress 4s ease-in-out infinite; }
+    .trade-arc { stroke-dasharray: 6 5; animation: dashFlow 1.4s linear infinite; }
+    @keyframes aoiPulse {
+      0%, 100% { stroke-opacity: 0.75; transform: scale(1); }
+      50% { stroke-opacity: 0.35; transform: scale(1.04); }
+    }
+    @keyframes patrolOne {
+      0%, 100% { transform: translate(0px, 0px); }
+      50% { transform: translate(55px, -22px); }
+    }
+    @keyframes patrolTwo {
+      0%, 100% { transform: translate(0px, 0px); }
+      50% { transform: translate(-45px, 28px); }
+    }
+    @keyframes commitProgress {
+      0%, 15% { width: 42px; fill: #f59e0b; }
+      45%, 65% { width: 150px; fill: #38bdf8; }
+      80%, 100% { width: 224px; fill: #10b981; }
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -22; }
+    }
+  </style>
+
+  <!-- Outer Frame -->
+  <rect width="800" height="460" rx="12" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Top Header Bar -->
+  <rect x="0" y="0" width="800" height="42" rx="12" fill="#0f172a" />
+  <rect x="0" y="24" width="800" height="18" fill="#0f172a" />
+  <line x1="0" y1="42" x2="800" y2="42" stroke="#1e293b" stroke-width="1.5" />
+  <circle cx="20" cy="21" r="5" fill="#ef4444" />
+  <circle cx="36" cy="21" r="5" fill="#f59e0b" />
+  <circle cx="52" cy="21" r="5" fill="#10b981" />
+  <text x="70" y="25" class="title">GAME A: MEDIEVAL VILLAGE RPG (mmo-village-node)</text>
+
+  <!-- Header Badges -->
+  <rect x="466" y="10" width="114" height="22" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+  <text x="476" y="25" class="badge-txt" fill="#6ee7b7">HTTP/3 + WSS</text>
+  <rect x="588" y="10" width="86" height="22" rx="6" fill="#1e3a8a" stroke="#3b82f6" stroke-width="1" />
+  <text x="598" y="25" class="badge-txt" fill="#93c5fd">20 Hz Tick</text>
+  <rect x="682" y="10" width="104" height="22" rx="6" fill="#3b0764" stroke="#a855f7" stroke-width="1" />
+  <text x="692" y="25" class="badge-txt" fill="#e9d5ff">X-RAY: ON</text>
+
+  <!-- Left Viewport: Village Plaza + Engine X-Ray -->
+  <rect x="16" y="56" width="496" height="346" rx="8" fill="url(#plazaGrad)" stroke="#334155" stroke-width="1.5" />
+  <rect x="16" y="56" width="496" height="346" rx="8" fill="url(#cobbleGrid)" />
+
+  <!-- Octree Partition Boundary (Engine X-Ray) -->
+  <line x1="330" y1="56" x2="330" y2="402" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6" />
+  <rect x="24" y="64" width="150" height="20" rx="4" fill="#083344" fill-opacity="0.85" stroke="#06b6d4" stroke-width="1" />
+  <text x="32" y="78" class="small" fill="#67e8f9">OCTREE: node-1 (West)</text>
+  <rect x="338" y="64" width="150" height="20" rx="4" fill="#083344" fill-opacity="0.85" stroke="#06b6d4" stroke-width="1" />
+  <text x="346" y="78" class="small" fill="#67e8f9">OCTREE: node-2 (East)</text>
+
+  <!-- Plaza Fountain / Landmark -->
+  <circle cx="255" cy="195" r="26" fill="#1e293b" stroke="#475569" stroke-width="2" />
+  <circle cx="255" cy="195" r="16" fill="#0284c7" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1.5" />
+  <text x="230" y="160" class="small" fill="#94a3b8">Plaza Fountain</text>
+
+  <!-- AoI Interest Radius around Player 1 -->
+  <circle cx="215" cy="235" r="95" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 4" class="pulse-aoi" />
+  <text x="142" y="344" class="small" fill="#7dd3fc">AoI Radius (r = 32m)</text>
+
+  <!-- Patrolling NPC 1: Blacksmith Ilmari -->
+  <g class="npc-patrol-1">
+    <rect x="115" y="135" width="18" height="18" rx="4" fill="#d97706" stroke="#fde68a" stroke-width="1.5" />
+    <text x="82" y="128" class="small" fill="#fcd34d">Blacksmith Ilmari</text>
+  </g>
+
+  <!-- Patrolling NPC 2: Herbalist Aino -->
+  <g class="npc-patrol-2">
+    <rect x="375" y="255" width="18" height="18" rx="4" fill="#059669" stroke="#6ee7b7" stroke-width="1.5" />
+    <text x="348" y="248" class="small" fill="#6ee7b7">Herbalist Aino</text>
+    <!-- Boundary Ghost Indicator -->
+    <rect x="372" y="252" width="24" height="24" rx="5" fill="none" stroke="#22d3ee" stroke-width="1" stroke-dasharray="2 2" />
+  </g>
+
+  <!-- Player 1 (Tab A) & Player 2 (Tab B) + Trade Link -->
+  <path d="M 215 235 Q 250 208 288 235" fill="none" stroke="url(#tradeGlow)" stroke-width="2.5" class="trade-arc" filter="url(#glow)" />
+  <circle cx="215" cy="235" r="10" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2" />
+  <text x="172" y="260" class="mono" fill="#38bdf8">Player 1 (Tab A)</text>
+
+  <circle cx="288" cy="235" r="10" fill="#a855f7" stroke="#f3e8ff" stroke-width="2" />
+  <text x="266" y="260" class="mono" fill="#d8b4fe">Player 2 (Tab B)</text>
+
+  <!-- X-Ray Telemetry Pill -->
+  <rect x="24" y="366" width="480" height="28" rx="6" fill="#020617" fill-opacity="0.88" stroke="#1e293b" stroke-width="1" />
+  <text x="36" y="384" class="small" fill="#94a3b8">X-Ray: <tspan fill="#38bdf8">14 AoI entities</tspan> | <tspan fill="#10b981">-88.05% delta egress</tspan> | <tspan fill="#e2e8f0">0x4D4D LEB128</tspan></text>
+
+  <!-- Right Panel: Two-Tab Atomic Trade HUD -->
+  <rect x="526" y="56" width="258" height="346" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+
+  <!-- Simulated Two Browser Tabs -->
+  <rect x="536" y="66" width="116" height="26" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
+  <text x="546" y="83" class="badge-txt" fill="#7dd3fc">Tab A: Adventurer</text>
+  <rect x="658" y="66" width="116" height="26" rx="5" fill="#1e293b" stroke="#a855f7" stroke-width="1" />
+  <text x="670" y="83" class="badge-txt" fill="#e9d5ff">Tab B: Merchant</text>
+
+  <text x="538" y="114" class="title" fill="#f8fafc">ATOMIC 2-TAB TRADE</text>
+  <text x="538" y="130" class="small">TradePlugin (0x02) • ACID Escrow</text>
+
+  <!-- Tab A Offer Box -->
+  <rect x="538" y="144" width="234" height="66" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+  <text x="548" y="162" class="small" fill="#38bdf8">TAB A OFFERS (sessionStorage #1)</text>
+  <rect x="548" y="172" width="214" height="28" rx="4" fill="#0f172a" />
+  <circle cx="564" cy="186" r="7" fill="#f59e0b" />
+  <text x="578" y="190" class="mono" fill="#fde68a">50 Gold Coins</text>
+  <text x="724" y="190" class="small" fill="#10b981">LOCKED</text>
+
+  <!-- Tab B Offer Box -->
+  <rect x="538" y="222" width="234" height="66" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+  <text x="548" y="240" class="small" fill="#d8b4fe">TAB B OFFERS (sessionStorage #2)</text>
+  <rect x="548" y="250" width="214" height="28" rx="4" fill="#0f172a" />
+  <rect x="557" y="257" width="14" height="14" rx="2" fill="#94a3b8" />
+  <text x="578" y="268" class="mono" fill="#e2e8f0">Iron Sword +1</text>
+  <text x="724" y="268" class="small" fill="#10b981">LOCKED</text>
+
+  <!-- 2PC Commit Progress -->
+  <text x="538" y="314" class="small" fill="#cbd5e1">2PC / ACID Transaction State:</text>
+  <rect x="538" y="324" width="234" height="14" rx="7" fill="#1e293b" stroke="#334155" stroke-width="1" />
+  <rect x="543" y="327" width="224" height="8" rx="4" class="commit-bar" />
+  <text x="538" y="356" class="small" fill="#6ee7b7">PREPARE → LOCK → COMMITTED ✓</text>
+
+  <!-- Bottom Bar -->
+  <rect x="538" y="368" width="234" height="24" rx="4" fill="#064e3b" fill-opacity="0.5" stroke="#10b981" stroke-width="1" />
+  <text x="548" y="384" class="small" fill="#a7f3d0">Zero Duplication • PostgreSQL/SQLite</text>
+
+  <!-- Footer Caption -->
+  <text x="16" y="432" class="mono" fill="#94a3b8">Shared Core: <tspan fill="#f8fafc">mmo-core • mmo-node • mmo-director • mmo-gateway • mmo-storage • mmo-client-wasm</tspan></text>
+  <text x="16" y="448" class="small" fill="#64748b">Launch locally: ./scripts/dev-local.sh village  |  Web: http://localhost:3000/?game=village</text>
+</svg>
