@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { encodeInteraction, INTERACTION_TYPES } from "../../protocol.js";
+import { buildBufferGeometryFromWasmVertices } from "../../wasm_bridge.js";
 
 export const VOXEL_MODULE_ID = 0x00a0;
 
@@ -538,7 +539,7 @@ export function buildChunkBufferGeometry(voxels, neighbors = null) {
  * Client-side voxel cache, 0x00A0 packet handler, mesh builder, and raycast picker.
  */
 export class AsteroidVoxelClient {
-  constructor() {
+  constructor(wasmStore = null) {
     this.chunks = new Map();
     this.dirtyMeshes = new Set();
     this.requestedChunks = new Set();
@@ -546,6 +547,16 @@ export class AsteroidVoxelClient {
     this.requestRetryTtlMs = 2000;
     this.maxEmptyChunkRetries = 3;
     this.maxSeededChunkRetries = 10;
+    this.wasmStore = wasmStore;
+  }
+
+  setWasmStore(wasmStore) {
+    this.wasmStore = wasmStore;
+    if (!wasmStore) return;
+    for (const entry of this.chunks.values()) {
+      wasmStore.insert_chunk_raw(entry.x, entry.y, entry.z, entry.voxels, BigInt(entry.revision ?? 0));
+      this.dirtyMeshes.add(chunkKey(entry.x, entry.y, entry.z));
+    }
   }
 
   clear() {
@@ -553,6 +564,7 @@ export class AsteroidVoxelClient {
     this.dirtyMeshes.clear();
     this.requestedChunks.clear();
     this.pendingChunkRequests.clear();
+    this.wasmStore?.clear?.();
   }
 
   /**
@@ -609,6 +621,7 @@ export class AsteroidVoxelClient {
       solidCount,
       oreCount,
     });
+    this.wasmStore?.insert_chunk_raw?.(cx, cy, cz, data, BigInt(revision));
     this.dirtyMeshes.add(key);
 
     if (!isPreview) {
@@ -655,6 +668,7 @@ export class AsteroidVoxelClient {
     const prev = entry.voxels[index];
     entry.voxels[index] = newVoxel;
     entry.revision += 1;
+    this.wasmStore?.set_voxel?.(chunk.x, chunk.y, chunk.z, lx, ly, lz, newVoxel);
     if (prev === VOXEL_EMPTY && newVoxel !== VOXEL_EMPTY) {
       entry.solidCount = (entry.solidCount ?? 0) + 1;
       if (newVoxel >= VOXEL_TITANIUM) entry.oreCount = (entry.oreCount ?? 0) + 1;
@@ -717,6 +731,7 @@ export class AsteroidVoxelClient {
           const idx = indexFromLocal(d.lx, d.ly, d.lz);
           const prev = entry.voxels[idx];
           entry.voxels[idx] = d.newVoxel;
+          this.wasmStore?.set_voxel?.(batch.chunk.x, batch.chunk.y, batch.chunk.z, d.lx, d.ly, d.lz, d.newVoxel);
           if (prev === VOXEL_EMPTY && d.newVoxel !== VOXEL_EMPTY) {
             entry.solidCount = (entry.solidCount ?? 0) + 1;
             if (d.newVoxel >= VOXEL_TITANIUM) entry.oreCount = (entry.oreCount ?? 0) + 1;
@@ -751,6 +766,12 @@ export class AsteroidVoxelClient {
   buildChunkGeometry(cx, cy, cz) {
     const entry = this.getChunk(cx, cy, cz);
     if (!entry) return null;
+    if (this.wasmStore && typeof this.wasmStore.build_chunk_mesh_vertices === "function") {
+      const flatVerts = this.wasmStore.build_chunk_mesh_vertices(cx, cy, cz);
+      if (flatVerts) {
+        return buildBufferGeometryFromWasmVertices(flatVerts, getMaterialRgb);
+      }
+    }
     const neighbors = {
       posX: this.getChunk(cx + 1, cy, cz),
       negX: this.getChunk(cx - 1, cy, cz),

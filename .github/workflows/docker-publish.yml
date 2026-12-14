@@ -96,7 +96,7 @@ jobs:
       - name: Build and push mmo-web
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
-          context: ./web
+          context: .
           file: ./web/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           load: ${{ github.event_name == 'pull_request' }}

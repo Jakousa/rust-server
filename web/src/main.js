@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { WebTransportClient } from "./transport.js";
+import { loadClientWasm, WasmWorldAdapter } from "./wasm_bridge.js";
 import { WorldRenderer } from "./renderer.js";
 import { PlayerControls } from "./controls.js";
 import { UIController } from "./ui.js";
@@ -1088,7 +1089,8 @@ if (typeof window !== "undefined") {
     const container = document.getElementById("canvas-container");
     const transport = new WebTransportClient();
     const ui = new UIController();
-    const world = new ClientWorldBridge();
+    const wasmModule = await loadClientWasm();
+    const world = wasmModule ? new WasmWorldAdapter(wasmModule) : new ClientWorldBridge();
 
     const runtimeEnvMode =
       (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_GAME_MODE) ||
@@ -1102,7 +1104,8 @@ if (typeof window !== "undefined") {
     );
 
     const controlsByMode = { village: null, asteroid: null };
-    const voxelClient = new AsteroidVoxelClient();
+    const wasmVoxelStore = wasmModule?.VoxelChunkStore ? new wasmModule.VoxelChunkStore() : null;
+    const voxelClient = new AsteroidVoxelClient(wasmVoxelStore);
     let activeRenderer = null;
     let activeControls = null;
 
@@ -1238,13 +1241,16 @@ if (typeof window !== "undefined") {
       if (!transport.connected) return;
       const actionId = ((ASTEROID_MODULE_ID << 16) | (subOpcode & 0xffff)) >>> 0;
       const payload = new TextEncoder().encode(JSON.stringify(body));
-      const pkt = encodeInteraction(
-        world.localPlayerGuid,
-        targetGuid ?? 0,
-        actionId,
-        payload,
-        interactionType
-      );
+      const pkt =
+        interactionType === INTERACTION_TYPES.CUSTOM && typeof world.encodeCustomInteraction === "function"
+          ? world.encodeCustomInteraction(targetGuid ?? 0, actionId, payload)
+          : encodeInteraction(
+              world.localPlayerGuid,
+              targetGuid ?? 0,
+              actionId,
+              payload,
+              interactionType
+            );
       transport.sendStream(pkt);
     }
 
@@ -1257,13 +1263,16 @@ if (typeof window !== "undefined") {
       if (!transport.connected) return;
       const actionId = ((VILLAGE_MODULE_ID << 16) | (subOpcode & 0xffff)) >>> 0;
       const payload = new TextEncoder().encode(JSON.stringify(body));
-      const pkt = encodeInteraction(
-        world.localPlayerGuid,
-        targetGuid ?? 0,
-        actionId,
-        payload,
-        interactionType
-      );
+      const pkt =
+        interactionType === INTERACTION_TYPES.CUSTOM && typeof world.encodeCustomInteraction === "function"
+          ? world.encodeCustomInteraction(targetGuid ?? 0, actionId, payload)
+          : encodeInteraction(
+              world.localPlayerGuid,
+              targetGuid ?? 0,
+              actionId,
+              payload,
+              interactionType
+            );
       transport.sendStream(pkt);
     }
 
@@ -1545,13 +1554,17 @@ if (typeof window !== "undefined") {
           const groundControls = new PlayerControls();
           groundControls.onCast(() => {
             if (activeGameMode !== "village" || !transport.connected) return;
-            const pkt = encodeInteraction(
-              world.localPlayerGuid,
-              nearestTarget ? nearestTarget.id : 0,
-              42,
-              new Uint8Array(0),
-              INTERACTION_TYPES.ATTACK
-            );
+            const targetId = nearestTarget ? nearestTarget.id : 0;
+            const pkt =
+              typeof world.wasm?.encode_interaction === "function"
+                ? world.wasm.encode_interaction(BigInt(targetId), 42)
+                : encodeInteraction(
+                    world.localPlayerGuid,
+                    targetId,
+                    42,
+                    new Uint8Array(0),
+                    INTERACTION_TYPES.ATTACK
+                  );
             transport.sendStream(pkt);
           });
           controlsByMode.village = groundControls;
@@ -1718,8 +1731,13 @@ if (typeof window !== "undefined") {
     // Baseline Ack Hook: Send ClientAck upon observing new server tick
     world.onServerTick(({ sessionId, serverTick }) => {
       if (transport.connected && sessionId) {
-        const ackPkt = encodeClientAck(sessionId, serverTick, 0);
-        transport.sendDatagram(ackPkt);
+        const ackPkt =
+          typeof world.drainAckPacket === "function"
+            ? world.drainAckPacket()
+            : encodeClientAck(sessionId, serverTick, 0);
+        if (ackPkt) {
+          transport.sendDatagram(ackPkt);
+        }
       }
     });
 
@@ -1794,7 +1812,10 @@ if (typeof window !== "undefined") {
             wsPort: gwConfig.wsPort,
           });
           const sessionToken = getOrCreateSessionToken(activeGameMode);
-          const authPkt = encodeAuthRequest(sessionToken, 1);
+          const authPkt =
+            typeof world.encodeAuthRequest === "function"
+              ? world.encodeAuthRequest(sessionToken, 1)
+              : encodeAuthRequest(sessionToken, 1);
           await transport.sendStream(authPkt);
         } catch (err) {
           const errorMsg = formatConnectionError(err);
@@ -2202,7 +2223,10 @@ if (typeof window !== "undefined") {
           activeControls
         ) {
           const sample = activeControls.sample();
-          const moveBuf = encodeMovement(world.localPlayerGuid, sample);
+          const moveBuf =
+            typeof world.encodeMovement === "function"
+              ? world.encodeMovement(sample.x, sample.y, sample.z, sample.yaw, sample.sequence)
+              : encodeMovement(world.localPlayerGuid, sample);
           transport.sendDatagram(moveBuf);
         }
         if (devTools.isOpen) {

@@ -123,6 +123,11 @@ jobs:
           RUSTFLAGS: ""
         run: wasm-pack test --node crates/client-wasm
 
+      - name: Build Client WASM Package (wasm-pack)
+        env:
+          RUSTFLAGS: ""
+        run: wasm-pack build crates/client-wasm --target web --out-dir ../../web/src/wasm-pkg
+
       - name: Web Frontend Unit Tests & Build
         working-directory: web
         run: |

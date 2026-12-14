@@ -9,6 +9,7 @@
     "dev:local": "GATEWAY=local vite",
     "dev:village": "VITE_GAME_MODE=village vite",
     "dev:asteroid": "VITE_GAME_MODE=asteroid vite",
+    "build:wasm": "RUSTFLAGS=\"\" wasm-pack build ../crates/client-wasm --target web --out-dir ../../web/src/wasm-pkg",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
