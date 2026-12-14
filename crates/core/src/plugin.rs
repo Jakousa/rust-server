@@ -183,6 +183,66 @@ impl ComponentCodecRegistry {
         self.by_name.insert(name.to_string(), codec);
     }
 
+    /// Returns `true` if a codec is registered for the given component tag name.
+    pub fn has_codec(&self, name: &str) -> bool {
+        self.by_name.contains_key(name)
+    }
+
+    /// Returns `true` if a codec is registered for component type `T`.
+    pub fn has_type<T: 'static>(&self) -> bool {
+        self.by_type_id.contains_key(&TypeId::of::<T>())
+    }
+
+    /// Returns all registered component tag names.
+    pub fn registered_names(&self) -> Vec<&str> {
+        self.by_name.keys().map(|s| s.as_str()).collect()
+    }
+
+    /// Returns the `TypeId`s of any components in `store` that lack a registered codec.
+    pub fn unregistered_component_types(&self, store: &ComponentStore) -> Vec<TypeId> {
+        store
+            .iter()
+            .filter_map(|(type_id, _)| {
+                if self.by_type_id.contains_key(type_id) {
+                    None
+                } else {
+                    Some(*type_id)
+                }
+            })
+            .collect()
+    }
+
+    /// Returns any component tag names in a serialized JSON object that lack a registered codec.
+    pub fn missing_codecs_for_json<'a>(&self, attributes: &'a serde_json::Value) -> Vec<&'a str> {
+        let Some(map) = attributes.as_object() else {
+            return Vec::new();
+        };
+        map.keys()
+            .filter(|name| !self.by_name.contains_key(name.as_str()))
+            .map(|name| name.as_str())
+            .collect()
+    }
+
+    /// Validates that all required component tag names have registered codecs.
+    /// Returns `Err` with the sorted list of missing tag names if any are absent.
+    pub fn validate_required_codecs<'a>(
+        &self,
+        required: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), Vec<String>> {
+        let mut missing: Vec<String> = required
+            .into_iter()
+            .filter(|name| !self.by_name.contains_key(*name))
+            .map(|name| name.to_string())
+            .collect();
+        missing.sort();
+        missing.dedup();
+        if missing.is_empty() {
+            Ok(())
+        } else {
+            Err(missing)
+        }
+    }
+
     /// Serializes all registered components from a `ComponentStore` into a JSON Object.
     pub fn serialize_all(&self, store: &ComponentStore) -> serde_json::Value {
         let mut map = serde_json::Map::new();

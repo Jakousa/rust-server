@@ -56,6 +56,10 @@ pub struct TickSimulation {
     pub container_transfer_receiver: tokio::sync::mpsc::Receiver<ContainerTransferNotification>,
     pub snapshot_sender: Option<tokio::sync::mpsc::Sender<crate::snapshotter::SnapshotPayload>>,
     pub snapshot_interval_ticks: u64,
+    pub world_id: u64,
+    pub world_snapshotter: Option<Arc<crate::world_snapshotter::WorldObjectWriteBehindSnapshotter>>,
+    pub data_store: Arc<mmo_storage::DataStore>,
+    pub expected_migration_codecs: Vec<String>,
     last_snapshot_state: HashMap<Guid, SnapshotDigest>,
     pub history: crate::history::SpatialHistoryBuffer,
     pub script_reloader: Option<Arc<dyn mmo_core::script::ScriptReloadable>>,
@@ -223,6 +227,10 @@ impl TickSimulation {
             container_transfer_receiver,
             snapshot_sender: None,
             snapshot_interval_ticks: 20,
+            world_id: 1,
+            world_snapshotter: None,
+            data_store: Arc::new(mmo_storage::DataStore::new()),
+            expected_migration_codecs: Vec::new(),
             last_snapshot_state: HashMap::new(),
             history: crate::history::SpatialHistoryBuffer::default(),
             script_reloader: None,
@@ -610,6 +618,9 @@ impl TickSimulation {
     ) -> Option<mmo_core::world::WorldObject> {
         let id = obj.object_id;
         let bounds = obj.bounds;
+        if let Some(ref ws) = self.world_snapshotter {
+            ws.mark_object_dirty(self.world_id, &obj);
+        }
         let prev = self.sectors.insert_object(obj);
         if let Ok(mut collision) = self.collision_world.write() {
             collision.register_obstacle(id, bounds);
@@ -685,6 +696,45 @@ impl TickSimulation {
     /// Sets the interval (in simulation ticks) between periodic entity state snapshots.
     pub fn set_snapshot_interval_ticks(&mut self, ticks: u64) {
         self.snapshot_interval_ticks = ticks.max(1);
+    }
+
+    /// Attaches the asynchronous write-behind world object snapshotter for the given `world_id`.
+    pub fn set_world_snapshotter(
+        &mut self,
+        world_id: u64,
+        snapshotter: Arc<crate::world_snapshotter::WorldObjectWriteBehindSnapshotter>,
+    ) {
+        self.world_id = world_id;
+        self.world_snapshotter = Some(snapshotter);
+    }
+
+    /// Replaces the attached schemaless `DataStore` (`DocumentStore`).
+    pub fn set_data_store(&mut self, data_store: Arc<mmo_storage::DataStore>) {
+        self.data_store = data_store;
+    }
+
+    /// Returns a shared reference to the attached schemaless `DataStore` (`DocumentStore`).
+    pub fn data_store(&self) -> &Arc<mmo_storage::DataStore> {
+        &self.data_store
+    }
+
+    /// Registers a component codec tag name that must be present for live entity migration.
+    pub fn require_migration_codec(&mut self, tag: impl Into<String>) {
+        let tag = tag.into();
+        if !self.expected_migration_codecs.contains(&tag) {
+            self.expected_migration_codecs.push(tag);
+        }
+    }
+
+    /// Registers multiple component codec tag names required for live entity migration.
+    pub fn require_migration_codecs<I, S>(&mut self, tags: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        for tag in tags {
+            self.require_migration_codec(tag);
+        }
     }
 
     /// Returns the current simulation monotonic timestamp.

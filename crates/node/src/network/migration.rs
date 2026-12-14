@@ -33,6 +33,132 @@ pub enum MigrationError {
 
     #[error("Missing required 3D position vector for GUID {0}")]
     MissingPosition(Guid),
+
+    #[error("Missing required migration codecs: {0:?}")]
+    MissingCodecs(Vec<String>),
+
+    #[error("Entity {guid} has {count} unregistered component(s) that cannot be serialized for migration")]
+    UnregisteredComponents { guid: Guid, count: usize },
+
+    #[error("Failed to serialize components for GUID {guid}: {reason}")]
+    SerializationFailed { guid: Guid, reason: String },
+}
+
+/// Core ECS component codec tags expected to be registered on every simulation node.
+pub const CORE_MIGRATION_CODECS: &[&str] = &["action_queue", "attribute_set", "cooldown_tracker"];
+
+/// Validates at startup (or before migration) that all core, simulation-declared, and caller-required
+/// migratable component tags have codecs registered, and that no currently spawned entities hold
+/// unregistered components that would silently drop during migration.
+pub fn validate_migration_codecs(
+    sim: &TickSimulation,
+    extra_required: &[&str],
+) -> Result<(), MigrationError> {
+    let required = CORE_MIGRATION_CODECS
+        .iter()
+        .copied()
+        .chain(sim.expected_migration_codecs.iter().map(String::as_str))
+        .chain(extra_required.iter().copied());
+
+    if let Err(missing) = sim.codecs.validate_required_codecs(required) {
+        tracing::error!(
+            node_id = sim.node_id,
+            missing_codecs = ?missing,
+            "Startup migration codec validation failed: missing required codecs"
+        );
+        return Err(MigrationError::MissingCodecs(missing));
+    }
+
+    for (_key, entity) in sim.entity_store.iter() {
+        let unregistered = sim.codecs.unregistered_component_types(&entity.components);
+        if !unregistered.is_empty() {
+            tracing::error!(
+                node_id = sim.node_id,
+                guid = %entity.guid,
+                unregistered_count = unregistered.len(),
+                "Entity holds unregistered ECS components that would silently drop during migration"
+            );
+            return Err(MigrationError::UnregisteredComponents {
+                guid: entity.guid,
+                count: unregistered.len(),
+            });
+        }
+    }
+
+    Ok(())
+}
+
+/// Exports an entity's authoritative state and registered ECS components into a `MigrateEntityRequest`.
+///
+/// Fails explicitly with [`MigrationError::UnregisteredComponents`] if the entity holds any ECS
+/// components lacking a registered codec in `sim.codecs`, preventing silent component loss.
+pub fn export_migrated_entity(
+    sim: &TickSimulation,
+    guid: Guid,
+    target_node_id: u32,
+    last_migration_tick: u64,
+) -> Result<MigrateEntityRequest, MigrationError> {
+    let entity = sim
+        .entity_store
+        .get_by_guid(guid)
+        .ok_or(MigrationError::EntityNotFound(guid))?;
+
+    let unregistered = sim.codecs.unregistered_component_types(&entity.components);
+    if !unregistered.is_empty() {
+        tracing::error!(
+            node_id = sim.node_id,
+            guid = %guid,
+            unregistered_count = unregistered.len(),
+            "Refusing to export migrated entity with unregistered ECS components"
+        );
+        return Err(MigrationError::UnregisteredComponents {
+            guid,
+            count: unregistered.len(),
+        });
+    }
+
+    let pos = entity.position;
+    let last_seq = sim
+        .kinematic_states
+        .get(&guid)
+        .map(|s| s.last_sequence)
+        .unwrap_or(0);
+
+    let comp_json = sim.codecs.serialize_all(&entity.components);
+    let comp_bytes =
+        serde_json::to_vec(&comp_json).map_err(|e| MigrationError::SerializationFailed {
+            guid,
+            reason: e.to_string(),
+        })?;
+    let components = vec![SerializedComponent {
+        component_id: 0,
+        data: comp_bytes,
+    }];
+
+    let session_id = sim.aoi.get_session_by_guid(guid).unwrap_or(0);
+
+    Ok(MigrateEntityRequest {
+        guid: guid.raw(),
+        source_node_id: sim.node_id as u32,
+        target_node_id,
+        position: Some(Vector3 {
+            x: pos.0,
+            y: pos.1,
+            z: pos.2,
+        }),
+        velocity: Some(Vector3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }),
+        yaw: entity.rotation,
+        pitch: 0.0,
+        last_sequence: last_seq,
+        session_id,
+        components,
+        topology_epoch: 1,
+        last_migration_tick,
+    })
 }
 
 const MIGRATION_RPC_TIMEOUT: Duration = Duration::from_secs(3);
@@ -74,6 +200,51 @@ pub fn ingest_migrated_entity(
 
     let guid = Guid::from_raw(req.guid);
 
+    // 0. Pre-validate all serialized component payloads and codecs before mutating recipient state
+    let codecs = sim.codecs.clone();
+    let mut parsed_components = Vec::with_capacity(req.components.len());
+    for c in &req.components {
+        if c.component_id == 0 {
+            let val = serde_json::from_slice::<serde_json::Value>(&c.data).map_err(|e| {
+                tracing::error!(
+                    node_id = sim.node_id,
+                    guid = %guid,
+                    error = %e,
+                    "Malformed component JSON payload in MigrateEntityRequest"
+                );
+                (
+                    3,
+                    format!("Malformed component JSON payload for GUID {}: {}", guid, e),
+                )
+            })?;
+            let missing = codecs.missing_codecs_for_json(&val);
+            if !missing.is_empty() {
+                let missing_owned: Vec<String> = missing.iter().map(|s| (*s).to_string()).collect();
+                tracing::error!(
+                    node_id = sim.node_id,
+                    guid = %guid,
+                    missing_codecs = ?missing_owned,
+                    "Recipient node missing codecs for migrated entity components"
+                );
+                return Err((
+                    4,
+                    format!(
+                        "Recipient node {} missing codecs for migrated entity {}: {:?}",
+                        sim.node_id, guid, missing_owned
+                    ),
+                ));
+            }
+            parsed_components.push(val);
+        } else {
+            tracing::warn!(
+                node_id = sim.node_id,
+                guid = %guid,
+                component_id = c.component_id,
+                "Ignoring unknown serialized component_id during migration"
+            );
+        }
+    }
+
     // 1. Remove from ghost store and clear any local migration tombstone
     sim.ghost_store.remove(guid);
     sim.tombstoned_entities.remove(&guid);
@@ -85,13 +256,15 @@ pub fn ingest_migrated_entity(
     }
     sim.octree.insert(guid, target_pos);
 
-    // 3. Restore serialized components
-    let codecs = sim.codecs.clone();
-    for c in &req.components {
-        if c.component_id == 0 {
-            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&c.data) {
-                if let Some(entity) = sim.entity_store.get_mut_by_guid(guid) {
-                    let _ = codecs.deserialize_into(&val, &mut entity.components);
+    // 3. Restore validated serialized components
+    if !parsed_components.is_empty() {
+        if let Some(entity) = sim.entity_store.get_mut_by_guid(guid) {
+            for val in &parsed_components {
+                if let Err(e) = codecs.deserialize_into(val, &mut entity.components) {
+                    return Err((
+                        5,
+                        format!("Failed to deserialize components for GUID {}: {}", guid, e),
+                    ));
                 }
             }
         }
@@ -199,57 +372,22 @@ pub async fn execute_batch_entity_migration_pooled(
         let source_node_id = sim_guard.node_id as u32;
 
         for &guid in guids {
-            let entity = match sim_guard.entity_store.get_by_guid(guid) {
-                Some(e) => e,
-                None => {
-                    for &acq in &acquired {
-                        sim_guard.release_migration_lease(acq);
+            let entity_req =
+                match export_migrated_entity(&sim_guard, guid, target_node_id, last_mig_tick) {
+                    Ok(req) => req,
+                    Err(err) => {
+                        for &acq in &acquired {
+                            sim_guard.release_migration_lease(acq);
+                        }
+                        return Err(err);
                     }
-                    return Err(MigrationError::EntityNotFound(guid));
-                }
-            };
+                };
 
-            let pos = entity.position;
-            let last_seq = sim_guard
-                .kinematic_states
-                .get(&guid)
-                .map(|s| s.last_sequence)
-                .unwrap_or(0);
-
-            let comp_json = sim_guard.codecs.serialize_all(&entity.components);
-            let comp_bytes = serde_json::to_vec(&comp_json).unwrap_or_default();
-            let components = vec![SerializedComponent {
-                component_id: 0,
-                data: comp_bytes,
-            }];
-
-            let session_id = sim_guard.aoi.get_session_by_guid(guid).unwrap_or(0);
-            if session_id != 0 {
-                session_routes.push((guid, session_id));
+            if entity_req.session_id != 0 {
+                session_routes.push((guid, entity_req.session_id));
             }
 
-            entity_requests.push(MigrateEntityRequest {
-                guid: guid.raw(),
-                source_node_id,
-                target_node_id,
-                position: Some(Vector3 {
-                    x: pos.0,
-                    y: pos.1,
-                    z: pos.2,
-                }),
-                velocity: Some(Vector3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                }),
-                yaw: entity.rotation,
-                pitch: 0.0,
-                last_sequence: last_seq,
-                session_id,
-                components,
-                topology_epoch: 1,
-                last_migration_tick: last_mig_tick,
-            });
+            entity_requests.push(entity_req);
         }
 
         let batch_req = BatchMigrateEntityRequest {
@@ -599,6 +737,174 @@ mod tests {
                 migrated_count: 0,
                 error_message: String::new(),
             }
+        );
+    }
+
+    #[derive(Debug, Clone, PartialEq)]
+    struct UnregisteredPluginComponent {
+        flag: bool,
+    }
+
+    #[test]
+    fn test_multi_component_plugin_migration_fidelity() {
+        use mmo_gameplay::combat::{CombatPlugin, HealthComponent, StatsComponent};
+        use mmo_gameplay::inventory::{InventoryComponent, InventoryPlugin};
+
+        let mut donor = TickSimulation::new(1, test_bounds());
+        donor.add_plugin(Box::new(CombatPlugin));
+        donor.add_plugin(Box::new(InventoryPlugin));
+        donor.init_plugins();
+
+        let mut recipient = TickSimulation::new(2, test_bounds());
+        recipient.add_plugin(Box::new(CombatPlugin));
+        recipient.add_plugin(Box::new(InventoryPlugin));
+        recipient.init_plugins();
+
+        let guid = Guid::from_raw(701);
+        donor.entity_store.spawn(guid, (25.0, 10.0, 30.0));
+        {
+            let entity = donor.entity_store.get_mut_by_guid(guid).unwrap();
+            entity.rotation = 0.75;
+            let mut attrs = mmo_core::AttributeSet::new();
+            attrs.add_attribute("energy", 42.5, 0.0, 100.0, 0.0);
+            entity.components.add_component(attrs);
+            let mut health = HealthComponent::new(100.0, 2.5);
+            health.current_hp = 85.0;
+            entity.components.add_component(health);
+            entity.components.add_component(StatsComponent::new(18, 12));
+            entity
+                .components
+                .add_component(InventoryComponent::new(16, 100.0));
+        }
+
+        let req = export_migrated_entity(&donor, guid, 2, 19).expect("export must succeed");
+        ingest_migrated_entity(&mut recipient, &req).expect("ingest must succeed");
+
+        let migrated = recipient
+            .entity_store
+            .get_by_guid(guid)
+            .expect("migrated entity present on recipient");
+        assert!((migrated.rotation - 0.75).abs() < f32::EPSILON);
+
+        let attrs = migrated
+            .components
+            .get_component::<mmo_core::AttributeSet>()
+            .expect("core AttributeSet preserved");
+        assert_eq!(attrs.get_current("energy"), Some(42.5));
+
+        let health = migrated
+            .components
+            .get_component::<HealthComponent>()
+            .expect("HealthComponent preserved");
+        assert_eq!(health.current_hp, 85.0);
+        assert_eq!(health.max_hp, 100.0);
+        assert_eq!(health.regen_per_sec, 2.5);
+
+        let stats = migrated
+            .components
+            .get_component::<StatsComponent>()
+            .expect("StatsComponent preserved");
+        assert_eq!(stats.attack_power, 18);
+        assert_eq!(stats.armor, 12);
+
+        let inv = migrated
+            .components
+            .get_component::<InventoryComponent>()
+            .expect("InventoryComponent preserved");
+        assert_eq!(inv.slots.len(), 16);
+        assert_eq!(inv.max_weight, 100.0);
+    }
+
+    #[test]
+    fn test_ingest_migrated_entity_rejects_missing_codec_without_spawning() {
+        use mmo_gameplay::combat::{CombatPlugin, HealthComponent};
+
+        let mut donor = TickSimulation::new(1, test_bounds());
+        donor.add_plugin(Box::new(CombatPlugin));
+        donor.init_plugins();
+
+        // Intentionally omit CombatPlugin on recipient so "health" codec is missing
+        let mut recipient = TickSimulation::new(2, test_bounds());
+
+        let guid = Guid::from_raw(702);
+        donor.entity_store.spawn(guid, (15.0, 15.0, 15.0));
+        donor
+            .entity_store
+            .get_mut_by_guid(guid)
+            .unwrap()
+            .components
+            .add_component(HealthComponent::new(50.0, 100.0));
+
+        let req = export_migrated_entity(&donor, guid, 2, 5).expect("export must succeed");
+        let err = ingest_migrated_entity(&mut recipient, &req)
+            .expect_err("recipient without health codec must reject migration");
+
+        assert_eq!(err.0, 4);
+        assert!(err.1.contains("health"));
+        assert!(
+            recipient.entity_store.get_by_guid(guid).is_none(),
+            "rejected migration must not leave half-spawned entity in recipient entity_store"
+        );
+        assert!(
+            !recipient
+                .octree
+                .query_radius((15.0, 15.0, 15.0), 1.0)
+                .contains(&guid),
+            "rejected migration must not insert entity into recipient octree"
+        );
+    }
+
+    #[test]
+    fn test_export_migrated_entity_rejects_unregistered_component() {
+        let mut donor = TickSimulation::new(1, test_bounds());
+        let guid = Guid::from_raw(703);
+        donor.entity_store.spawn(guid, (10.0, 10.0, 10.0));
+        donor
+            .entity_store
+            .get_mut_by_guid(guid)
+            .unwrap()
+            .components
+            .add_component(UnregisteredPluginComponent { flag: true });
+
+        let err = export_migrated_entity(&donor, guid, 2, 1)
+            .expect_err("export must fail when entity holds unregistered component");
+        assert_eq!(
+            err,
+            MigrationError::UnregisteredComponents { guid, count: 1 }
+        );
+    }
+
+    #[test]
+    fn test_validate_migration_codecs_detects_missing_and_unregistered() {
+        use mmo_gameplay::combat::CombatPlugin;
+
+        let mut sim = TickSimulation::new(1, test_bounds());
+        assert!(validate_migration_codecs(&sim, &[]).is_ok());
+
+        sim.require_migration_codec("health");
+        let err = validate_migration_codecs(&sim, &["stats"])
+            .expect_err("missing codecs must be reported");
+        assert_eq!(
+            err,
+            MigrationError::MissingCodecs(vec!["health".to_string(), "stats".to_string()])
+        );
+
+        sim.add_plugin(Box::new(CombatPlugin));
+        sim.init_plugins();
+        assert!(validate_migration_codecs(&sim, &["stats"]).is_ok());
+
+        let guid = Guid::from_raw(704);
+        sim.entity_store.spawn(guid, (5.0, 5.0, 5.0));
+        sim.entity_store
+            .get_mut_by_guid(guid)
+            .unwrap()
+            .components
+            .add_component(UnregisteredPluginComponent { flag: false });
+        let unreg_err = validate_migration_codecs(&sim, &[])
+            .expect_err("spawned entity with unregistered component must fail validation");
+        assert_eq!(
+            unreg_err,
+            MigrationError::UnregisteredComponents { guid, count: 1 }
         );
     }
 }
