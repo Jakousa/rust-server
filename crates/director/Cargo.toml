@@ -2,6 +2,7 @@
 name = "mmo-director"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -10,12 +11,12 @@ publish.workspace = true
 [dependencies]
 mmo-core = { path = "../core" }
 mmo-schema = { path = "../schema" }
-tokio = { version = "1.42", features = ["full"] }
-tonic = "0.12.3"
-metrics = "0.24"
-ring = "0.17"
-thiserror = "2.0"
-tracing = "0.1"
+tokio.workspace = true
+tonic.workspace = true
+metrics.workspace = true
+ring.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true

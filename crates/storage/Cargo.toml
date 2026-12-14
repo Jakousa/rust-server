@@ -2,6 +2,7 @@
 name = "mmo-storage"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -9,21 +10,21 @@ publish.workspace = true
 
 [dependencies]
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "sqlite", "postgres", "macros"] }
-tokio = { version = "1.42", features = ["full"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 redis = { version = "0.27", features = ["tokio-comp"] }
-thiserror = "1.0"
+thiserror.workspace = true
 async-trait = "0.1"
 sha2 = "0.10"
 subtle = "2.6"
 mmo-core = { path = "../core" }
-rmp-serde = "1.3"
+rmp-serde.workspace = true
 arc-swap = "1.7"
-futures-util = "0.3.31"
+futures-util.workspace = true
 
 [dev-dependencies]
-tempfile = "3.14"
+tempfile.workspace = true
 mmo-storage = { path = ".", features = ["test-helpers"] }
 
 [lints]

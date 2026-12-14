@@ -2,6 +2,7 @@
 name = "mmo-gateway"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -11,25 +12,25 @@ publish.workspace = true
 mmo-core = { path = "../core" }
 mmo-schema = { path = "../schema" }
 mmo-storage = { path = "../storage" }
-tokio = { version = "1.42", features = ["full"] }
-tonic = "0.12.3"
-bytes = "1.9"
-thiserror = "2.0"
+tokio.workspace = true
+tonic.workspace = true
+bytes.workspace = true
+thiserror.workspace = true
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
-dashmap = "6.1"
-metrics = "0.24"
+dashmap.workspace = true
+metrics.workspace = true
 wtransport = "0.7.2"
-ring = "0.17"
-jsonwebtoken = "9.3"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+ring.workspace = true
+jsonwebtoken.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 data-encoding = "2.8"
-tracing = "0.1"
+tracing.workspace = true
 tokio-tungstenite = "0.26"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }
-futures-util = "0.3"
+futures-util.workspace = true
 
 [dev-dependencies]
 mmo-node = { path = "../node" }
