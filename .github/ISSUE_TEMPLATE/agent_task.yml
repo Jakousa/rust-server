@@ -1,0 +1,57 @@
+name: Agent Task
+description: Structured, machine-readable task specification for autonomous coding agents
+title: "feat(<scope>): "
+labels: ["agent-ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to specify a self-contained engineering task for an autonomous coding agent.
+        Ensure core crates (`crates/core`, `crates/node`, `crates/schema`, `crates/storage`, `crates/gateway`, `crates/director`) remain strictly genre-agnostic.
+  - type: input
+    id: target_crates
+    attributes:
+      label: Target Crate(s)
+      description: Comma-separated list of workspace crates or directories in scope.
+      placeholder: "e.g., crates/core, crates/gameplay, web/"
+    validations:
+      required: true
+  - type: input
+    id: openspec_domain
+    attributes:
+      label: OpenSpec Capability Domain
+      description: Related OpenSpec capability or change directory (if applicable).
+      placeholder: "e.g., openspec/specs/spatial-index or N/A"
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: GIVEN/WHEN/THEN Acceptance Criteria
+      description: Deterministic, testable behavioral requirements.
+      placeholder: |
+        - GIVEN ...
+          WHEN ...
+          THEN ...
+    validations:
+      required: true
+  - type: input
+    id: verification_command
+    attributes:
+      label: Verification Command
+      description: Exact command(s) that must pass before opening a PR.
+      placeholder: "e.g., cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings"
+    validations:
+      required: true
+  - type: dropdown
+    id: autonomy_tier
+    attributes:
+      label: Autonomy Tier
+      description: Level of autonomous execution and review required.
+      options:
+        - Tier 1 Autonomous
+        - Tier 2 Review Required
+        - Tier 3 CEO Gate
+      default: 1
+    validations:
+      required: true
