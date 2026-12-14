@@ -36,6 +36,39 @@ pub struct ClientTelemetry {
     pub local_player_id: Option<u64>,
 }
 
+/// Raw interaction result preserving binary payloads (e.g. Voxel `0x00A0` chunks) and metadata.
+#[wasm_bindgen]
+#[derive(Debug, Clone)]
+pub struct WasmInteractionResult {
+    action_id: u32,
+    success: bool,
+    error_code: u32,
+    payload: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl WasmInteractionResult {
+    /// Returns the packed `(module_id << 16) | sub_opcode` action ID.
+    pub fn action_id(&self) -> u32 {
+        self.action_id
+    }
+
+    /// Returns whether the interaction succeeded.
+    pub fn success(&self) -> bool {
+        self.success
+    }
+
+    /// Returns the error code (0 on success).
+    pub fn error_code(&self) -> u32 {
+        self.error_code
+    }
+
+    /// Returns a copy of the raw binary payload bytes.
+    pub fn payload(&self) -> Vec<u8> {
+        self.payload.clone()
+    }
+}
+
 /// WebAssembly client world holding entity replicas, interpolation history, and network state.
 #[wasm_bindgen]
 pub struct WasmClientWorld {
@@ -45,6 +78,7 @@ pub struct WasmClientWorld {
     world_objects: WorldObjectStore,
     local_player_id: Option<u64>,
     session_id: u64,
+    is_authenticated: bool,
     latest_server_tick: u64,
     latest_baseline_tick: u64,
     received_packets: u64,
@@ -52,6 +86,8 @@ pub struct WasmClientWorld {
     incoming_buffer: BytesMut,
     pending_acks: VecDeque<u64>,
     last_interaction_result: Option<String>,
+    pending_interaction_results: VecDeque<WasmInteractionResult>,
+    pending_events: VecDeque<serde_json::Value>,
 }
 
 impl Default for WasmClientWorld {
@@ -72,6 +108,7 @@ impl WasmClientWorld {
             world_objects: WorldObjectStore::new(),
             local_player_id: None,
             session_id: 0,
+            is_authenticated: false,
             latest_server_tick: 0,
             latest_baseline_tick: 0,
             received_packets: 0,
@@ -79,7 +116,33 @@ impl WasmClientWorld {
             incoming_buffer: BytesMut::with_capacity(16384),
             pending_acks: VecDeque::new(),
             last_interaction_result: None,
+            pending_interaction_results: VecDeque::new(),
+            pending_events: VecDeque::new(),
         }
+    }
+
+    /// Clears all entities, world objects, interpolation history, and network session state.
+    pub fn clear(&mut self) {
+        self.entities.clear();
+        self.interp_buffer.clear();
+        self.prediction_buffer = PredictionBuffer::new();
+        self.world_objects.clear();
+        self.local_player_id = None;
+        self.session_id = 0;
+        self.is_authenticated = false;
+        self.latest_server_tick = 0;
+        self.latest_baseline_tick = 0;
+        self.received_packets = 0;
+        self.incoming_buffer.clear();
+        self.pending_acks.clear();
+        self.last_interaction_result = None;
+        self.pending_interaction_results.clear();
+        self.pending_events.clear();
+    }
+
+    /// Returns whether the client has completed a successful `AuthResponse` handshake.
+    pub fn is_authenticated(&self) -> bool {
+        self.is_authenticated
     }
 
     /// Sets the assigned session ID from gateway handshake.
@@ -141,6 +204,13 @@ impl WasmClientWorld {
                 self.latest_server_tick = batch.server_tick;
                 self.latest_baseline_tick = batch.baseline_tick;
 
+                self.push_event(serde_json::json!({
+                    "type": "server_tick",
+                    "session_id": self.session_id.to_string(),
+                    "server_tick": batch.server_tick,
+                    "baseline_tick": batch.baseline_tick,
+                }));
+
                 // Queue server tick receipt for delta baseline acknowledgment
                 if !self.pending_acks.contains(&batch.server_tick) {
                     if self.pending_acks.len() >= 128 {
@@ -158,6 +228,7 @@ impl WasmClientWorld {
                 // Process entity deltas
                 for delta in batch.deltas {
                     let entity_id = delta.entity_id;
+                    let is_new_entity = !self.entities.contains_key(&entity_id);
                     let replica = self
                         .entities
                         .entry(entity_id)
@@ -165,8 +236,20 @@ impl WasmClientWorld {
 
                     replica.apply_delta(&delta);
 
+                    let mut keyframe_event = None;
                     if Some(entity_id) == self.local_player_id {
                         let server_pos = replica.position;
+                        let server_yaw = replica.yaw;
+                        if is_new_entity || (delta.field_mask & delta_flags::MASK_KEYFRAME) != 0 {
+                            keyframe_event = Some(serde_json::json!({
+                                "type": "local_player_keyframe",
+                                "entity_id": entity_id.to_string(),
+                                "x": server_pos.0,
+                                "y": server_pos.1,
+                                "z": server_pos.2,
+                                "yaw": server_yaw,
+                            }));
+                        }
                         if self.prediction_buffer.pending_input_count() == 0 {
                             if delta.field_mask
                                 & (delta_flags::MASK_KEYFRAME
@@ -207,6 +290,9 @@ impl WasmClientWorld {
                             replica.yaw,
                         );
                     }
+                    if let Some(ev) = keyframe_event {
+                        self.push_event(ev);
+                    }
                 }
             }
             ClientPacket::EntityState(state) => {
@@ -231,6 +317,18 @@ impl WasmClientWorld {
                 self.interp_buffer.remove_entity(despawn.entity_id);
             }
             ClientPacket::MovementCorrection(correction) => {
+                self.push_event(serde_json::json!({
+                    "type": "movement_correction",
+                    "entity_id": correction.entity_id.to_string(),
+                    "x": correction.corrected_position.x,
+                    "y": correction.corrected_position.y,
+                    "z": correction.corrected_position.z,
+                    "vx": correction.corrected_velocity.x,
+                    "vy": correction.corrected_velocity.y,
+                    "vz": correction.corrected_velocity.z,
+                    "sequence": correction.sequence,
+                    "reason": correction.reason,
+                }));
                 if let Some(local_id) = self.local_player_id {
                     if correction.entity_id == local_id {
                         let server_pos = (
@@ -260,9 +358,27 @@ impl WasmClientWorld {
                 if resp.success {
                     self.session_id = resp.session_id;
                     self.local_player_id = Some(resp.player_guid);
+                    self.is_authenticated = true;
                 }
+                self.push_event(serde_json::json!({
+                    "type": "auth_response",
+                    "session_id": resp.session_id.to_string(),
+                    "player_guid": resp.player_guid.to_string(),
+                    "success": resp.success,
+                    "error_code": resp.error_code,
+                }));
             }
             ClientPacket::InteractionResult(res) => {
+                if self.pending_interaction_results.len() >= 256 {
+                    self.pending_interaction_results.pop_front();
+                }
+                self.pending_interaction_results
+                    .push_back(WasmInteractionResult {
+                        action_id: res.action_id,
+                        success: res.success,
+                        error_code: res.error_code,
+                        payload: res.payload.clone(),
+                    });
                 let payload_str = if res.payload.is_empty() {
                     serde_json::to_string(&serde_json::json!({
                         "action_id": res.action_id,
@@ -429,9 +545,32 @@ impl WasmClientWorld {
         pkt.encode()
     }
 
+    /// Encodes a client `AuthRequestPacket` ready for transmission.
+    pub fn encode_auth_request(&self, token: &str, client_version: u32) -> Vec<u8> {
+        let pkt = ClientPacket::AuthRequest(mmo_schema::client::AuthRequestPacket {
+            token: token.to_string(),
+            client_version,
+        });
+        pkt.encode()
+    }
+
     /// Returns and clears the latest InteractionResult payload (JSON string), if available.
     pub fn take_last_interaction_result(&mut self) -> Option<String> {
         self.last_interaction_result.take()
+    }
+
+    /// Pops the oldest queued `WasmInteractionResult` preserving raw binary payload bytes.
+    pub fn take_interaction_result(&mut self) -> Option<WasmInteractionResult> {
+        self.pending_interaction_results.pop_front()
+    }
+
+    /// Drains all queued client events (`auth_response`, `movement_correction`, `local_player_keyframe`, `server_tick`) as a JSON array string.
+    pub fn drain_events_json(&mut self) -> String {
+        if self.pending_events.is_empty() {
+            return "[]".to_string();
+        }
+        let events: Vec<serde_json::Value> = self.pending_events.drain(..).collect();
+        serde_json::to_string(&events).unwrap_or_else(|_| "[]".to_string())
     }
 
     /// Returns a flat `Float32Array` render buffer for high-performance WebGL rendering.
@@ -565,6 +704,13 @@ impl WasmClientWorld {
     /// Returns the current (x, y, z) position of an entity, if tracked.
     pub fn get_entity_position(&self, entity_id: u64) -> Option<(f32, f32, f32)> {
         self.entities.get(&entity_id).map(|r| r.position)
+    }
+
+    fn push_event(&mut self, event: serde_json::Value) {
+        if self.pending_events.len() >= 256 {
+            self.pending_events.pop_front();
+        }
+        self.pending_events.push_back(event);
     }
 }
 

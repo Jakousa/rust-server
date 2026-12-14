@@ -94,6 +94,58 @@ impl VoxelChunkStore {
         Ok(revision)
     }
 
+    /// Inserts an uncompressed 4096-element `u16` voxel chunk at `(cx, cy, cz)`.
+    pub fn insert_chunk_raw(
+        &mut self,
+        cx: i32,
+        cy: i32,
+        cz: i32,
+        voxels: &[u16],
+        revision: u64,
+    ) -> Result<(), String> {
+        if voxels.len() != CHUNK_VOXELS {
+            return Err(format!(
+                "Expected {CHUNK_VOXELS} voxels, got {}",
+                voxels.len()
+            ));
+        }
+        let mut boxed = Box::new([0u16; CHUNK_VOXELS]);
+        boxed.copy_from_slice(voxels);
+        self.chunks.insert(
+            (cx, cy, cz),
+            StoredChunk {
+                voxels: boxed,
+                revision,
+            },
+        );
+        Ok(())
+    }
+
+    /// Updates a single voxel inside an already-loaded chunk at local `(lx, ly, lz)`.
+    /// Returns `true` if the chunk was loaded and coordinates were in bounds.
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_voxel(
+        &mut self,
+        cx: i32,
+        cy: i32,
+        cz: i32,
+        lx: usize,
+        ly: usize,
+        lz: usize,
+        voxel_id: u16,
+    ) -> bool {
+        if lx >= CHUNK_SIZE || ly >= CHUNK_SIZE || lz >= CHUNK_SIZE {
+            return false;
+        }
+        if let Some(chunk) = self.chunks.get_mut(&(cx, cy, cz)) {
+            chunk.voxels[index_from_local(lx, ly, lz)] = voxel_id;
+            chunk.revision = chunk.revision.saturating_add(1);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Removes a chunk at `(cx, cy, cz)`. Returns `true` if a chunk was present.
     pub fn remove_chunk(&mut self, cx: i32, cy: i32, cz: i32) -> bool {
         self.chunks.remove(&(cx, cy, cz)).is_some()
