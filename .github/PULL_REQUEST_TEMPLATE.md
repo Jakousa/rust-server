@@ -1,3 +1,8 @@
+## Linked Issue / OpenSpec
+
+<!-- Reference the issue or OpenSpec change (e.g., Closes #123 or openspec/changes/<name>). -->
+Closes #
+
 ## Summary
 
 <!-- Briefly explain the purpose and context of this pull request. -->

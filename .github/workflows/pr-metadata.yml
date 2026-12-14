@@ -1,0 +1,85 @@
+name: PR Metadata Gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate-pr-metadata:
+    name: Validate PR Title, Issue Link & Invariants
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR metadata
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_ACTOR: ${{ github.actor }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import sys
+
+          title = os.environ.get("PR_TITLE", "").strip()
+          body = os.environ.get("PR_BODY", "") or ""
+          actor = os.environ.get("PR_ACTOR", "")
+
+          errors = []
+
+          # 1. Validate Conventional Commit PR title
+          title_re = re.compile(
+              r"^(feat|fix|chore|refactor|docs|test|perf|ci|build|security|style|revert)(\([a-z0-9,._/-]+\))?!?: .+"
+          )
+          if not title_re.match(title):
+              errors.append(
+                  f"PR title '{title}' does not follow Conventional Commits format: "
+                  "<type>(<scope>): <description> "
+                  "(allowed types: feat, fix, chore, refactor, docs, test, perf, ci, build, security, style, revert)."
+              )
+
+          # 2. Validate linked GitHub Issue or OpenSpec reference
+          issue_re = re.compile(r"(?:(?:Closes|Fixes|Resolves|Refs)\s+#\d+|#\d+|openspec/)", re.IGNORECASE)
+          if not issue_re.search(body):
+              errors.append(
+                  "PR body must reference a linked GitHub Issue (e.g., 'Closes #123' or '#123') "
+                  "or an OpenSpec path (e.g., 'openspec/changes/<name>')."
+              )
+
+          # 3. Validate Architectural Alignment & Invariants checkboxes (skip for dependabot[bot])
+          if actor != "dependabot[bot]":
+              section_match = re.search(
+                  r"##\s+Architectural Alignment\s*&\s*Invariants\b(.*?)(?=\n##\s+|\Z)",
+                  body,
+                  re.DOTALL | re.IGNORECASE,
+              )
+              if not section_match:
+                  errors.append(
+                      "PR body is missing the '## Architectural Alignment & Invariants' section."
+                  )
+              else:
+                  section = section_match.group(1)
+                  checked = re.findall(r"^\s*-\s+\[[xX]\]", section, re.MULTILINE)
+                  unchecked = re.findall(r"^\s*-\s+\[ \]", section, re.MULTILINE)
+                  if unchecked:
+                      errors.append(
+                          f"All Architectural Alignment invariant checkboxes must be checked "
+                          f"({len(unchecked)} unchecked box(es) remaining)."
+                      )
+                  elif len(checked) < 4:
+                      errors.append(
+                          f"Expected at least 4 checked Architectural Alignment invariant checkboxes, "
+                          f"found {len(checked)}."
+                      )
+
+          if errors:
+              print("::error::PR metadata validation failed:")
+              for err in errors:
+                  print(f"  - {err}")
+              sys.exit(1)
+
+          print("PR metadata validation passed.")
+          EOF

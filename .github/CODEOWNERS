@@ -1,0 +1,16 @@
+# Default repository owner
+* @Jakousa
+
+# Core genre-agnostic engine crates
+/crates/core/ @Jakousa
+/crates/node/ @Jakousa
+/crates/schema/ @Jakousa
+/crates/storage/ @Jakousa
+/crates/gateway/ @Jakousa
+/crates/director/ @Jakousa
+
+# Infrastructure, specs, agentic setup, and CI/CD
+/k8s/ @Jakousa
+/.agents/ @Jakousa
+/openspec/ @Jakousa
+/.github/ @Jakousa
