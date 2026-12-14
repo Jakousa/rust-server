@@ -24,7 +24,7 @@
     "three": "^0.170.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.66.0",
     "eslint": "^10.17.0",
     "typescript": "^7.0.2",
     "vite": "^6.0.0",
