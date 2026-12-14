@@ -12,6 +12,7 @@ pub mod host_api;
 pub mod hot_reload;
 pub mod plugin;
 pub mod runtime;
+pub mod scoped_ptr;
 
 pub use engine::WasmScriptEngine;
 pub use host_api::{
@@ -21,3 +22,4 @@ pub use host_api::{
 pub use hot_reload::ScriptHotReloader;
 pub use plugin::{ScriptHookHandler, ScriptTickSystem, WasmScriptPlugin};
 pub use runtime::{WasmDispatchedEvent, WasmInvocationOutputs, WasmRuntime};
+pub use scoped_ptr::ScopedPtr;

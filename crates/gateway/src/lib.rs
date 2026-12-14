@@ -3,6 +3,8 @@
 //! Provides client transport termination, binary packet framing via FlatBuffers,
 //! dynamic session routing tables, and seamless simulation node handovers.
 
+#![forbid(unsafe_code)]
+
 pub mod auth;
 pub mod backhaul;
 pub mod handover;

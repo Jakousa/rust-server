@@ -3,6 +3,8 @@
 //! Provides zero-duplication client-side packet decoding, Track 6 delta decompression,
 //! temporal entity smoothing (Hermite / LERP), and flat typed buffer generation for WebGL rendering.
 
+#![forbid(unsafe_code)]
+
 pub mod interp;
 pub mod prediction;
 pub mod state;

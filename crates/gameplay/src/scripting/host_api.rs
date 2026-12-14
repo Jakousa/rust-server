@@ -5,6 +5,8 @@ use wasmtime::{Caller, Linker, Memory, StoreLimits, StoreLimitsBuilder};
 
 use crate::combat::HealthComponent;
 
+use super::scoped_ptr::ScopedPtr;
+
 /// Default maximum memory allocation per WASM guest script (32 MB).
 pub const DEFAULT_MAX_WASM_MEMORY_BYTES: usize = 32 * 1024 * 1024;
 
@@ -23,9 +25,9 @@ pub fn default_store_limits() -> StoreLimits {
 
 /// Host execution context passed into guest WASM invocations.
 pub struct HostContext {
-    pub(crate) entities_ptr: *mut EntityStore,
-    pub(crate) octree_ptr: *mut mmo_core::Octree,
-    pub(crate) events_ptr: *mut mmo_core::EventQueue,
+    pub(crate) entities: ScopedPtr<EntityStore>,
+    pub(crate) octree: ScopedPtr<mmo_core::Octree>,
+    pub(crate) events: ScopedPtr<mmo_core::EventQueue>,
     pub logs: Vec<(i32, String)>,
     pub dispatched_events: Vec<(i32, u64, Vec<u8>)>,
     pub limiter: StoreLimits,
@@ -35,9 +37,9 @@ impl HostContext {
     /// Creates a host context without entity store access.
     pub fn empty() -> Self {
         Self {
-            entities_ptr: std::ptr::null_mut(),
-            octree_ptr: std::ptr::null_mut(),
-            events_ptr: std::ptr::null_mut(),
+            entities: ScopedPtr::null(),
+            octree: ScopedPtr::null(),
+            events: ScopedPtr::null(),
             logs: Vec::new(),
             dispatched_events: Vec::new(),
             limiter: default_store_limits(),
@@ -47,9 +49,9 @@ impl HostContext {
     /// Creates a host context with optional mutable entity store access.
     pub fn new(entities: Option<&mut EntityStore>) -> Self {
         Self {
-            entities_ptr: entities.map_or(std::ptr::null_mut(), |e| e as *mut EntityStore),
-            octree_ptr: std::ptr::null_mut(),
-            events_ptr: std::ptr::null_mut(),
+            entities: ScopedPtr::new(entities),
+            octree: ScopedPtr::null(),
+            events: ScopedPtr::null(),
             logs: Vec::new(),
             dispatched_events: Vec::new(),
             limiter: default_store_limits(),
@@ -59,9 +61,9 @@ impl HostContext {
     /// Creates a host context bound to an active `EntityStore`.
     pub fn with_entities(entities: &mut EntityStore) -> Self {
         Self {
-            entities_ptr: entities as *mut EntityStore,
-            octree_ptr: std::ptr::null_mut(),
-            events_ptr: std::ptr::null_mut(),
+            entities: ScopedPtr::from_mut(entities),
+            octree: ScopedPtr::null(),
+            events: ScopedPtr::null(),
             logs: Vec::new(),
             dispatched_events: Vec::new(),
             limiter: default_store_limits(),
@@ -75,9 +77,9 @@ impl HostContext {
         events: &mut mmo_core::EventQueue,
     ) -> Self {
         Self {
-            entities_ptr: entities as *mut EntityStore,
-            octree_ptr: octree as *mut mmo_core::Octree,
-            events_ptr: events as *mut mmo_core::EventQueue,
+            entities: ScopedPtr::from_mut(entities),
+            octree: ScopedPtr::from_mut(octree),
+            events: ScopedPtr::from_mut(events),
             logs: Vec::new(),
             dispatched_events: Vec::new(),
             limiter: default_store_limits(),
@@ -90,8 +92,6 @@ impl HostContext {
         self
     }
 }
-
-unsafe impl Send for HostContext {}
 
 /// Validates memory bounds using 64-bit unsigned arithmetic to prevent integer wrap-around attacks.
 pub fn validate_memory_bounds(
@@ -133,39 +133,39 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
              out_y_ptr: i32,
              out_z_ptr: i32|
              -> i32 {
-                let entities_ptr = caller.data().entities_ptr;
-                if entities_ptr.is_null() {
+                let target_guid = Guid::from_raw(guid as u64);
+                let pos = {
+                    let Some(entities) = caller.data().entities.as_ref() else {
+                        return -1;
+                    };
+                    let Some(entity) = entities.get_by_guid(target_guid) else {
+                        return -1;
+                    };
+                    entity.position
+                };
+                let (x, y, z) = pos;
+                let (memory, xp, _) = match validate_memory_bounds(&mut caller, out_x_ptr, 4) {
+                    Some(v) => v,
+                    None => return -1,
+                };
+                if memory.write(&mut caller, xp, &x.to_le_bytes()).is_err() {
                     return -1;
                 }
-                let target_guid = Guid::from_raw(guid as u64);
-                let entities = unsafe { &*entities_ptr };
-                if let Some(entity) = entities.get_by_guid(target_guid) {
-                    let (x, y, z) = entity.position;
-                    let (memory, xp, _) = match validate_memory_bounds(&mut caller, out_x_ptr, 4) {
-                        Some(v) => v,
-                        None => return -1,
-                    };
-                    if memory.write(&mut caller, xp, &x.to_le_bytes()).is_err() {
-                        return -1;
-                    }
-                    let (memory, yp, _) = match validate_memory_bounds(&mut caller, out_y_ptr, 4) {
-                        Some(v) => v,
-                        None => return -1,
-                    };
-                    if memory.write(&mut caller, yp, &y.to_le_bytes()).is_err() {
-                        return -1;
-                    }
-                    let (memory, zp, _) = match validate_memory_bounds(&mut caller, out_z_ptr, 4) {
-                        Some(v) => v,
-                        None => return -1,
-                    };
-                    if memory.write(&mut caller, zp, &z.to_le_bytes()).is_err() {
-                        return -1;
-                    }
-                    0
-                } else {
-                    -1
+                let (memory, yp, _) = match validate_memory_bounds(&mut caller, out_y_ptr, 4) {
+                    Some(v) => v,
+                    None => return -1,
+                };
+                if memory.write(&mut caller, yp, &y.to_le_bytes()).is_err() {
+                    return -1;
                 }
+                let (memory, zp, _) = match validate_memory_bounds(&mut caller, out_z_ptr, 4) {
+                    Some(v) => v,
+                    None => return -1,
+                };
+                if memory.write(&mut caller, zp, &z.to_le_bytes()).is_err() {
+                    return -1;
+                }
+                0
             },
         )
         .map_err(|e| ScriptError::ExecutionError(e.to_string()))?;
@@ -175,23 +175,20 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
         .func_wrap(
             "env",
             "entity_set_pos",
-            |caller: Caller<'_, HostContext>, guid: i64, x: f32, y: f32, z: f32| -> i32 {
+            |mut caller: Caller<'_, HostContext>, guid: i64, x: f32, y: f32, z: f32| -> i32 {
                 if !x.is_finite() || !y.is_finite() || !z.is_finite() {
                     return -1;
                 }
-                let entities_ptr = caller.data().entities_ptr;
-                if entities_ptr.is_null() {
-                    return -1;
-                }
                 let target_guid = Guid::from_raw(guid as u64);
-                let entities = unsafe { &mut *entities_ptr };
+                let ctx = caller.data_mut();
+                let Some(entities) = ctx.entities.as_mut() else {
+                    return -1;
+                };
                 if let Some(entity) = entities.get_mut_by_guid(target_guid) {
                     let old_pos = entity.position;
                     entity.position = (x, y, z);
 
-                    let octree_ptr = caller.data().octree_ptr;
-                    if !octree_ptr.is_null() {
-                        let octree = unsafe { &mut *octree_ptr };
+                    if let Some(octree) = ctx.octree.as_mut() {
                         if !octree.remove(target_guid, old_pos) {
                             octree.remove_by_guid(target_guid);
                         }
@@ -211,13 +208,11 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
             "env",
             "entity_distance_sq",
             |caller: Caller<'_, HostContext>, guid_a: i64, guid_b: i64| -> f32 {
-                let entities_ptr = caller.data().entities_ptr;
-                if entities_ptr.is_null() {
+                let Some(entities) = caller.data().entities.as_ref() else {
                     return -1.0;
-                }
+                };
                 let ga = Guid::from_raw(guid_a as u64);
                 let gb = Guid::from_raw(guid_b as u64);
-                let entities = unsafe { &*entities_ptr };
                 if let (Some(ea), Some(eb)) = (entities.get_by_guid(ga), entities.get_by_guid(gb)) {
                     let dx = ea.position.0 - eb.position.0;
                     let dy = ea.position.1 - eb.position.1;
@@ -235,13 +230,12 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
         .func_wrap(
             "env",
             "entity_modify_health",
-            |caller: Caller<'_, HostContext>, guid: i64, delta: i32| -> i32 {
-                let entities_ptr = caller.data().entities_ptr;
-                if entities_ptr.is_null() {
-                    return -1;
-                }
+            |mut caller: Caller<'_, HostContext>, guid: i64, delta: i32| -> i32 {
                 let target_guid = Guid::from_raw(guid as u64);
-                let entities = unsafe { &mut *entities_ptr };
+                let ctx = caller.data_mut();
+                let Some(entities) = ctx.entities.as_mut() else {
+                    return -1;
+                };
                 if let Some(entity) = entities.get_mut_by_guid(target_guid) {
                     if let Some(health) = entity.components.get_component_mut::<HealthComponent>() {
                         let died = if delta < 0 {
@@ -261,9 +255,7 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
 
                         if died {
                             entity.state_flags |= mmo_core::entity::state_flags::INCAPACITATED;
-                            let events_ptr = caller.data().events_ptr;
-                            if !events_ptr.is_null() {
-                                let events = unsafe { &mut *events_ptr };
+                            if let Some(events) = ctx.events.as_mut() {
                                 events.push(crate::combat::EntityDiedEvent {
                                     entity: target_guid,
                                     killer: None,
