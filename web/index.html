@@ -48,18 +48,31 @@
 
   <!-- HUD Telemetry & Diagnostics Overlay (Showcase Mode Default + Collapsible Engine X-Ray [Tab]) -->
   <div id="hud-overlay">
-    <button
-      id="btn-toggle-xray"
-      class="xray-toggle-pill"
-      type="button"
-      aria-expanded="false"
-      aria-controls="xray-drawer"
-      title="Toggle Engine X-Ray [Tab]"
-    >
-      <span class="xray-pill-dot" id="xray-pill-dot" aria-hidden="true"></span>
-      <span class="xray-pill-label">Engine X-Ray</span>
-      <kbd class="xray-pill-kbd">Tab</kbd>
-    </button>
+    <div class="hud-top-pills">
+      <button
+        id="btn-toggle-xray"
+        class="xray-toggle-pill"
+        type="button"
+        aria-expanded="false"
+        aria-controls="xray-drawer"
+        title="Toggle Engine X-Ray [Tab]"
+      >
+        <span class="xray-pill-dot" id="xray-pill-dot" aria-hidden="true"></span>
+        <span class="xray-pill-label">Engine X-Ray</span>
+        <kbd class="xray-pill-kbd">Tab</kbd>
+      </button>
+      <button
+        id="btn-toggle-freecam"
+        class="xray-toggle-pill freecam-toggle-pill"
+        type="button"
+        aria-pressed="false"
+        title="Toggle Spectator / Free-Cam [F]"
+      >
+        <span class="xray-pill-dot freecam-pill-dot" id="freecam-pill-dot" aria-hidden="true"></span>
+        <span id="freecam-pill-label" class="xray-pill-label">Free-Cam</span>
+        <kbd class="xray-pill-kbd">F</kbd>
+      </button>
+    </div>
 
     <div id="xray-drawer" class="xray-drawer" style="display: none;" role="region" aria-label="Engine X-Ray Diagnostics" aria-hidden="true">
       <div class="hud-panel xray-metrics-panel">
@@ -248,6 +261,41 @@
 
   <!-- Village Inventory & Coin Purse Panel -->
   <div id="village-hud" class="village-hud-container">
+    <div id="village-walkthrough-panel" class="hud-panel walkthrough-panel">
+      <div class="panel-header walkthrough-header">
+        <span class="panel-title">Village Walkthrough</span>
+        <span id="walkthrough-progress" class="walkthrough-progress font-mono">0/3</span>
+        <button
+          id="btn-toggle-walkthrough"
+          class="close-btn walkthrough-collapse-btn"
+          type="button"
+          aria-expanded="true"
+          aria-controls="walkthrough-body"
+          title="Collapse Walkthrough"
+        >&minus;</button>
+      </div>
+      <div id="walkthrough-body" class="walkthrough-body">
+        <div id="walkthrough-steps" class="mission-checklist walkthrough-checklist">
+          <div id="walkthrough-step-move" class="mission-step active" data-step="move">
+            <span class="walkthrough-check" aria-hidden="true">&#9744;</span>
+            <span>1. Move (<kbd>WASD</kbd>)</span>
+          </div>
+          <div id="walkthrough-step-barter" class="mission-step" data-step="barter">
+            <span class="walkthrough-check" aria-hidden="true">&#9744;</span>
+            <span>2. Barter with Blacksmith Ilmari</span>
+          </div>
+          <div id="walkthrough-step-trade" class="mission-step" data-step="trade">
+            <span class="walkthrough-check" aria-hidden="true">&#9744;</span>
+            <span>3. Open 2nd Tab &amp; Complete Atomic Trade</span>
+          </div>
+        </div>
+        <div class="hud-buttons walkthrough-actions">
+          <button id="btn-open-second-tab" class="primary-btn compact-btn" type="button" title="Open a 2nd independent guest session in a new tab">Open 2nd Player Tab</button>
+          <button id="btn-copy-session-link" class="accept-btn compact-btn" type="button" title="Copy shareable session URL with current mode and gateway">Copy Session Link</button>
+        </div>
+      </div>
+    </div>
+
     <div class="hud-panel inventory-panel">
       <div class="panel-header">
         <span class="panel-title">Village Inventory</span>

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { WebTransportClient } from "./transport.js";
 import { loadClientWasm, WasmWorldAdapter } from "./wasm_bridge.js";
 import { WorldRenderer } from "./renderer.js";
-import { PlayerControls } from "./controls.js";
+import { PlayerControls, FreeCamController } from "./controls.js";
 import { UIController } from "./ui.js";
 import { DevToolsController } from "./dev_tools.js";
 import {
@@ -70,7 +70,7 @@ export function resolveGameMode(search = "", envMode = "", pathname = "") {
     try {
       const qs = search.startsWith("?") ? search : `?${search}`;
       const params = new URLSearchParams(qs);
-      const fromQuery = normalize(params.get("game") || "");
+      const fromQuery = normalize(params.get("game") || params.get("mode") || "");
       if (fromQuery) return fromQuery;
     } catch (_) {
       // Ignore malformed query strings
@@ -126,6 +126,50 @@ export function resolveGatewayConfig(gameMode = "village", locationObj = null) {
     adminPort: 9091,
     certHashPaths: ["/village/cert-hash", "/cert-hash"],
   };
+}
+
+/**
+ * Builds a URL for opening a 2nd independent player tab (`?mode=<mode>&tab=2`)
+ * without copying any explicit `token` parameter so `sessionStorage` guest isolation
+ * mints a distinct character session.
+ */
+export function buildSecondTabUrl(gameMode = "village", locationObj = null, gatewayUrl = "") {
+  const mode = gameMode === "asteroid" ? "asteroid" : "village";
+  const loc =
+    locationObj ||
+    (typeof window !== "undefined" ? window.location : null);
+  const baseHref = loc?.href || "http://127.0.0.1:4173/";
+  const url = new URL(baseHref);
+  url.searchParams.delete("token");
+  url.searchParams.delete("game");
+  url.searchParams.set("mode", mode);
+  url.searchParams.set("tab", "2");
+  if (typeof gatewayUrl === "string" && gatewayUrl.trim().length > 0) {
+    url.searchParams.set("gateway", gatewayUrl.trim());
+  }
+  return url.toString();
+}
+
+/**
+ * Builds a shareable session URL preserving the active game mode and gateway URL.
+ */
+export function buildShareableSessionUrl(gameMode = "village", gatewayUrl = "", locationObj = null) {
+  const mode = gameMode === "asteroid" ? "asteroid" : "village";
+  const loc =
+    locationObj ||
+    (typeof window !== "undefined" ? window.location : null);
+  const baseHref = loc?.href || "http://127.0.0.1:4173/";
+  const url = new URL(baseHref);
+  url.searchParams.delete("game");
+  url.searchParams.delete("tab");
+  url.searchParams.delete("token");
+  url.searchParams.set("mode", mode);
+  const gw =
+    typeof gatewayUrl === "string" && gatewayUrl.trim().length > 0
+      ? gatewayUrl.trim()
+      : resolveGatewayConfig(mode, loc).wtUrl;
+  url.searchParams.set("gateway", gw);
+  return url.toString();
 }
 
 /**
@@ -1122,14 +1166,43 @@ if (typeof window !== "undefined") {
       urlInput.value = initialGwConfig.wtUrl;
     }
 
-    // Try to load cert hash from URL parameters if provided (e.g. ?cert=aa:bb:cc...)
+    // Try to load cert hash and gateway from URL parameters if provided
     const certInput = document.getElementById("cert-hash");
     const params = new URLSearchParams(window.location.search);
+    const gatewayFromUrl = params.get("gateway");
+    if (gatewayFromUrl && urlInput) {
+      urlInput.value = gatewayFromUrl;
+    }
     const certFromUrl = params.get("cert");
     if (certFromUrl && certInput) {
       certInput.value = certFromUrl;
     }
+    getOrCreateSessionToken(activeGameMode);
 
+    const freeCam = new FreeCamController();
+    let freeCamDragging = false;
+    let freeCamLastPointer = null;
+    const freeCamCanvasContainer = document.getElementById("canvas-container");
+    if (freeCamCanvasContainer && typeof freeCamCanvasContainer.addEventListener === "function") {
+      freeCamCanvasContainer.addEventListener("pointerdown", (e) => {
+        if (!freeCam.enabled || e.button !== 0) return;
+        freeCamDragging = true;
+        freeCamLastPointer = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!freeCam.enabled || !freeCamDragging || !freeCamLastPointer) return;
+        const dx = e.clientX - freeCamLastPointer.x;
+        const dy = e.clientY - freeCamLastPointer.y;
+        freeCamLastPointer = { x: e.clientX, y: e.clientY };
+        freeCam.applyMouseDrag(dx, dy);
+      });
+      window.addEventListener("pointerup", () => {
+        freeCamDragging = false;
+        freeCamLastPointer = null;
+      });
+    }
+    let pendingVillageBarter = false;
+    let villageMoveAnchor = null;
     let nearestTarget = null;
     let nearestAsteroidTarget = null;
     let activeTradeSessionId = 0;
@@ -1290,6 +1363,9 @@ if (typeof window !== "undefined") {
               const barterRes = devTools.executeVillageBarter(target.id, recipeId);
               if (barterRes?.inventory) {
                 ui.updateInventory(barterRes.inventory, barterRes.current_weight);
+              }
+              if (barterRes?.ok) {
+                ui.setWalkthroughStep("barter", true);
               }
             });
           } else if (res.peer_message) {
@@ -1597,8 +1673,12 @@ if (typeof window !== "undefined") {
       syncXrayVisuals(ui.isXrayOpen);
 
       const gwConfig = resolveGatewayConfig(activeGameMode);
+      const hasExplicitGateway = Boolean(
+        new URLSearchParams(window.location.search).get("gateway")
+      );
       if (
         urlInput &&
+        (!hasExplicitGateway || prevMode !== activeGameMode) &&
         (!urlInput.value ||
           urlInput.value.includes("127.0.0.1") ||
           urlInput.value.endsWith(":4433") ||
@@ -1606,6 +1686,12 @@ if (typeof window !== "undefined") {
       ) {
         urlInput.value = gwConfig.wtUrl;
       }
+
+      if (freeCam.enabled) {
+        freeCam.deactivate();
+        ui.setFreeCamActive(false);
+      }
+      villageMoveAnchor = null;
 
       ui.setGameMode(activeGameMode);
       if (updateHistory && typeof window.history?.replaceState === "function") {
@@ -1707,6 +1793,9 @@ if (typeof window !== "undefined") {
         }
         if (payload.trade_completed || (tradeSession && tradeSession.completed)) {
           ui.hidePlayerTrade();
+          if (activeGameMode === "village") {
+            ui.setWalkthroughStep("trade", true);
+          }
           if (completionToast) {
             ui.showToast(completionToast, "success", 2800);
           }
@@ -1730,11 +1819,16 @@ if (typeof window !== "undefined") {
       const currentWeight = res.data.current_weight ?? inv?.current_weight;
       if (inv) {
         ui.updateInventory(inv, currentWeight);
+        if (pendingVillageBarter || res.data.barter_completed) {
+          pendingVillageBarter = false;
+          ui.setWalkthroughStep("barter", true);
+        }
       }
 
       const merchant = res.data.target_merchant || res.data.npc_merchant;
       if (merchant && nearestTarget) {
         ui.showNpcBarter(merchant, (recipeId) => {
+          pendingVillageBarter = true;
           sendVillageInteraction(2, nearestTarget.id, {
             target_guid: toSafeGuid(nearestTarget.id),
             recipe_id: recipeId,
@@ -1965,6 +2059,53 @@ if (typeof window !== "undefined") {
         updateDevToolsUi();
       },
       onToggleXray: (open) => syncXrayVisuals(open),
+      onToggleFreeCam: () => {
+        if (freeCam.enabled) {
+          freeCam.deactivate();
+          ui.setFreeCamActive(false);
+          ui.showToast("Spectator Free-Cam OFF — Camera locked to player.", "info", 1800);
+        } else {
+          activeControls?.clearKeys?.();
+          freeCam.activate(
+            activeControls?.position ?? { x: 0, y: 0, z: 0 },
+            activeRenderer?.camera?.position ?? null
+          );
+          ui.setFreeCamActive(true);
+          ui.showToast(
+            "Spectator Free-Cam ON — WASD/Space/C to fly, Drag to look, [F] to exit.",
+            "info",
+            2800
+          );
+        }
+      },
+      onOpenSecondTab: () => {
+        const nextUrl = buildSecondTabUrl(
+          activeGameMode,
+          window.location,
+          ui.gatewayUrlInput?.value || ""
+        );
+        window.open(nextUrl, "_blank", "noopener");
+        ui.showToast(
+          `Opened 2nd Player Tab (?mode=${activeGameMode}&tab=2) with isolated guest session.`,
+          "info",
+          2800
+        );
+      },
+      onCopySessionLink: async () => {
+        const shareUrl = buildShareableSessionUrl(
+          activeGameMode,
+          ui.gatewayUrlInput?.value || "",
+          window.location
+        );
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(shareUrl);
+          }
+          ui.showToast("Copied shareable session link to clipboard!", "success", 2400);
+        } catch {
+          ui.showToast(`Session link: ${shareUrl}`, "info", 3200);
+        }
+      },
       onTogglePartitions: (visible) =>
         activeRenderer?.setPartitionsVisible(Boolean(ui.isXrayOpen && visible)),
       onToggleAoi: (visible) => activeRenderer?.setAoiVisible(Boolean(ui.isXrayOpen && visible)),
@@ -2269,12 +2410,22 @@ if (typeof window !== "undefined") {
       const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
       lastFrameTime = now;
 
-      if (activeControls) {
+      if (freeCam.enabled) {
+        freeCam.update(dt);
+      } else if (activeControls) {
         activeControls.update(dt);
       }
       world.update(dt);
 
       const playerPos = activeControls ? activeControls.position : { x: 0, y: 0, z: 0 };
+
+      if (activeGameMode === "village" && !freeCam.enabled && activeControls) {
+        if (!villageMoveAnchor) {
+          villageMoveAnchor = { x: playerPos.x, z: playerPos.z };
+        } else if (Math.hypot(playerPos.x - villageMoveAnchor.x, playerPos.z - villageMoveAnchor.z) > 0.4) {
+          ui.setWalkthroughStep("move", true);
+        }
+      }
 
       if (activeGameMode === "village") {
         if (devTools.sandboxEnabled) {
@@ -2400,16 +2551,24 @@ if (typeof window !== "undefined") {
             bankAngle: activeControls.bankAngle,
             stateFlags: localFlags,
           });
-          activeRenderer.updateCamera(
-            activeControls.position,
-            activeControls.yaw,
-            activeControls.pitch,
-            activeControls.bankAngle
-          );
+          if (freeCam.enabled) {
+            freeCam.applyToCamera(activeRenderer.camera);
+          } else {
+            activeRenderer.updateCamera(
+              activeControls.position,
+              activeControls.yaw,
+              activeControls.pitch,
+              activeControls.bankAngle
+            );
+          }
         } else {
           activeRenderer.syncEntities(renderBuffer, world.localPlayerGuid);
           activeRenderer.updateWorldObjects(world.getWorldObjectsRenderBuffer());
-          activeRenderer.updateCamera(activeControls.position);
+          if (freeCam.enabled) {
+            freeCam.applyToCamera(activeRenderer.camera);
+          } else {
+            activeRenderer.updateCamera(activeControls.position);
+          }
         }
         activeRenderer.render();
       }
