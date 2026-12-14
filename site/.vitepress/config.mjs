@@ -28,7 +28,7 @@ export default defineConfig({
     nav: [
       { text: 'Platform', link: '/#platform' },
       { text: 'Dual-Game Proof', link: '/#dual-game-proof' },
-      { text: 'Benchmarks', link: '/#benchmarks' },
+      { text: 'Benchmarks', link: '/benchmarks/' },
       { text: 'Developer Docs', link: '/docs/' },
       { text: 'API Reference', link: '/api/index.html', target: '_self' }
     ],
