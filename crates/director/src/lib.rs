@@ -3,6 +3,8 @@
 //! Maintains cluster node registry, monitors node telemetry and heartbeats,
 //! and commands dynamic Octree subdivision and merge topologies.
 
+#![forbid(unsafe_code)]
+
 pub mod coordinator;
 pub mod federation;
 pub mod instance;

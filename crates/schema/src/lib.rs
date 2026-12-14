@@ -1,5 +1,7 @@
 //! Generated Protocol and Schema definitions
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "grpc")]
 #[allow(clippy::result_large_err, clippy::double_must_use)]
 pub mod cluster {

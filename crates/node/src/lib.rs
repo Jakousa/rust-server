@@ -3,6 +3,8 @@
 //! Provides the fixed 20 Hz simulation game loop, entity store integration,
 //! spatial octree partitioning, synchronous hook dispatches, and kinematic movement validation.
 
+#![forbid(unsafe_code)]
+
 pub mod ability_dispatcher;
 pub mod aoi;
 pub mod combat_pipeline;

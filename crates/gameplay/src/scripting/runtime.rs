@@ -152,9 +152,7 @@ impl WasmRuntime {
             })
             .collect();
 
-        let events_ptr = store.data().events_ptr;
-        if !events_ptr.is_null() {
-            let events = unsafe { &mut *events_ptr };
+        if let Some(events) = store.data_mut().events.as_mut() {
             for evt in &dispatched_events {
                 events.push(evt.clone());
             }

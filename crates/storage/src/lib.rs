@@ -1,5 +1,6 @@
 //! MMO State Persistence and Storage Tier.
 
+#![forbid(unsafe_code)]
 #![allow(clippy::double_must_use)]
 
 pub mod cache;
