@@ -72,6 +72,44 @@ async fn test_dual_dialect_storage_end_to_end() {
         assert_eq!(loaded_snap.position, (100.0, 200.0, 300.0));
         assert_eq!(loaded_snap.state_blob, Some(vec![1, 2, 3, 4, 5, 42]));
 
+        // Verify epoch/version ordering on entity_snapshots across dialects
+        let stale_equal_ver = EntitySnapshot {
+            position: (999.0, 999.0, 999.0),
+            ..snapshot.clone()
+        };
+        assert!(
+            !repo
+                .save_snapshot_with_epoch(&stale_equal_ver, 0)
+                .await
+                .expect("stale equal version save_snapshot_with_epoch failed"),
+            "equal (epoch, version) must not overwrite existing snapshot"
+        );
+        let newer_epoch_snap = EntitySnapshot {
+            version: 1,
+            position: (111.0, 222.0, 333.0),
+            ..snapshot.clone()
+        };
+        assert!(
+            repo.save_snapshot_with_epoch(&newer_epoch_snap, 1)
+                .await
+                .expect("newer epoch save_snapshot_with_epoch failed"),
+            "higher epoch must overwrite prior epoch snapshot"
+        );
+        assert!(
+            !repo
+                .save_snapshot_with_epoch(&snapshot, 0)
+                .await
+                .expect("stale epoch save_snapshot_with_epoch failed"),
+            "stale epoch with higher version must not overwrite newer epoch snapshot"
+        );
+        let (ep_snap, ep) = repo
+            .get_snapshot_with_epoch(char_guid)
+            .await
+            .expect("get_snapshot_with_epoch failed")
+            .expect("snapshot not found");
+        assert_eq!(ep, 1);
+        assert_eq!(ep_snap.position, (111.0, 222.0, 333.0));
+
         // Add & fetch items for character
         let item_id = format!("item_sword_{}", dialect);
         let item = ItemRecordBuilder::new(&item_id)

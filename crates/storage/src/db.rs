@@ -403,6 +403,7 @@ impl Database {
                 rotation REAL NOT NULL DEFAULT 0.0,
                 attributes_json TEXT NOT NULL DEFAULT '{{}}',
                 state_blob {},
+                epoch BIGINT NOT NULL DEFAULT 0,
                 version BIGINT NOT NULL DEFAULT 1,
                 timestamp BIGINT NOT NULL
             );
@@ -633,20 +634,43 @@ impl Database {
 
         self.ensure_items_container_column().await?;
         self.ensure_entity_snapshots_blob_column().await?;
+        self.ensure_entity_snapshots_epoch_column().await?;
 
         Ok(())
     }
 
     /// Idempotently verifies and adds `state_blob` column on the `entity_snapshots` table.
     async fn ensure_entity_snapshots_blob_column(&self) -> Result<(), StorageError> {
+        let sqlite_type = "BLOB";
+        self.ensure_entity_snapshots_column(
+            "state_blob",
+            "ALTER TABLE entity_snapshots ADD COLUMN IF NOT EXISTS state_blob BYTEA",
+            &format!("ALTER TABLE entity_snapshots ADD COLUMN state_blob {sqlite_type}"),
+        )
+        .await
+    }
+
+    /// Idempotently verifies and adds `epoch` column on the `entity_snapshots` table.
+    async fn ensure_entity_snapshots_epoch_column(&self) -> Result<(), StorageError> {
+        self.ensure_entity_snapshots_column(
+            "epoch",
+            "ALTER TABLE entity_snapshots ADD COLUMN IF NOT EXISTS epoch BIGINT NOT NULL DEFAULT 0",
+            "ALTER TABLE entity_snapshots ADD COLUMN epoch BIGINT NOT NULL DEFAULT 0",
+        )
+        .await
+    }
+
+    /// Idempotently adds a column to `entity_snapshots` across Postgres and SQLite backends.
+    async fn ensure_entity_snapshots_column(
+        &self,
+        column_name: &str,
+        pg_alter_sql: &str,
+        sqlite_alter_sql: &str,
+    ) -> Result<(), StorageError> {
         use sqlx::Row;
         match &self.backend {
             DbBackend::Postgres(pool) => {
-                sqlx::query(
-                    "ALTER TABLE entity_snapshots ADD COLUMN IF NOT EXISTS state_blob BYTEA",
-                )
-                .execute(pool)
-                .await?;
+                sqlx::query(pg_alter_sql).execute(pool).await?;
             }
             DbBackend::Sqlite(pool) => {
                 let cols = sqlx::query("PRAGMA table_info(entity_snapshots)")
@@ -654,13 +678,11 @@ impl Database {
                     .await?;
                 let has_col = cols.iter().any(|r| {
                     r.try_get::<String, _>("name")
-                        .map(|n| n == "state_blob")
+                        .map(|n| n == column_name)
                         .unwrap_or(false)
                 });
                 if !has_col {
-                    sqlx::query("ALTER TABLE entity_snapshots ADD COLUMN state_blob BLOB")
-                        .execute(pool)
-                        .await?;
+                    sqlx::query(sqlite_alter_sql).execute(pool).await?;
                 }
             }
         }
