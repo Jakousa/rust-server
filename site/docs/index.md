@@ -6,6 +6,7 @@ Welcome to the **rust-server** Developer Documentation Portal — your unified t
 
 | Guide | Topics Covered |
 | :--- | :--- |
+| **[Build Your First MMO in 15 Minutes](/docs/quickstart)** | End-to-end starter walkthrough using `examples/hello-mmo/`: custom `module_id`, ECS component codec, `ModularPacketHandler`, local node + gateway boot, and client connection |
 | **[Cluster Architecture](/docs/architecture)** | Edge gateway, cluster director, 20 Hz simulation loop, 2PC live migration, dual-game plugin composition, and Mermaid topology diagrams |
 | **[Wire Protocol & Client SDK](/docs/wire-protocol)** | `0x4D4D` binary framing, LEB128 varints, fixed-point quantization, opcodes `0x0001..=0x001A`, WebTransport `/cert-hash`, and `mmo-client-wasm` reconciliation |
 | **[Gameplay Plugin Authoring](/docs/gameplay-plugins)** | `GameplayPlugin` trait, `PluginContext`, `EventQueue`, `module_id` allocation, and keeping core crates strictly genre-agnostic |
