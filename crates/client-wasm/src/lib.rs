@@ -574,6 +574,7 @@ mod tests {
     use mmo_schema::client::{
         delta_flags, EntityDeltaBatchPacket, EntityDeltaState, EntityDespawnPacket,
     };
+    #[cfg(not(target_arch = "wasm32"))]
     use proptest::prelude::*;
 
     #[test]
@@ -1398,6 +1399,7 @@ mod tests {
         assert!((pos.0 - 14.0).abs() < 1e-3);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 

@@ -20,6 +20,9 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+wasm-bindgen-test = "0.3"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 proptest.workspace = true
 
 [lints]
