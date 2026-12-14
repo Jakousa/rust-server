@@ -1,20 +1,26 @@
-# Developer Documentation
+# Developer Documentation Portal
 
-Welcome to the **rust-server** Developer Docs Portal.
+Welcome to the **rust-server** Developer Documentation Portal — your unified technical reference for building, extending, and operating the genre-agnostic distributed Rust MMO engine.
 
-> [!NOTE]
-> The full interactive Developer Docs Portal (architecture deep-dives, crate API guides, wire protocol reference, and Kubernetes deployment runbooks) is being rolled out in the upcoming documentation expansion.
+## Documentation Guides
 
-## Core Resources
+| Guide | Topics Covered |
+| :--- | :--- |
+| **[Cluster Architecture](/docs/architecture)** | Edge gateway, cluster director, 20 Hz simulation loop, 2PC live migration, dual-game plugin composition, and Mermaid topology diagrams |
+| **[Wire Protocol & Client SDK](/docs/wire-protocol)** | `0x4D4D` binary framing, LEB128 varints, fixed-point quantization, opcodes `0x0001..=0x001A`, WebTransport `/cert-hash`, and `mmo-client-wasm` reconciliation |
+| **[Gameplay Plugin Authoring](/docs/gameplay-plugins)** | `GameplayPlugin` trait, `PluginContext`, `EventQueue`, `module_id` allocation, and keeping core crates strictly genre-agnostic |
+| **[Kubernetes Cluster Ops](/docs/kubernetes-ops)** | Local `k3d` lifecycle (`scripts/cluster.sh`), bot swarm load & chaos failover testing, Kustomize overlay validation, and dual-game namespaces |
+| **[Cloud PoC Deployment](/docs/cloud-deployment)** | Cloud VM sizing, UDP/TCP firewall rules, sysctl QUIC tuning, domainless WebTransport TLS, and live `mmo-loadtest` soak benchmarks |
 
-- **Product & Vision Overview**: [Return to Landing Page](/)
-- **Source Repository**: [Jakousa/rust-server on GitHub](https://github.com/Jakousa/rust-server)
-- **Architecture & Invariants**: [ARCHITECTURE.md](https://github.com/Jakousa/rust-server/blob/main/ARCHITECTURE.md)
-- **Wire Protocol & Client SDK (`0x4D4D`)**: [docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md](https://github.com/Jakousa/rust-server/blob/main/docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md)
-- **Cloud PoC & GitOps Deployment**: [docs/CLOUD_POC_DEPLOYMENT.md](https://github.com/Jakousa/rust-server/blob/main/docs/CLOUD_POC_DEPLOYMENT.md)
+## Rustdoc API Reference
 
-## Quick Navigation
+Browse the full generated Rust API documentation for every workspace crate (`mmo_core`, `mmo_schema`, `mmo_node`, `mmo_gateway`, `mmo_director`, `mmo_storage`, `mmo_gameplay`, `mmo_plugin_voxel`, `mmo_client_wasm`, `mmo_loadtest`):
 
+- <a href="/rust-server/api/index.html">Open Hosted Rustdoc API Reference (<code>/rust-server/api/index.html</code>)</a>
+
+## Quick Links
+
+- **Product & Vision Overview**: [Landing Page](/)
 - **Play Live Demo**: [Docker Compose & Web Visual Inspector](/#live-demo)
 - **Dual-Game Proof**: [Medieval Village RPG vs. 6DoF Voxel Asteroid Miners](/#dual-game-proof)
-- **Benchmarks**: [88.05% Bandwidth Reduction & 3.5s Failover](/#benchmarks)
+- **Source Repository**: [Jakousa/rust-server on GitHub](https://github.com/Jakousa/rust-server)
