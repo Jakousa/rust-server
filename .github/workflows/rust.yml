@@ -119,6 +119,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Run WASM Unit & Golden Tests (wasm-pack test --node)
+        env:
+          RUSTFLAGS: ""
         run: wasm-pack test --node crates/client-wasm
 
       - name: Web Frontend Unit Tests & Build
