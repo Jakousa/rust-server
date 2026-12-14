@@ -367,6 +367,53 @@
     </div>
   </div>
 
+  <!-- Welcome Launch Modal -->
+  <div id="welcome-modal" class="modal-overlay welcome-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title" style="display: flex;">
+    <div class="modal-window welcome-window">
+      <div class="modal-header">
+        <div class="welcome-header-identity">
+          <span class="welcome-badge">Dual-Game Engine Showcase</span>
+          <h2 id="welcome-modal-title">Welcome to OpenSpec MMO</h2>
+          <p class="welcome-subtitle">Pick a game cartridge and join the live public cluster or launch an instant offline sandbox.</p>
+        </div>
+        <button id="btn-close-welcome" class="close-btn" type="button" aria-label="Close welcome modal">&times;</button>
+      </div>
+
+      <div class="welcome-game-grid" role="radiogroup" aria-label="Select Game Cartridge">
+        <button id="btn-welcome-game-village" class="welcome-game-card active" data-mode="village" type="button" aria-pressed="true">
+          <div class="welcome-card-top">
+            <span class="welcome-card-icon" aria-hidden="true">&#127960;</span>
+            <span class="welcome-card-tag">Game A</span>
+          </div>
+          <div class="welcome-card-title">Medieval Village RPG</div>
+          <div class="welcome-card-desc">Explore Village Square, barter with Blacksmith Ilmari, chat nearby, and trade with travelers.</div>
+        </button>
+
+        <button id="btn-welcome-game-asteroid" class="welcome-game-card" data-mode="asteroid" type="button" aria-pressed="false">
+          <div class="welcome-card-top">
+            <span class="welcome-card-icon" aria-hidden="true">&#128640;</span>
+            <span class="welcome-card-tag">Game B</span>
+          </div>
+          <div class="welcome-card-title">6DoF Asteroid Miners</div>
+          <div class="welcome-card-desc">Pilot a 6DoF mining ship, carve voxel asteroids, evade PvP pirates, and bank ore at Orbital Station.</div>
+        </button>
+      </div>
+
+      <div id="welcome-status" class="welcome-status hidden" role="status" aria-live="polite"></div>
+
+      <div class="welcome-actions">
+        <button id="btn-welcome-join-live" class="primary-btn welcome-action-btn" type="button">
+          <span class="welcome-action-title">Join Live Public Cluster</span>
+          <span class="welcome-action-sub">HTTP/3 WebTransport &rarr; WSS Fallback</span>
+        </button>
+        <button id="btn-welcome-play-sandbox" class="accept-btn welcome-action-btn" type="button">
+          <span class="welcome-action-title">Play Instant Offline Sandbox</span>
+          <span class="welcome-action-sub">Zero-backend local simulation</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
