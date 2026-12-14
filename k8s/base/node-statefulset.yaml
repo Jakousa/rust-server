@@ -60,8 +60,23 @@ spec:
               value: "http://mmo-director:50051"
             - name: GATEWAY_GRPC_ADDR
               value: "http://mmo-gateway:50050"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mmo-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mmo-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: mmo-secrets
+                  key: POSTGRES_DB
             - name: DATABASE_URL
-              value: "postgres://mmo:mmo_secret@postgres.mmo.svc.cluster.local:5432/mmo_db"
+              value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.mmo.svc.cluster.local:5432/$(POSTGRES_DB)"
           ports:
             - name: grpc
               containerPort: 50052

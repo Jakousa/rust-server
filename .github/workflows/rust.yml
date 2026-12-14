@@ -112,6 +112,9 @@ jobs:
       - name: Check WASM Target (mmo-client-wasm)
         run: cargo clippy --package mmo-client-wasm --target wasm32-unknown-unknown -- -D warnings
 
+      - name: Check Benchmark Compilation (mmo-node)
+        run: cargo bench --package mmo-node --no-run
+
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -129,10 +132,12 @@ jobs:
           RUSTFLAGS: ""
         run: wasm-pack build crates/client-wasm --target web --out-dir ../../web/src/wasm-pkg
 
-      - name: Web Frontend Unit Tests & Build
+      - name: Web Frontend Lint, Typecheck, Unit Tests & Build
         working-directory: web
         run: |
           npm ci
+          npm run lint
+          npm run typecheck
           npm test
           npm run build
 
@@ -290,6 +295,36 @@ jobs:
           RUSTFLAGS: ""
         run: cargo +nightly miri test --package mmo-gameplay --lib scripting::scoped_ptr
 
+  bench:
+    name: Criterion Benchmarks
+    needs: [filter]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.filter.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+
+      - name: Install mold linker
+        run: sudo apt-get install -y mold
+
+      - name: Install Protoc
+        uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Run Criterion Benchmarks (mmo-node)
+        run: cargo bench --package mmo-node -- --warm-up-time 1 --measurement-time 2
+
   k8s:
     name: Validate Kubernetes Manifests
     needs: [filter]
@@ -299,17 +334,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Validate Kustomize overlays
+      - name: Install kubeconform
         run: |
-          kubectl kustomize k8s/base > /dev/null
-          kubectl kustomize k8s/overlays/cloud > /dev/null
-          kubectl kustomize k8s/overlays/local > /dev/null
-          kubectl kustomize k8s/overlays/game-village > /dev/null
-          kubectl kustomize k8s/overlays/game-asteroid > /dev/null
-          if [ -d "k8s/flux-system" ]; then
-            kubectl kustomize k8s/flux-system > /dev/null
-          fi
-          echo "All Kustomize overlays validated successfully."
+          curl -sSLf https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | sudo tar -xz -C /usr/local/bin kubeconform
+
+      - name: Validate Kustomize overlays with kubeconform
+        run: |
+          for overlay in k8s/base k8s/overlays/local k8s/overlays/cloud k8s/overlays/game-village k8s/overlays/game-asteroid k8s/flux-system; do
+            echo "Validating $overlay..."
+            kubectl kustomize "$overlay" | kubeconform -strict -ignore-missing-schemas -summary
+          done
+
+      - name: Trivy Kubernetes Config Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'config'
+          scan-ref: 'k8s/'
+          skip-dirs: 'k8s/flux-system'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
 
   openspec:
     name: Validate OpenSpec Specifications
