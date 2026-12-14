@@ -1,5 +1,9 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { WorldObjectRenderer } from "./world.js";
+import { getSoundscapeEngine } from "./audio.js";
 
 // Pre-allocated color constants for per-frame health bar color interpolation.
 const HP_COLOR_EMERALD = new THREE.Color(0x22c55e);
@@ -256,6 +260,13 @@ export class WorldRenderer {
     this.container = containerElement;
     this.entities = new Map();
     this.lanternHalos = [];
+    this.floatingSprites = [];
+    this.particleBursts = [];
+    this._recoilState = null;
+    this.bloomEnabled = true;
+    this.composer = null;
+    this.bloomPass = null;
+    this.audio = getSoundscapeEngine();
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x162032);
     this.scene.fog = new THREE.FogExp2(0x162032, 0.0042);
@@ -291,6 +302,8 @@ export class WorldRenderer {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.container.appendChild(this.renderer.domElement);
+    this._initPostProcessing();
+    this.audio?.startVillageAmbience?.();
 
     // Lighting
     this.initLighting();
@@ -304,6 +317,29 @@ export class WorldRenderer {
     // Window resize handling
     this._onResizeBound = () => this.onResize();
     window.addEventListener("resize", this._onResizeBound);
+  }
+
+  _initPostProcessing() {
+    if (!this.renderer || !this.scene || !this.camera) return;
+    try {
+      const width = window.innerWidth || 1280;
+      const height = window.innerHeight || 720;
+      const composer = new EffectComposer(this.renderer);
+      const renderPass = new RenderPass(this.scene, this.camera);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.36,
+        0.32,
+        0.92
+      );
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      this.composer = composer;
+      this.bloomPass = bloomPass;
+    } catch {
+      this.composer = null;
+      this.bloomPass = null;
+    }
   }
 
   initLighting() {
@@ -945,8 +981,19 @@ export class WorldRenderer {
       group.rotation.y = yaw;
 
       // Update health bar scale and color-shift (emerald -> amber -> crimson)
+      const clampedHp = Math.max(0.0, Math.min(1.0, Number.isFinite(hpPct) ? hpPct : 1.0));
+      const prevHp = group.userData._lastHpPct;
+      if (typeof prevHp === "number" && clampedHp < prevHp - 0.01) {
+        const dropPct = Math.max(1, Math.round((prevHp - clampedHp) * 100));
+        this.spawnFloatingSprite({ x, y: y + 2.5, z }, `-${dropPct}%`, "#ef4444");
+        this.audio?.playHullHit?.();
+        if (localBigInt !== null && guid === localBigInt) {
+          this.triggerCameraRecoil(0.2, 150);
+        }
+      }
+      group.userData._lastHpPct = clampedHp;
+
       if (group.userData.hpBar) {
-        const clampedHp = Math.max(0.0, Math.min(1.0, Number.isFinite(hpPct) ? hpPct : 1.0));
         group.userData.hpBar.scale.x = Math.max(0.01, clampedHp);
 
         const hpMat = group.userData.hpBar.material;
@@ -1150,6 +1197,132 @@ export class WorldRenderer {
 
     this.camera.position.set(cx, cy, cz);
     this.camera.lookAt(targetPos.x, targetPos.y + targetOffsetY, targetPos.z);
+    this._applyCameraRecoil();
+  }
+
+  /**
+   * Triggers a subtle damped camera recoil kick.
+   */
+  triggerCameraRecoil(intensity = 0.14, durationMs = 140) {
+    const safeIntensity = Math.max(0, Math.min(1.5, Number(intensity) || 0.14));
+    const safeDuration = Math.max(30, Number(durationMs) || 140);
+    this._recoilState = {
+      intensity: safeIntensity,
+      durationMs: safeDuration,
+      startedAt: performance.now(),
+      dirX: (Math.random() - 0.5) * 2,
+      dirY: 0.6 + Math.random() * 0.4,
+    };
+  }
+
+  _applyCameraRecoil() {
+    if (!this._recoilState || !this.camera) return;
+    const elapsed = performance.now() - this._recoilState.startedAt;
+    if (elapsed >= this._recoilState.durationMs) {
+      this._recoilState = null;
+      return;
+    }
+    const remaining = 1.0 - elapsed / this._recoilState.durationMs;
+    const kick = Math.sin(elapsed * 0.065) * this._recoilState.intensity * remaining * remaining;
+    this.camera.position.x += this._recoilState.dirX * kick * 0.45;
+    this.camera.position.y += this._recoilState.dirY * kick;
+  }
+
+  /**
+   * Spawns a floating feedback sprite (e.g., damage or loot) that rises and fades out.
+   */
+  spawnFloatingSprite(pos, text, color = "#fef08a", options = {}) {
+    if (!pos || !this.scene) return null;
+    const durationMs = Math.max(120, Number(options.durationMs) || 900);
+    let map = null;
+    if (typeof document !== "undefined" && typeof document.createElement === "function") {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext?.("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+          ctx.strokeText(String(text), 128, 32);
+          ctx.fillStyle = color;
+          ctx.fillText(String(text), 128, 32);
+          map = new THREE.CanvasTexture(canvas);
+        }
+      } catch {
+        map = null;
+      }
+    }
+
+    const mat = new THREE.SpriteMaterial({
+      map,
+      color: map ? 0xffffff : color,
+      transparent: true,
+      opacity: 1.0,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(pos.x, pos.y, pos.z);
+    sprite.scale.set(options.scaleX ?? 2.6, options.scaleY ?? 0.65, 1);
+    this.scene.add(sprite);
+
+    const entry = {
+      sprite,
+      mat,
+      map,
+      startedAt: performance.now(),
+      durationMs,
+      baseY: pos.y,
+      riseSpeed: options.riseSpeed ?? 1.25,
+    };
+    this.floatingSprites.push(entry);
+    return sprite;
+  }
+
+  /**
+   * Spawns a short-lived burst of 3D particles at `pos`.
+   */
+  spawnParticleBurst(pos, color = 0xfbbf24, count = 10, durationMs = 480) {
+    if (!pos || !this.scene) return null;
+    const group = new THREE.Group();
+    group.position.set(pos.x, pos.y, pos.z);
+    const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    });
+    const particles = [];
+    const safeCount = Math.max(1, Math.min(32, count));
+    for (let i = 0; i < safeCount; i++) {
+      const mesh = new THREE.Mesh(geo, mat);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const speed = 1.8 + Math.random() * 3.4;
+      group.add(mesh);
+      particles.push({
+        mesh,
+        vx: Math.sin(phi) * Math.cos(theta) * speed,
+        vy: Math.abs(Math.cos(phi)) * speed + 0.8,
+        vz: Math.sin(phi) * Math.sin(theta) * speed,
+      });
+    }
+    this.scene.add(group);
+    this.particleBursts.push({
+      group,
+      geo,
+      mat,
+      particles,
+      startedAt: performance.now(),
+      lastAt: performance.now(),
+      durationMs: Math.max(80, durationMs),
+    });
+    return group;
   }
 
   setPartitionsVisible(visible) {
@@ -1256,8 +1429,53 @@ export class WorldRenderer {
       }
     }
 
+    // Update floating feedback sprites
+    for (let i = this.floatingSprites.length - 1; i >= 0; i--) {
+      const item = this.floatingSprites[i];
+      const elapsed = now - item.startedAt;
+      if (elapsed >= item.durationMs) {
+        this.scene.remove(item.sprite);
+        item.map?.dispose?.();
+        item.mat?.dispose?.();
+        this.floatingSprites.splice(i, 1);
+      } else {
+        const progress = elapsed / item.durationMs;
+        item.sprite.position.y = item.baseY + progress * item.riseSpeed;
+        item.mat.opacity = Math.max(0, 1.0 - progress * progress);
+      }
+    }
+
+    // Update particle bursts
+    for (let i = this.particleBursts.length - 1; i >= 0; i--) {
+      const burst = this.particleBursts[i];
+      const elapsed = now - burst.startedAt;
+      if (elapsed >= burst.durationMs) {
+        this.scene.remove(burst.group);
+        burst.geo?.dispose?.();
+        burst.mat?.dispose?.();
+        this.particleBursts.splice(i, 1);
+      } else {
+        const dt = Math.min(0.05, (now - burst.lastAt) / 1000);
+        burst.lastAt = now;
+        const progress = elapsed / burst.durationMs;
+        for (const p of burst.particles) {
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += dt * 4;
+          p.mesh.rotation.y += dt * 3;
+          p.mesh.scale.setScalar(Math.max(0.05, 1.0 - progress));
+        }
+        burst.mat.opacity = Math.max(0, 1.0 - progress);
+      }
+    }
+
     if (this.renderer && this.camera) {
-      this.renderer.render(this.scene, this.camera);
+      if (this.composer && this.bloomEnabled) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     }
   }
 
@@ -1266,6 +1484,8 @@ export class WorldRenderer {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.composer?.setSize?.(window.innerWidth, window.innerHeight);
+    this.bloomPass?.setSize?.(window.innerWidth, window.innerHeight);
   }
 
   /**
@@ -1280,6 +1500,18 @@ export class WorldRenderer {
     if (this.worldObjects) {
       this.worldObjects.clear();
     }
+    for (const item of this.floatingSprites) {
+      this.scene.remove(item.sprite);
+      item.map?.dispose?.();
+      item.mat?.dispose?.();
+    }
+    this.floatingSprites.length = 0;
+    for (const burst of this.particleBursts) {
+      this.scene.remove(burst.group);
+      burst.geo?.dispose?.();
+      burst.mat?.dispose?.();
+    }
+    this.particleBursts.length = 0;
   }
 
   /**
@@ -1287,12 +1519,17 @@ export class WorldRenderer {
    */
   dispose() {
     this.clear();
+    this.audio?.stopVillageAmbience?.();
     if (typeof window !== "undefined" && this._onResizeBound) {
       window.removeEventListener("resize", this._onResizeBound);
     }
     this._cleanupCameraControls?.();
     this._cleanupCameraControls = null;
     this.lanternHalos.length = 0;
+    this.composer?.dispose?.();
+    this.bloomPass?.dispose?.();
+    this.composer = null;
+    this.bloomPass = null;
     disposeHierarchy(this.scene);
     this.renderer?.dispose?.();
     this.renderer?.domElement?.remove?.();
