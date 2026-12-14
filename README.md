@@ -1,10 +1,66 @@
 # Distributed Rust MMO Server Platform
 
+[![Play Live Demo](https://img.shields.io/badge/Play-Live%20Demo-10b981?style=for-the-badge&logo=webassembly&logoColor=white)](https://jakousa.github.io/rust-server/)
+[![Docs & Vision](https://img.shields.io/badge/Docs%20%26%20Vision-Architecture-3b82f6?style=for-the-badge&logo=rust&logoColor=white)](https://jakousa.github.io/rust-server/)
+[![Benchmarks](https://img.shields.io/badge/Benchmarks-88.05%25%20Egress%20Saved-f59e0b?style=for-the-badge&logo=speedtest&logoColor=white)](https://jakousa.github.io/rust-server/benchmarks/)
+[![Community](https://img.shields.io/badge/Community-Discussions%20%26%20Issues-a855f7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Jakousa/rust-server/discussions)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-2021%20edition-orange.svg)](https://www.rust-lang.org)
 [![CI](https://github.com/Jakousa/rust-server/actions/workflows/rust.yml/badge.svg)](https://github.com/Jakousa/rust-server/actions/workflows/rust.yml)
+[![Issues](https://img.shields.io/github/issues/Jakousa/rust-server.svg)](https://github.com/Jakousa/rust-server/issues)
 
 A high-performance, server-authoritative, spatially partitioned virtual world simulation engine and modular gameplay platform written in Rust.
+
+## Dual-Game Live Showcase (Identical Core Substrate)
+
+Two completely different genres—**Medieval Village RPG** and **6DoF Voxel Asteroid Miners**—running on the exact same `mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-schema`, and `mmo-client-wasm` substrate:
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/assets/village-showcase.svg">
+        <img src="docs/assets/village-showcase.svg" alt="Medieval Village RPG Showcase: Two-Tab Atomic Trade and Engine X-Ray Octree Overlay" width="100%" />
+      </a>
+      <br />
+      <strong>Game A: Medieval Village RPG</strong> (<code>mmo-village-node</code>)
+      <br />
+      <sub>Two-tab ACID trade (<code>TradePlugin 0x02</code>) + Engine X-Ray octree &amp; AoI overlay</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/assets/asteroid-showcase.svg">
+        <img src="docs/assets/asteroid-showcase.svg" alt="6DoF Voxel Asteroid Miners Showcase: Voxel Carving, Loot-Shininess PvP, and Octree Boundaries" width="100%" />
+      </a>
+      <br />
+      <strong>Game B: 6DoF Voxel Asteroid Miners</strong> (<code>mmo-asteroid-node</code>)
+      <br />
+      <sub><code>16³</code> voxel carving (<code>0x00A0</code>) + <code>state_flags</code> loot-shininess PvP + octree boundaries</sub>
+    </td>
+  </tr>
+</table>
+
+## 30-Second Quickstart
+
+Boot the full distributed cluster (`director`, `node-1`, `node-2`, `gateway`, and `web` 3D Inspector) in one command:
+
+```bash
+docker compose up -d
+```
+
+Then open **[http://localhost:3000/?game=village](http://localhost:3000/?game=village)** (Medieval Village RPG) or **[http://localhost:3000/?game=asteroid](http://localhost:3000/?game=asteroid)** (6DoF Voxel Asteroid Miners) — no client install required (HTTP/3 WebTransport with automatic WebSocket fallback).
+
+> **Prefer native Rust + Vite HMR?** Run `./scripts/dev-local.sh village` or `./scripts/dev-local.sh asteroid` — see [Quickstart & Local Development](#quickstart--local-development) below.
+
+## Studio Capability Comparison Matrix
+
+| Studio Dimension | **This Engine (Distributed Rust MMO)** | **Building From Scratch** | **Single-Node Game Servers** |
+| :--- | :--- | :--- | :--- |
+| **Spatial Scaling & Migration** | Dynamic 3D Octree + **2PC zero-duplication live migration** across `mmo-node`s | 6–18 months of custom sharding, ghost sync, and split-brain bugs | Hard single-process CPU/entity ceiling; requires manual zone loading screens |
+| **Authority & Bandwidth** | **20 Hz** fixed-step anti-cheat + `0x4D4D` LEB128 bit-packed delta (**-88.05% egress**) | Custom netcode & quantization pipelines from zero | Often unquantized JSON/protobuf or trust-client shortcuts |
+| **Browser & Restricted Networks** | **HTTP/3 WebTransport** + automatic **WebSocket (`ws`/`wss`) fallback** + `mmo-client-wasm` | Separate native & browser protocol stacks to maintain | Native-only executables or heavy third-party relay proxies |
+| **Persistence & Economy** | Deadlock-free **ACID trade/escrow**, 2PC containers, write-behind PostgreSQL/SQLite | High risk of item duplication races and lock contention | Single-DB bottlenecks or eventual-consistency duping |
+| **Genre Agnosticism** | **Proven dual-game core**: Village RPG + 6DoF Voxel Miners share 100% of core crates | Coupled to first title unless heavily abstracted upfront | Usually locked to one genre's physics/camera/tick model |
+| **Resilience & GitOps** | **3.5s orphan partition failover**, `k3d` / cloud Kustomize overlays, Flux v2 GitOps | Manual cluster orchestration and ad-hoc recovery scripts | Manual process restarts with full-zone player disconnects |
 
 ---
 
