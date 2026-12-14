@@ -65,6 +65,7 @@ pub struct WebTransportServer {
     session_counter: Arc<AtomicU64>,
     session_sinks: Arc<DashMap<u64, SessionSink>>,
     packet_tx: Option<mpsc::Sender<RoutedPacket>>,
+    backhaul_pool: Option<Arc<crate::backhaul::BackhaulPool>>,
     cert_digest: String,
     cert_digest_bytes: [u8; 32],
     authenticator: Option<Arc<crate::auth::EdgeAuthenticator>>,
@@ -106,6 +107,7 @@ impl WebTransportServer {
             session_counter,
             session_sinks,
             packet_tx,
+            backhaul_pool: None,
             cert_digest,
             cert_digest_bytes,
             authenticator: None,
@@ -122,6 +124,12 @@ impl WebTransportServer {
         authenticator: Arc<crate::auth::EdgeAuthenticator>,
     ) -> Self {
         self.authenticator = Some(authenticator);
+        self
+    }
+
+    /// Configures a persistent backhaul pool for direct session-to-node packet dispatch.
+    pub fn with_backhaul_pool(mut self, backhaul_pool: Arc<crate::backhaul::BackhaulPool>) -> Self {
+        self.backhaul_pool = Some(backhaul_pool);
         self
     }
 
@@ -205,6 +213,7 @@ impl WebTransportServer {
                     let dispatcher = self.dispatcher.clone();
                     let session_sinks = self.session_sinks.clone();
                     let packet_tx = self.packet_tx.clone();
+                    let backhaul_pool = self.backhaul_pool.clone();
                     let authenticator = self.authenticator.clone();
                     let default_node = self.default_node_address.clone();
                     let intercept_handler = self.intercept_handler.clone();
@@ -219,6 +228,7 @@ impl WebTransportServer {
                             dispatcher,
                             session_sinks,
                             packet_tx,
+                            backhaul_pool,
                             authenticator,
                             default_node,
                             intercept_handler,
@@ -252,6 +262,7 @@ impl WebTransportServer {
         session_id: u64,
         dispatcher: PacketDispatcher,
         packet_tx: Option<mpsc::Sender<RoutedPacket>>,
+        backhaul_pool: Option<Arc<crate::backhaul::BackhaulPool>>,
         has_auth: bool,
         default_node_opt: Option<String>,
         router_stream: Arc<SessionRouter>,
@@ -300,6 +311,7 @@ impl WebTransportServer {
                                 pkt,
                                 &dispatcher,
                                 &packet_tx,
+                                backhaul_pool.as_ref(),
                                 intercept_stream.as_ref(),
                             )
                             .await;
@@ -337,6 +349,7 @@ impl WebTransportServer {
         dispatcher: PacketDispatcher,
         session_sinks: Arc<DashMap<u64, SessionSink>>,
         packet_tx: Option<mpsc::Sender<RoutedPacket>>,
+        backhaul_pool: Option<Arc<crate::backhaul::BackhaulPool>>,
         authenticator: Option<Arc<crate::auth::EdgeAuthenticator>>,
         default_node_address: Option<String>,
         intercept_handler: Option<crate::server::GatewayInterceptHandler>,
@@ -493,6 +506,7 @@ impl WebTransportServer {
                     session_id,
                     dispatcher.clone(),
                     packet_tx.clone(),
+                    backhaul_pool.clone(),
                     authenticator.is_some(),
                     default_node_address.clone(),
                     router.clone(),
@@ -544,6 +558,7 @@ impl WebTransportServer {
         let conn_datagram_in = connection.clone();
         let disp_datagram = dispatcher.clone();
         let ptx_datagram = packet_tx.clone();
+        let backhaul_datagram = backhaul_pool.clone();
         let intercept_datagram = intercept_handler.clone();
         let datagram_ingress_task = tokio::spawn(async move {
             while let Ok(datagram) = conn_datagram_in.receive_datagram().await {
@@ -563,6 +578,7 @@ impl WebTransportServer {
                         pkt,
                         &disp_datagram,
                         &ptx_datagram,
+                        backhaul_datagram.as_ref(),
                         intercept_datagram.as_ref(),
                     )
                     .await;
@@ -604,6 +620,7 @@ impl WebTransportServer {
                     session_id,
                     dispatcher.clone(),
                     packet_tx.clone(),
+                    backhaul_pool.clone(),
                     has_auth,
                     default_node_address.clone(),
                     router.clone(),
