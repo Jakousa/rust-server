@@ -66,6 +66,17 @@ features:
   </div>
 </div>
 
+<div id="explorers" class="landing-section">
+  <span class="section-eyebrow">Interactive Architecture Explorers</span>
+  <h2>Inspect 2PC Migration &amp; 0x4D4D Wire Compression Live</h2>
+  <p class="section-lead">
+    Step through the 20 Hz simulation tick and Two-Phase Live Entity Migration across 3D Octree partitions, or model real-time egress savings under dense 1,000-entity clusters.
+  </p>
+
+  <MigrationVisualizer />
+  <BandwidthExplorer />
+</div>
+
 <div id="platform" class="landing-section">
   <span class="section-eyebrow">Architecture</span>
   <h2>Generalized Primitives, Not Hardcoded Tropes</h2>
