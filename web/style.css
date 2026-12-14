@@ -223,6 +223,204 @@ html {
   border-color: rgba(148, 163, 184, 0.3);
 }
 
+.transport-badge.sandbox {
+  background: rgba(20, 184, 166, 0.2);
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+/* Engine X-Ray [Tab] Toggle Pill & Collapsible Drawer */
+.xray-toggle-pill {
+  flex-shrink: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(11, 17, 30, 0.88);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    0 8px 24px rgba(2, 6, 23, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.xray-toggle-pill:hover {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(15, 23, 42, 0.94);
+  transform: translateY(-1px);
+}
+
+.xray-toggle-pill.active {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.92), rgba(30, 64, 175, 0.88));
+  border-color: rgba(125, 211, 252, 0.72);
+  color: #f0f9ff;
+  box-shadow:
+    0 0 20px rgba(56, 189, 248, 0.32),
+    0 8px 24px rgba(2, 6, 23, 0.55);
+}
+
+.xray-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+  flex-shrink: 0;
+}
+
+.xray-toggle-pill.active .xray-pill-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+
+.xray-pill-kbd {
+  font-size: 10px;
+  padding: 1px 6px;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.xray-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  pointer-events: auto;
+  padding-right: 2px;
+}
+
+.xray-drawer > .hud-panel {
+  flex-shrink: 0;
+  padding: 8px 12px;
+}
+
+.xray-drawer .panel-header {
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+}
+
+.xray-drawer .hud-row {
+  margin-bottom: 4px;
+}
+
+.xray-drawer .hud-buttons {
+  margin-top: 5px;
+}
+
+.xray-drawer .checkbox-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.xray-drawer .stat-grid {
+  gap: 3px 8px;
+}
+
+.xray-drawer .player-pos-row {
+  margin-top: 5px;
+  padding-top: 4px;
+}
+
+.xray-drawer .hud-row input {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.xray-metrics-panel {
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.xray-metrics-panel .panel-title {
+  color: #7dd3fc;
+}
+
+.xray-node-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.xray-node-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.xray-node-id {
+  color: #f8fafc;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 5px;
+  padding: 1px 7px;
+}
+
+.xray-migration-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.xray-migration-badge.idle {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.xray-migration-badge.flashing {
+  background: rgba(245, 158, 11, 0.28);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.78);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+  animation: xrayMigrationPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes xrayMigrationPulse {
+  from {
+    opacity: 0.78;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.xray-gauge-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.xray-delta-track {
+  height: 7px;
+}
+
+.xray-delta-fill {
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+}
+
 .status-indicator.connected {
   background-color: #10b981;
   box-shadow: 0 0 8px #10b981;
@@ -445,6 +643,7 @@ button:disabled {
 
 /* Controls Hint */
 .controls-hint {
+  flex-shrink: 0;
   width: auto;
   max-width: min(470px, calc(100vw - 380px));
   align-self: flex-start;

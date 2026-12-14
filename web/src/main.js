@@ -1195,6 +1195,7 @@ if (typeof window !== "undefined") {
     const btnResetSandbox = document.getElementById("btn-reset-sandbox");
 
     function updateDevToolsUi() {
+      ui.setSandboxStatus(devTools.sandboxEnabled);
       if (ui.devtoolsDrawer) {
         ui.devtoolsDrawer.style.display = devTools.isOpen ? "block" : "none";
       }
@@ -1572,15 +1573,7 @@ if (typeof window !== "undefined") {
         activeControls = controlsByMode.village;
       }
 
-      if (ui.togglePartitions) {
-        activeRenderer.setPartitionsVisible(ui.togglePartitions.checked);
-      }
-      if (ui.toggleAoi) {
-        activeRenderer.setAoiVisible(ui.toggleAoi.checked);
-      }
-      if (ui.toggleWireframe) {
-        activeRenderer.setWireframe(ui.toggleWireframe.checked);
-      }
+      syncXrayVisuals(ui.isXrayOpen);
 
       const gwConfig = resolveGatewayConfig(activeGameMode);
       if (
@@ -1615,6 +1608,39 @@ if (typeof window !== "undefined") {
       }
       updateDevToolsUi();
     }
+
+    function resolveSpatialNodeId(pos) {
+      const x = Number(pos?.x || 0);
+      const y = Number(pos?.y || 0);
+      const z = Number(pos?.z || 0);
+      let idx = 1;
+      if (x < 0 && z >= 0) idx = 2;
+      else if (x < 0 && z < 0) idx = 3;
+      else if (x >= 0 && z < 0) idx = 4;
+      if (Math.abs(y) > 25) {
+        idx += 4;
+      }
+      return `node-0${idx}`;
+    }
+
+    function syncXrayVisuals(xrayOpen = ui.isXrayOpen) {
+      if (!activeRenderer) return;
+      const showPartitions = Boolean(
+        xrayOpen && (ui.togglePartitions ? ui.togglePartitions.checked : true)
+      );
+      const showAoi = Boolean(xrayOpen && (ui.toggleAoi ? ui.toggleAoi.checked : true));
+      const wireframe = Boolean(xrayOpen && ui.toggleWireframe && ui.toggleWireframe.checked);
+      activeRenderer.setPartitionsVisible(showPartitions);
+      activeRenderer.setAoiVisible(showAoi);
+      activeRenderer.setWireframe(wireframe);
+    }
+
+    const deltaStats = {
+      rawBytes: 0,
+      deltaBytes: 0,
+    };
+    let lastPlayerNodeId = null;
+    const entityNodeMap = new Map();
 
     // Mount initial cartridge synchronously before async cert discovery
     let modeSwitchCount = 0;
@@ -1690,6 +1716,18 @@ if (typeof window !== "undefined") {
 
     // Network Packet Ingestion
     transport.onPacket((data) => {
+      if (data && data.byteLength >= 4 && data[0] === 0x4d && data[1] === 0x4d) {
+        const opcode = data[2] | (data[3] << 8);
+        if (opcode === OPCODES.ENTITY_DELTA_BATCH) {
+          const estEntities = Math.max(1, world.entities?.size || 1);
+          const uncompressedEst = Math.max(data.byteLength, estEntities * 68);
+          deltaStats.rawBytes += uncompressedEst;
+          deltaStats.deltaBytes += data.byteLength;
+        } else if (opcode === OPCODES.ENTITY_STATE) {
+          deltaStats.rawBytes += data.byteLength;
+          deltaStats.deltaBytes += data.byteLength;
+        }
+      }
       world.processPacket(data);
     });
 
@@ -1834,9 +1872,12 @@ if (typeof window !== "undefined") {
         }
         updateDevToolsUi();
       },
-      onTogglePartitions: (visible) => activeRenderer?.setPartitionsVisible(visible),
-      onToggleAoi: (visible) => activeRenderer?.setAoiVisible(visible),
-      onToggleWireframe: (wireframe) => activeRenderer?.setWireframe(wireframe),
+      onToggleXray: (open) => syncXrayVisuals(open),
+      onTogglePartitions: (visible) =>
+        activeRenderer?.setPartitionsVisible(Boolean(ui.isXrayOpen && visible)),
+      onToggleAoi: (visible) => activeRenderer?.setAoiVisible(Boolean(ui.isXrayOpen && visible)),
+      onToggleWireframe: (wireframe) =>
+        activeRenderer?.setWireframe(Boolean(ui.isXrayOpen && wireframe)),
       onInteract: () => {
         if (activeGameMode === "village" && nearestTarget) {
           performInspect(nearestTarget);
@@ -2269,6 +2310,44 @@ if (typeof window !== "undefined") {
         transport.bandwidthBps,
         playerPos
       );
+
+      const currentNodeId = resolveSpatialNodeId(playerPos);
+      let migratedFrom = null;
+      let migratedTo = null;
+      if (lastPlayerNodeId && currentNodeId !== lastPlayerNodeId) {
+        migratedFrom = lastPlayerNodeId;
+        migratedTo = currentNodeId;
+        activeRenderer?.triggerMigrationFlash?.(world.localPlayerGuid);
+      }
+      lastPlayerNodeId = currentNodeId;
+
+      for (const ent of world.entities.values()) {
+        const entNode = resolveSpatialNodeId(ent);
+        const prevEntNode = entityNodeMap.get(ent.id);
+        if (prevEntNode && entNode !== prevEntNode) {
+          activeRenderer?.triggerMigrationFlash?.(ent.id);
+          if (!migratedFrom) {
+            migratedFrom = prevEntNode;
+            migratedTo = entNode;
+          }
+        }
+        entityNodeMap.set(ent.id, entNode);
+      }
+
+      const deltaSavingsPct =
+        deltaStats.rawBytes > 0
+          ? Math.max(
+              0,
+              ((deltaStats.rawBytes - deltaStats.deltaBytes) / deltaStats.rawBytes) * 100
+            )
+          : 0;
+      ui.updateXrayTelemetry({
+        nodeId: currentNodeId,
+        deltaSavingsPct,
+        rawBytes: deltaStats.rawBytes,
+        migratedFrom,
+        migratedTo,
+      });
     }
 
     requestAnimationFrame(animate);

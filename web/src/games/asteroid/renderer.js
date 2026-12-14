@@ -529,6 +529,7 @@ export class AsteroidRenderer {
     pz.rotation.y = Math.PI / 2;
     this.partitionGroup.add(px);
     this.partitionGroup.add(pz);
+    this.partitionGroup.visible = false;
     this.scene.add(this.partitionGroup);
 
     // 4. AOI Radius Circle (80m radius)
@@ -541,6 +542,7 @@ export class AsteroidRenderer {
     });
     this.aoiRing = new THREE.Mesh(aoiGeo, aoiMat);
     this.aoiRing.rotation.x = -Math.PI / 2;
+    this.aoiRing.visible = false;
     this.scene.add(this.aoiRing);
   }
 
@@ -1542,6 +1544,35 @@ export class AsteroidRenderer {
     });
   }
 
+  /**
+   * Triggers a brief 3D migration flash ring on a ship when it crosses a sector partition boundary.
+   */
+  triggerMigrationFlash(entityId) {
+    if (entityId == null || !this.entities) return;
+    const key = typeof entityId === "bigint" ? entityId : BigInt(entityId);
+    const group = this.entities.get(key) ?? this.entities.get(Number(entityId));
+    if (!group) return;
+
+    if (!group.userData.migrationRing) {
+      const ringGeo = new THREE.RingGeometry(1.6, 2.3, 24);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      group.add(ring);
+      group.userData.migrationRing = ring;
+    }
+
+    group.userData.migrationFlashUntil = performance.now() + 1100;
+    group.userData.migrationRing.visible = true;
+  }
+
   render() {
     const now = performance.now();
     if (this.stationDockRing) {
@@ -1604,6 +1635,18 @@ export class AsteroidRenderer {
         for (const cone of ud.thrusterCones) {
           cone.outer.scale.set(1.0, 1.0, flicker);
           cone.inner.scale.set(1.0, 1.0, 0.92 + (flicker - 0.9) * 1.2);
+        }
+      }
+      if (ud?.migrationRing) {
+        const remaining = (ud.migrationFlashUntil || 0) - now;
+        if (remaining > 0) {
+          const progress = 1.0 - remaining / 1100;
+          const scale = 1.0 + progress * 1.5;
+          ud.migrationRing.visible = true;
+          ud.migrationRing.scale.set(scale, scale, 1);
+          ud.migrationRing.material.opacity = Math.max(0, (1.0 - progress) * 0.85);
+        } else {
+          ud.migrationRing.visible = false;
         }
       }
       shipIdx++;

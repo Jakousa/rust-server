@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 
 const HUD_PANEL_SELECTORS = [
   "#game-mode-switcher",
+  "#btn-toggle-xray",
+  ".xray-metrics-panel",
   ".connection-panel",
   ".telemetry-panel",
   ".debug-panel",
@@ -185,10 +187,12 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
 
     await assertWebGLCanvasReady(page);
 
-    // Core HUD panels should be visible
-    await expect(page.locator(".connection-panel")).toBeVisible();
-    await expect(page.locator(".telemetry-panel")).toBeVisible();
-    await expect(page.locator(".debug-panel")).toBeVisible();
+    // Showcase Mode default: X-Ray drawer is collapsed; playable HUD & X-Ray pill are visible
+    await expect(page.locator("#btn-toggle-xray")).toBeVisible();
+    await expect(page.locator("#xray-drawer")).toBeHidden();
+    await expect(page.locator(".connection-panel")).toBeHidden();
+    await expect(page.locator(".telemetry-panel")).toBeHidden();
+    await expect(page.locator(".debug-panel")).toBeHidden();
     await expect(page.locator(".controls-hint")).toBeVisible();
     await expect(page.locator(".inventory-panel")).toBeVisible();
 
@@ -199,12 +203,34 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
 
     await assertNoOverlappingHudPanels(page, "village");
 
+    // Pressing Tab opens Engine X-Ray overlay without overlapping panels
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#xray-drawer")).toBeVisible();
+    await expect(page.locator(".xray-metrics-panel")).toBeVisible();
+    await expect(page.locator("#xray-protocol-badge")).toBeVisible();
+    await expect(page.locator("#val-node-id")).toBeVisible();
+    await expect(page.locator("#xray-migration-indicator")).toBeVisible();
+    await expect(page.locator("#xray-delta-savings")).toBeVisible();
+    await expect(page.locator(".connection-panel")).toBeVisible();
+    await expect(page.locator(".telemetry-panel")).toBeVisible();
+    await expect(page.locator(".debug-panel")).toBeVisible();
+
+    await assertNoOverlappingHudPanels(page, "village");
+
+    // Pressing Tab again returns to Showcase Mode
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#xray-drawer")).toBeHidden();
+
     expect(pageErrors).toEqual([]);
     expect(unexpectedConsoleErrors).toEqual([]);
   });
 
   test("resolves gateway URL and handles debug toggles", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // Open Engine X-Ray via toggle pill click
+    await page.click("#btn-toggle-xray");
+    await expect(page.locator("#xray-drawer")).toBeVisible();
 
     const gatewayUrl = await page.inputValue("#gateway-url");
     expect(gatewayUrl).toMatch(/^https:\/\/.+:4433$/);
@@ -231,6 +257,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     page,
   }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.keyboard.press("Tab");
 
     const posEl = page.locator("#val-pos");
     const initialPos = await posEl.textContent();
@@ -1072,8 +1099,10 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await expect(page.locator("#asteroid-unbanked-value")).toHaveText("0");
 
     // Disconnect and exercise Offline Playtest Workbench (Sandbox Teleport + Mine + Dummy + Bank)
+    await page.click("#btn-toggle-xray");
     await page.click("#btn-disconnect");
     await expect(page.locator("#status-text")).toHaveText("Disconnected");
+    await page.click("#btn-toggle-xray");
 
     await page.click("#btn-toggle-devtools");
     await expect(page.locator("#devtools-drawer")).toBeVisible();
