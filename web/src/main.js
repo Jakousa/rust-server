@@ -1123,11 +1123,11 @@ if (typeof window !== "undefined") {
     }
 
     // Try to load cert hash from URL parameters if provided (e.g. ?cert=aa:bb:cc...)
+    const certInput = document.getElementById("cert-hash");
     const params = new URLSearchParams(window.location.search);
     const certFromUrl = params.get("cert");
-    if (certFromUrl) {
-      const certInput = document.getElementById("cert-hash");
-      if (certInput) certInput.value = certFromUrl;
+    if (certFromUrl && certInput) {
+      certInput.value = certFromUrl;
     }
 
     let nearestTarget = null;
@@ -1278,7 +1278,28 @@ if (typeof window !== "undefined") {
     }
 
     function performInspect(target) {
-      if (!transport.connected || !world.isAuthenticated || !target || devTools.sandboxEnabled) return;
+      if (devTools.sandboxEnabled) {
+        if (activeGameMode === "village" && target?.id != null) {
+          const res = devTools.inspectVillageTarget(target.id);
+          if (!res) return;
+          if (res.inventory) {
+            ui.updateInventory(res.inventory, res.current_weight);
+          }
+          if (res.target_merchant) {
+            ui.showNpcBarter(res.target_merchant, (recipeId) => {
+              const barterRes = devTools.executeVillageBarter(target.id, recipeId);
+              if (barterRes?.inventory) {
+                ui.updateInventory(barterRes.inventory, barterRes.current_weight);
+              }
+            });
+          } else if (res.peer_message) {
+            ui.appendVillageChatMessage(res.peer_message, world.localPlayerGuid);
+            ui.showToast(`${res.peer_message.sender_name}: "${res.peer_message.text}"`, "info", 2400);
+          }
+        }
+        return;
+      }
+      if (!transport.connected || !world.isAuthenticated || !target) return;
       if (activeGameMode === "asteroid") {
         sendAsteroidInteraction(1, target.id, {
           target_guid: target.id ? toSafeGuid(target.id) : null,
@@ -1598,7 +1619,17 @@ if (typeof window !== "undefined") {
         } catch (_) {}
       }
 
-      if (transport.connected && world.isAuthenticated && prevMode === activeGameMode) {
+      if (devTools.sandboxEnabled) {
+        if (activeGameMode === "village") {
+          const vState = devTools.seedVillageSandbox();
+          ui.updateInventory(vState.inventory, vState.current_weight);
+        } else {
+          devTools.clearVillageEntities();
+          applyAsteroidStatePayload(
+            devTools.buildSandboxStateResponse(activeControls?.position ?? { x: 0, y: 0, z: 8 })
+          );
+        }
+      } else if (transport.connected && world.isAuthenticated && prevMode === activeGameMode) {
         performInspect({ id: 0 });
         if (activeGameMode === "asteroid") {
           lastChunkProbeKey = "";
@@ -1731,8 +1762,52 @@ if (typeof window !== "undefined") {
       world.processPacket(data);
     });
 
+    // Welcome Launch Modal elements & state
+    const welcomeModal = document.getElementById("welcome-modal");
+    const btnCloseWelcome = document.getElementById("btn-close-welcome");
+    const btnWelcomeVillage = document.getElementById("btn-welcome-game-village");
+    const btnWelcomeAsteroid = document.getElementById("btn-welcome-game-asteroid");
+    const btnWelcomeJoinLive = document.getElementById("btn-welcome-join-live");
+    const btnWelcomePlaySandbox = document.getElementById("btn-welcome-play-sandbox");
+    const welcomeStatusEl = document.getElementById("welcome-status");
+    let welcomeJoinPending = false;
+
+    function syncWelcomeGameCards(mode = activeGameMode) {
+      const isAsteroid = mode === "asteroid";
+      if (btnWelcomeVillage) {
+        ui._setElementClass(btnWelcomeVillage, "active", !isAsteroid);
+        btnWelcomeVillage.setAttribute("aria-pressed", String(!isAsteroid));
+      }
+      if (btnWelcomeAsteroid) {
+        ui._setElementClass(btnWelcomeAsteroid, "active", isAsteroid);
+        btnWelcomeAsteroid.setAttribute("aria-pressed", String(isAsteroid));
+      }
+    }
+
+    function setWelcomeStatus(message = "", variant = "info") {
+      if (!welcomeStatusEl) return;
+      if (!message) {
+        welcomeStatusEl.textContent = "";
+        welcomeStatusEl.className = "welcome-status hidden";
+        return;
+      }
+      welcomeStatusEl.textContent = message;
+      welcomeStatusEl.className =
+        variant === "warning" ? "welcome-status warning" : "welcome-status";
+    }
+
+    function hideWelcomeModal() {
+      welcomeJoinPending = false;
+      if (btnWelcomeJoinLive) btnWelcomeJoinLive.disabled = false;
+      if (welcomeModal) {
+        welcomeModal.style.display = "none";
+      }
+    }
+
     // Authoritative server movement & initial auth hydration listeners
     world.onAuthResponse(() => {
+      welcomeJoinPending = false;
+      hideWelcomeModal();
       devTools.onLiveAuthSucceeded();
       updateDevToolsUi();
       hasSyncedInitialPosition = false;
@@ -1790,15 +1865,25 @@ if (typeof window !== "undefined") {
         status === "disconnected" && error ? formatConnectionError(error) : "";
       ui.setConnectionState(status, statusText, errorMsg, transportMode || "");
       if (status === "disconnected") {
+        if (error && welcomeJoinPending) {
+          welcomeJoinPending = false;
+          if (btnWelcomeJoinLive) btnWelcomeJoinLive.disabled = false;
+          setWelcomeStatus(
+            "Public cluster is currently unreachable (HTTP/3 & WSS fallback failed). You can retry or click 'Play Instant Offline Sandbox' for immediate local play.",
+            "warning"
+          );
+        }
         hasSyncedInitialPosition = false;
         lastChunkProbeKey = "";
         lastChunkProbeTime = 0;
-        world.clear();
-        voxelClient?.clear();
-        activeRenderer?.clear();
-        if (activeGameMode === "asteroid") {
-          voxelClient.seedLocalPreviewChunks();
-          activeRenderer?.syncVoxelChunks?.(voxelClient);
+        if (!devTools.sandboxEnabled) {
+          world.clear();
+          voxelClient?.clear();
+          activeRenderer?.clear();
+          if (activeGameMode === "asteroid") {
+            voxelClient.seedLocalPreviewChunks();
+            activeRenderer?.syncVoxelChunks?.(voxelClient);
+          }
         }
         updateDevToolsUi();
       }
@@ -1807,12 +1892,37 @@ if (typeof window !== "undefined") {
       }
     });
 
+    async function connectToLiveGateway(url, certHash) {
+      try {
+        world.isAuthenticated = false;
+        ui.setConnectionState("connecting", "Connecting", "");
+        const gwConfig = resolveGatewayConfig(activeGameMode);
+        await transport.connect(url, certHash, {
+          wsUrls: [gwConfig.wsPathUrl, gwConfig.wsPortUrl],
+          wsPort: gwConfig.wsPort,
+        });
+        const sessionToken = getOrCreateSessionToken(activeGameMode);
+        const authPkt =
+          typeof world.encodeAuthRequest === "function"
+            ? world.encodeAuthRequest(sessionToken, 1)
+            : encodeAuthRequest(sessionToken, 1);
+        await transport.sendStream(authPkt);
+        return true;
+      } catch (err) {
+        const errorMsg = formatConnectionError(err);
+        console.warn("Failed to connect via WebTransport:", errorMsg);
+        ui.setConnectionState("disconnected", "Disconnected", errorMsg);
+        return false;
+      }
+    }
+
     // UI Event Bindings
     ui.initEvents({
       onGameModeChange: async (nextMode) => {
         if (nextMode !== activeGameMode) {
           modeSwitchCount++;
           mountGameMode(nextMode, true);
+          syncWelcomeGameCards(nextMode);
           ui.showToast(
             nextMode === "asteroid"
               ? "Switched to Game B: 6DoF Voxel Asteroid Miners"
@@ -1837,30 +1947,12 @@ if (typeof window !== "undefined") {
           lastChunkProbeKey = "";
           lastChunkProbeTime = 0;
           await autoFetchCertHash(activeGameMode, true);
-          ui.btnConnect?.click();
+          if (!devTools.sandboxEnabled && (!welcomeModal || welcomeModal.style.display === "none")) {
+            ui.btnConnect?.click();
+          }
         }
       },
-      onConnect: async (url, certHash) => {
-        try {
-          world.isAuthenticated = false;
-          ui.setConnectionState("connecting", "Connecting", "");
-          const gwConfig = resolveGatewayConfig(activeGameMode);
-          await transport.connect(url, certHash, {
-            wsUrls: [gwConfig.wsPathUrl, gwConfig.wsPortUrl],
-            wsPort: gwConfig.wsPort,
-          });
-          const sessionToken = getOrCreateSessionToken(activeGameMode);
-          const authPkt =
-            typeof world.encodeAuthRequest === "function"
-              ? world.encodeAuthRequest(sessionToken, 1)
-              : encodeAuthRequest(sessionToken, 1);
-          await transport.sendStream(authPkt);
-        } catch (err) {
-          const errorMsg = formatConnectionError(err);
-          console.warn("Failed to connect via WebTransport:", errorMsg);
-          ui.setConnectionState("disconnected", "Disconnected", errorMsg);
-        }
-      },
+      onConnect: async (url, certHash) => connectToLiveGateway(url, certHash),
       onDisconnect: async () => {
         await transport.disconnect();
         world.clear();
@@ -1977,9 +2069,14 @@ if (typeof window !== "undefined") {
       }
       const next = devTools.setSandboxEnabled(!devTools.sandboxEnabled);
       if (next) {
-        applyAsteroidStatePayload(
-          devTools.buildSandboxStateResponse(activeControls?.position ?? { x: 0, y: 0, z: 8 })
-        );
+        if (activeGameMode === "village") {
+          const vState = devTools.seedVillageSandbox();
+          ui.updateInventory(vState.inventory, vState.current_weight);
+        } else {
+          applyAsteroidStatePayload(
+            devTools.buildSandboxStateResponse(activeControls?.position ?? { x: 0, y: 0, z: 8 })
+          );
+        }
       }
       updateDevToolsUi();
     });
@@ -2066,9 +2163,15 @@ if (typeof window !== "undefined") {
         return;
       }
       devTools.setSandboxEnabled(true, { silent: true });
-      devTools.resetSandbox(activeControls?.position ?? { x: 0, y: 0, z: 8 });
-      activeRenderer?.syncVoxelChunks?.(voxelClient);
-      ui.showToast("Sandbox cargo, vault, and asteroid belt reset.", "info", 1800);
+      if (activeGameMode === "village") {
+        const vState = devTools.resetVillageSandbox();
+        ui.updateInventory(vState.inventory, vState.current_weight);
+        ui.showToast("Village sandbox NPCs and inventory reset.", "info", 1800);
+      } else {
+        devTools.resetSandbox(activeControls?.position ?? { x: 0, y: 0, z: 8 });
+        activeRenderer?.syncVoxelChunks?.(voxelClient);
+        ui.showToast("Sandbox cargo, vault, and asteroid belt reset.", "info", 1800);
+      }
       updateDevToolsUi();
     });
 
@@ -2127,6 +2230,10 @@ if (typeof window !== "undefined") {
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e?.target?.isContentEditable) {
         return;
       }
+      if (e.key === "Escape" && welcomeModal && welcomeModal.style.display !== "none") {
+        hideWelcomeModal();
+        return;
+      }
       if ((e.key === "`" || e.code === "Backquote") && !e.repeat) {
         toggleDevToolsDrawer();
         return;
@@ -2170,6 +2277,9 @@ if (typeof window !== "undefined") {
       const playerPos = activeControls ? activeControls.position : { x: 0, y: 0, z: 0 };
 
       if (activeGameMode === "village") {
+        if (devTools.sandboxEnabled) {
+          devTools.updateVillageSandbox(dt);
+        }
         let closest = null;
         let minDistance = Infinity;
 
@@ -2352,6 +2462,79 @@ if (typeof window !== "undefined") {
 
     requestAnimationFrame(animate);
 
+    async function selectWelcomeGameMode(mode) {
+      const target = mode === "asteroid" ? "asteroid" : "village";
+      setWelcomeStatus("");
+      syncWelcomeGameCards(target);
+      if (target !== activeGameMode) {
+        modeSwitchCount++;
+        mountGameMode(target, true);
+        if (!certFromUrl) {
+          await autoFetchCertHash(target, true);
+        }
+      }
+    }
+
+    async function enterOfflineSandbox(mode = activeGameMode) {
+      const target = mode === "asteroid" ? "asteroid" : "village";
+      if (transport.connected || transport._isConnecting) {
+        await transport.disconnect();
+      }
+      if (target !== activeGameMode) {
+        mountGameMode(target, true);
+      }
+      devTools.setSandboxEnabled(true, { silent: true });
+      if (target === "village") {
+        const vState = devTools.seedVillageSandbox();
+        ui.updateInventory(vState.inventory, vState.current_weight);
+        ui.showToast(
+          "Offline Sandbox active — Village RPG (walk to Blacksmith Ilmari and press E to barter).",
+          "success",
+          3200
+        );
+      } else {
+        voxelClient.seedLocalPreviewChunks();
+        activeRenderer?.syncVoxelChunks?.(voxelClient);
+        applyAsteroidStatePayload(
+          devTools.buildSandboxStateResponse(activeControls?.position ?? { x: 0, y: 0, z: 8 })
+        );
+        ui.showToast(
+          "Offline Sandbox active — 6DoF Asteroid Miners (mine ore & dock at station).",
+          "success",
+          3200
+        );
+      }
+      hideWelcomeModal();
+      updateDevToolsUi();
+    }
+
+    syncWelcomeGameCards(activeGameMode);
+    btnWelcomeVillage?.addEventListener("click", () => selectWelcomeGameMode("village"));
+    btnWelcomeAsteroid?.addEventListener("click", () => selectWelcomeGameMode("asteroid"));
+    btnCloseWelcome?.addEventListener("click", () => hideWelcomeModal());
+    btnWelcomePlaySandbox?.addEventListener("click", () => enterOfflineSandbox(activeGameMode));
+    btnWelcomeJoinLive?.addEventListener("click", async () => {
+      welcomeJoinPending = true;
+      if (btnWelcomeJoinLive) btnWelcomeJoinLive.disabled = true;
+      setWelcomeStatus(
+        "Connecting to live public cluster (HTTP/3 WebTransport → WSS fallback)...",
+        "info"
+      );
+      if (!certFromUrl && !certInput?.value) {
+        await autoFetchCertHash(activeGameMode, true);
+      }
+      const gwConfig = resolveGatewayConfig(activeGameMode);
+      const ok = await connectToLiveGateway(urlInput?.value || gwConfig.wtUrl, certInput?.value || "");
+      if (!ok) {
+        welcomeJoinPending = false;
+        if (btnWelcomeJoinLive) btnWelcomeJoinLive.disabled = false;
+        setWelcomeStatus(
+          "Public cluster is currently unreachable (HTTP/3 & WSS fallback failed). You can retry or click 'Play Instant Offline Sandbox' for immediate local play.",
+          "warning"
+        );
+      }
+    });
+
     if (!certFromUrl) {
       const bootMode = activeGameMode;
       await autoFetchCertHash(bootMode);
@@ -2359,10 +2542,5 @@ if (typeof window !== "undefined") {
         await autoFetchCertHash(activeGameMode, true);
       }
     }
-    setTimeout(() => {
-      if (modeSwitchCount === 0) {
-        ui.btnConnect?.click();
-      }
-    }, 150);
   });
 }

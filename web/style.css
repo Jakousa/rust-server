@@ -2251,4 +2251,163 @@ kbd {
   .modal-footer {
     flex-direction: column;
   }
+
+  .welcome-game-grid,
+  .welcome-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Welcome Launch Modal */
+.welcome-modal-overlay {
+  z-index: 120;
+  background: radial-gradient(circle at top, rgba(15, 23, 42, 0.78), rgba(2, 6, 23, 0.88));
+}
+
+.welcome-window {
+  max-width: min(640px, calc(100vw - 32px));
+  border-color: rgba(148, 163, 184, 0.32);
+  gap: 16px;
+}
+
+.welcome-header-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.welcome-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.welcome-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.welcome-game-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.welcome-game-card {
+  text-align: left;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.welcome-game-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(148, 163, 184, 0.48);
+  background: rgba(24, 34, 56, 0.86);
+}
+
+.welcome-game-card[data-mode="village"].active {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.16), rgba(15, 23, 42, 0.9));
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.25), 0 12px 24px rgba(2, 6, 23, 0.45);
+}
+
+.welcome-game-card[data-mode="asteroid"].active {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.16), rgba(15, 23, 42, 0.9));
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 12px 24px rgba(2, 6, 23, 0.45);
+}
+
+.welcome-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.welcome-card-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.welcome-card-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.welcome-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.welcome-card-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.welcome-status {
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 116, 144, 0.2);
+  color: #e0f2fe;
+}
+
+.welcome-status.hidden {
+  display: none;
+}
+
+.welcome-status.warning {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(180, 83, 9, 0.24);
+  color: #fef3c7;
+}
+
+.welcome-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.welcome-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 14px;
+  min-height: 54px;
+}
+
+.welcome-action-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.welcome-action-sub {
+  font-size: 11px;
+  opacity: 0.86;
+  font-weight: 500;
 }

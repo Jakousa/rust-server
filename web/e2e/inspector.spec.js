@@ -183,6 +183,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page).toHaveTitle(/OpenSpec MMO/);
+    await page.click("#btn-close-welcome");
     await page.waitForTimeout(300);
 
     await assertWebGLCanvasReady(page);
@@ -227,6 +228,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
 
   test("resolves gateway URL and handles debug toggles", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-close-welcome");
 
     // Open Engine X-Ray via toggle pill click
     await page.click("#btn-toggle-xray");
@@ -257,6 +259,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     page,
   }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-close-welcome");
     await page.keyboard.press("Tab");
 
     const posEl = page.locator("#val-pos");
@@ -299,6 +302,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
 
     await page.goto("/asteroid", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-close-welcome");
     await page.waitForTimeout(300);
     await assertWebGLCanvasReady(page);
     await expect(page.locator("#asteroid-hud")).toBeVisible();
@@ -311,6 +315,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await assertNoOverlappingHudPanels(page, "asteroid");
 
     await page.goto("/village", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-close-welcome");
     await page.waitForTimeout(300);
     await assertWebGLCanvasReady(page);
     await expect(page.locator("#village-hud")).toBeVisible();
@@ -343,6 +348,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
 
     await page.goto("/village", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-close-welcome");
     await expect(page.locator("#village-hud")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/village");
     expect(await page.inputValue("#gateway-url")).toMatch(/:4433$/);
@@ -381,6 +387,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
 
     await page.goto("/village", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-close-welcome");
     await expect(page.locator("#npc-barter-modal")).toBeHidden();
     await expect(page.locator("#player-trade-modal")).toBeHidden();
 
@@ -698,6 +705,8 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     });
 
     await page.goto("/village", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-welcome-join-live");
+    await expect(page.locator("#welcome-modal")).toBeHidden();
 
     await expect(page.locator("#status-text")).toHaveText("Connected");
     await expect(page.locator("#transport-badge")).toHaveText("WebSocket");
@@ -1052,6 +1061,8 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     });
 
     await page.goto("/asteroid", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-welcome-join-live");
+    await expect(page.locator("#welcome-modal")).toBeHidden();
 
     await expect(page.locator("#status-text")).toHaveText("Connected");
     await expect(page.locator("#transport-badge")).toHaveText("WebSocket");
@@ -1123,6 +1134,77 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await page.click("#btn-bank-loot");
     await expect(page.locator("#asteroid-vault-credits")).not.toHaveText("0");
     await page.click("#btn-close-devtools");
+
+    expect(pageErrors).toEqual([]);
+    expect(unexpectedConsoleErrors).toEqual([]);
+  });
+
+  test("displays Welcome Launch Modal, handles unreachable live cluster fallback, and launches Offline Sandbox", async ({
+    page,
+  }) => {
+    const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#welcome-modal")).toBeVisible();
+    await expect(page.locator("#btn-welcome-game-village")).toHaveClass(/active/);
+    await expect(page.locator("#btn-welcome-game-asteroid")).not.toHaveClass(/active/);
+    await assertModalFitsViewport(page, "#welcome-modal", ".welcome-window");
+
+    // Select Asteroid Miners cartridge from Welcome Modal
+    await page.click("#btn-welcome-game-asteroid");
+    await expect(page.locator("#btn-welcome-game-asteroid")).toHaveClass(/active/);
+    await expect(page.locator("#asteroid-hud")).toBeVisible();
+
+    // Attempt Join Live Public Cluster when offline -> graceful fallback message
+    if (!process.env.E2E_BASE_URL) {
+      await page.click("#btn-welcome-join-live");
+      await expect(page.locator("#welcome-status")).toBeVisible({ timeout: 8000 });
+      await expect(page.locator("#welcome-status")).toContainText("unreachable", { timeout: 15000 });
+    }
+
+    // Switch back to Village RPG and launch Instant Offline Sandbox
+    await page.click("#btn-welcome-game-village");
+    await expect(page.locator("#btn-welcome-game-village")).toHaveClass(/active/);
+    await page.click("#btn-welcome-play-sandbox");
+    await expect(page.locator("#welcome-modal")).toBeHidden();
+    await expect(page.locator("#village-hud")).toBeVisible();
+    await expect(page.locator("#val-gold")).toHaveText("120");
+    await expect(page.locator("#inventory-grid")).toContainText("Iron Ore");
+
+    expect(pageErrors).toEqual([]);
+    expect(unexpectedConsoleErrors).toEqual([]);
+  });
+
+  test("runs Village RPG Offline Sandbox with patrolling NPCs, Blacksmith Ilmari barter, and simulated peers", async ({
+    page,
+  }) => {
+    const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
+
+    await page.goto("/village", { waitUntil: "domcontentloaded" });
+    await page.click("#btn-welcome-play-sandbox");
+    await expect(page.locator("#welcome-modal")).toBeHidden();
+
+    // Verify sandbox entities (local player + 5 patrolling NPCs/peers = 6) are populated in telemetry
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#val-entities")).toHaveText("6");
+    await page.keyboard.press("Tab");
+
+    // Walk forward toward Blacksmith Ilmari (around z=2.0 from spawn z=5.0)
+    await page.keyboard.down("w");
+    await page.waitForTimeout(450);
+    await page.keyboard.up("w");
+
+    await expect(page.locator("#target-panel")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("#target-name")).toContainText("Blacksmith Ilmari");
+
+    // Open Blacksmith Ilmari barter modal via E key and forge Steel Pickaxe
+    await page.keyboard.press("e");
+    await expect(page.locator("#npc-barter-modal")).toBeVisible();
+    await expect(page.locator("#npc-name")).toHaveText("Blacksmith Ilmari");
+    await page.click('.barter-action-btn[data-recipe-id="1"]');
+    await expect(page.locator("#val-gold")).toHaveText("95");
+    await expect(page.locator("#inventory-grid")).toContainText("Steel Pickaxe");
+    await page.click("#btn-close-barter");
 
     expect(pageErrors).toEqual([]);
     expect(unexpectedConsoleErrors).toEqual([]);
