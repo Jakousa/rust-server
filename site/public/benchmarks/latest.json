@@ -1,0 +1,293 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-14T00:00:00Z",
+  "cluster_metadata": {
+    "target_host": "49.13.149.126:8080 (rust-server.kousa.dev)",
+    "image": "jakousa/mmo-server:sha-0571bd5",
+    "tick_rate_hz": 20,
+    "tick_budget_ms": 50.0,
+    "movement_profile": "RandomWalk (max 9.5 m/s)",
+    "topology": [
+      "mmo-director",
+      "mmo-gateway",
+      "mmo-node-0 (node 1)",
+      "mmo-node-1 (node 2)",
+      "postgres-0",
+      "prometheus",
+      "grafana"
+    ],
+    "sources": [
+      "docs/CLOUD_POC_DEPLOYMENT.md",
+      "scripts/chaos.sh"
+    ]
+  },
+  "loadtest_swarms": [
+    {
+      "bots": 25,
+      "duration_s": 10.29,
+      "stagger_ms": 0,
+      "auth_rate_per_s": 2.4,
+      "sent_pkts": 5243,
+      "sent_pkts_per_s": 509.7,
+      "recv_pkts": 100361,
+      "recv_pkts_per_s": 9756.2,
+      "recv_bandwidth_kbps": 5277.78,
+      "recv_bytes": 6786517,
+      "rtt_ms": {
+        "p50": 133.5,
+        "p95": 182.66,
+        "p99": 218.5,
+        "max": 233.98
+      },
+      "snapbacks": 554,
+      "conn_errors": 0,
+      "auth_errors": 0
+    },
+    {
+      "bots": 65,
+      "duration_s": 26.05,
+      "stagger_ms": 15,
+      "auth_rate_per_s": 2.5,
+      "sent_pkts": 34629,
+      "sent_pkts_per_s": 1329.1,
+      "recv_pkts": 902734,
+      "recv_pkts_per_s": 34647.7,
+      "recv_bandwidth_kbps": 18743.84,
+      "recv_bytes": 61045581,
+      "rtt_ms": {
+        "p50": 139.26,
+        "p95": 216.83,
+        "p99": 253.95,
+        "max": 260.86
+      },
+      "snapbacks": 2220,
+      "conn_errors": 0,
+      "auth_errors": 0
+    },
+    {
+      "bots": 120,
+      "duration_s": 21.47,
+      "stagger_ms": 10,
+      "auth_rate_per_s": 5.6,
+      "sent_pkts": 50676,
+      "sent_pkts_per_s": 2360.5,
+      "recv_pkts": 1885455,
+      "recv_pkts_per_s": 87824.2,
+      "recv_bandwidth_kbps": 47496.82,
+      "recv_bytes": 127460810,
+      "rtt_ms": {
+        "p50": 141.18,
+        "p95": 207.1,
+        "p99": 289.79,
+        "max": 420.86
+      },
+      "snapbacks": 4956,
+      "conn_errors": 0,
+      "auth_errors": 0
+    }
+  ],
+  "tick_latency": {
+    "budget_ms": 50.0,
+    "scenarios": [
+      {
+        "id": "65-bots-live",
+        "label": "65 Bots (Live Cloud k3s)",
+        "delta_compression_enabled": false,
+        "nodes": [
+          {
+            "node": "mmo-node-0",
+            "p50_ms": 0.053,
+            "p95_ms": 1.0694,
+            "p99_ms": 2.1095,
+            "max_ms": 9.6449,
+            "within_budget": true
+          },
+          {
+            "node": "mmo-node-1",
+            "p50_ms": 0.0917,
+            "p95_ms": 4.9921,
+            "p99_ms": 8.5716,
+            "max_ms": 13.9578,
+            "within_budget": true
+          }
+        ]
+      },
+      {
+        "id": "120-bots-uncompressed",
+        "label": "120 Bots (Uncompressed EntityState 0x0005)",
+        "delta_compression_enabled": false,
+        "note": "Co-located spawn + uncompressed 0x0005 frames pushed mmo-node-1 above 50 ms budget (see #253).",
+        "nodes": [
+          {
+            "node": "mmo-node-0",
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": 1.06,
+            "max_ms": 4.56,
+            "within_budget": true
+          },
+          {
+            "node": "mmo-node-1",
+            "p50_ms": null,
+            "p95_ms": null,
+            "p99_ms": 55.52,
+            "max_ms": 55.52,
+            "within_budget": false
+          }
+        ]
+      }
+    ]
+  },
+  "egress_compression": {
+    "reduction_pct": 88.05,
+    "tick_rate_hz": 20,
+    "uncompressed_bytes_per_entity": 68,
+    "compressed_batch_header_bytes": 8,
+    "protocol_note": "0x4D4D framing (8B) + EntityState 0x0005 (60B) vs. bit-packed LEB128 EntityDeltaBatch 0x0009",
+    "curve": [
+      {
+        "entities_in_aoi": 10,
+        "uncompressed_kbps": 108.8,
+        "compressed_kbps": 14.24,
+        "saved_kbps": 94.56,
+        "effective_reduction_pct": 86.91
+      },
+      {
+        "entities_in_aoi": 100,
+        "uncompressed_kbps": 1088.0,
+        "compressed_kbps": 131.36,
+        "saved_kbps": 956.64,
+        "effective_reduction_pct": 87.93
+      },
+      {
+        "entities_in_aoi": 250,
+        "uncompressed_kbps": 2720.0,
+        "compressed_kbps": 326.4,
+        "saved_kbps": 2393.6,
+        "effective_reduction_pct": 88.0
+      },
+      {
+        "entities_in_aoi": 500,
+        "uncompressed_kbps": 5440.0,
+        "compressed_kbps": 651.52,
+        "saved_kbps": 4788.48,
+        "effective_reduction_pct": 88.02
+      },
+      {
+        "entities_in_aoi": 750,
+        "uncompressed_kbps": 8160.0,
+        "compressed_kbps": 976.64,
+        "saved_kbps": 7183.36,
+        "effective_reduction_pct": 88.03
+      },
+      {
+        "entities_in_aoi": 1000,
+        "uncompressed_kbps": 10880.0,
+        "compressed_kbps": 1301.76,
+        "saved_kbps": 9578.24,
+        "effective_reduction_pct": 88.04
+      }
+    ]
+  },
+  "migration_and_persistence": {
+    "topology_epochs": "2 -> 4 -> 6",
+    "batch_migrations_node1_to_node0": 69,
+    "batch_migrations_node0_to_node1": 44,
+    "gateway_batch_route_updates_total": 97,
+    "gateway_route_updates_total": 156,
+    "write_behind_flush_ms": {
+      "node_0_p50": 4.09,
+      "node_1_p50": 4.43,
+      "node_0_p99": 12.22,
+      "node_1_p99": 13.46,
+      "post_run_dirty_queue": 0
+    },
+    "soak_suite": {
+      "command": "cargo test -p mmo-loadtest --test cloud_soak_validation",
+      "passed": 2,
+      "failed": 0,
+      "duration_s": 2.31
+    }
+  },
+  "chaos_failover": {
+    "script": "scripts/chaos.sh",
+    "target_pod": "mmo-node-0",
+    "max_threshold_s": 5.0,
+    "measured_recovery_s": 3.5,
+    "timeline": [
+      {
+        "t_s": 0.0,
+        "phase": "Crash Injection",
+        "actor": "scripts/chaos.sh",
+        "detail": "kubectl delete pod mmo-node-0 -n mmo --grace-period=1 while mmo-loadtest swarm streams traffic"
+      },
+      {
+        "t_s": 1.0,
+        "phase": "Heartbeat Timeout",
+        "actor": "mmo-director",
+        "detail": "Simulation node terminates abruptly; Director heartbeat aggregator detects missed lease"
+      },
+      {
+        "t_s": 3.0,
+        "phase": "Orphan Partition Recovery",
+        "actor": "mmo-director",
+        "detail": "Director marks mmo-node-0 dead and reassigns orphaned 3D octree partitions to surviving nodes"
+      },
+      {
+        "t_s": 3.5,
+        "phase": "Gateway Route Reassignment",
+        "actor": "mmo-gateway",
+        "detail": "Propagated route reassignment via DashMap without packet blackholing (within <= 5s SLA)"
+      },
+      {
+        "t_s": 8.5,
+        "phase": "StatefulSet Resurrection",
+        "actor": "Kubernetes + mmo-node-0",
+        "detail": "Pod mmo-node-0 reaches Ready and logs Registered with Director: success=true"
+      }
+    ]
+  },
+  "cloud_cost_model": {
+    "currency": "USD",
+    "tiers": [
+      {
+        "tier": "Minimal PoC",
+        "ccu_range": "1-30 CCU",
+        "vcpu": 2,
+        "ram_gb": 4,
+        "storage_gb": 40,
+        "example_instance": "Hetzner CX22 / CPX21 or DO Basic 4GB",
+        "monthly_usd_min": 5,
+        "monthly_usd_max": 9
+      },
+      {
+        "tier": "Recommended PoC + Loadtest",
+        "ccu_range": "50-500 CCU",
+        "vcpu": 4,
+        "ram_gb": 8,
+        "storage_gb": 80,
+        "example_instance": "Hetzner CPX31 / CAX21 or AWS t3.large",
+        "monthly_usd_min": 9,
+        "monthly_usd_max": 16
+      },
+      {
+        "tier": "Stress Test & On-Host Build",
+        "ccu_range": "500-1,000 CCU (single-host)",
+        "vcpu": 8,
+        "ram_gb": 16,
+        "storage_gb": 160,
+        "example_instance": "Hetzner CPX41 / CCX23",
+        "monthly_usd_min": 18,
+        "monthly_usd_max": 32
+      }
+    ],
+    "per_1000_ccu_estimate": {
+      "recommended_topology": "2x Hetzner CPX41 (8 vCPU / 16 GB RAM each) k3s cluster (mmo-director, mmo-gateway, 2x mmo-node, postgres)",
+      "monthly_usd_min": 36,
+      "monthly_usd_max": 64,
+      "cost_per_ccu_usd_min": 0.036,
+      "cost_per_ccu_usd_max": 0.064,
+      "methodology": "Extrapolated from docs/CLOUD_POC_DEPLOYMENT.md Hetzner/DO/AWS VM tiers with 88.05% delta compression enabled."
+    }
+  }
+}
