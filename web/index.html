@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OpenSpec MMO - Web Visual Inspector</title>
+  <title>OpenSpec MMO — Dual-Game Engine Showcase</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body data-game-mode="village">
+<body data-game-mode="village" data-xray="false">
   <div id="canvas-container"></div>
 
   <!-- Top-Level Game Mode Switcher -->
@@ -46,59 +46,97 @@
   <!-- Non-intrusive Toast Notification Banner -->
   <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
 
-  <!-- HUD Telemetry & Diagnostics Overlay -->
+  <!-- HUD Telemetry & Diagnostics Overlay (Showcase Mode Default + Collapsible Engine X-Ray [Tab]) -->
   <div id="hud-overlay">
-    <div class="hud-panel connection-panel">
-      <div class="panel-header">
-        <span class="status-indicator disconnected" id="status-dot"></span>
-        <span class="panel-title">Edge Gateway</span>
-        <div class="connection-badges">
-          <span id="status-text" class="status-badge disconnected">Disconnected</span>
-          <span id="transport-badge" class="transport-badge offline">Offline</span>
+    <button
+      id="btn-toggle-xray"
+      class="xray-toggle-pill"
+      type="button"
+      aria-expanded="false"
+      aria-controls="xray-drawer"
+      title="Toggle Engine X-Ray [Tab]"
+    >
+      <span class="xray-pill-dot" id="xray-pill-dot" aria-hidden="true"></span>
+      <span class="xray-pill-label">Engine X-Ray</span>
+      <kbd class="xray-pill-kbd">Tab</kbd>
+    </button>
+
+    <div id="xray-drawer" class="xray-drawer" style="display: none;" role="region" aria-label="Engine X-Ray Diagnostics" aria-hidden="true">
+      <div class="hud-panel xray-metrics-panel">
+        <div class="panel-header">
+          <span class="panel-title">Engine X-Ray</span>
+          <span id="xray-protocol-badge" class="transport-badge offline">Offline</span>
+        </div>
+        <div class="xray-node-row">
+          <div class="xray-node-cell">
+            <span class="stat-label">Active Node:</span>
+            <span id="val-node-id" class="xray-node-id font-mono">node-01</span>
+          </div>
+          <span id="xray-migration-indicator" class="xray-migration-badge idle" aria-live="polite">Stable</span>
+        </div>
+        <div class="xray-gauge-block">
+          <div class="meter-header">
+            <span class="stat-label">Delta Compression Savings</span>
+            <span id="xray-delta-savings" class="stat-val font-mono">0% (Idle)</span>
+          </div>
+          <div class="meter-track xray-delta-track">
+            <div id="xray-delta-bar" class="meter-fill xray-delta-fill" style="width: 0%;"></div>
+          </div>
         </div>
       </div>
-      <div class="hud-row">
-        <label for="gateway-url">URL:</label>
-        <input type="text" id="gateway-url" value="https://127.0.0.1:4433" />
-      </div>
-      <div class="hud-row">
-        <label for="cert-hash">Cert Hash:</label>
-        <input type="text" id="cert-hash" placeholder="Auto / SHA-256 Hex" />
-      </div>
-      <div class="hud-buttons">
-        <button id="btn-connect" class="primary-btn" type="button">Connect</button>
-        <button id="btn-disconnect" class="danger-btn" type="button" disabled>Disconnect</button>
-      </div>
-      <div id="connection-error" class="connection-error hidden" role="alert"></div>
-    </div>
 
-    <div class="hud-panel telemetry-panel">
-      <div class="panel-header">
-        <span class="panel-title">Live Telemetry</span>
-        <span id="fps-counter" class="metric-highlight">60 FPS</span>
+      <div class="hud-panel connection-panel">
+        <div class="panel-header">
+          <span class="status-indicator disconnected" id="status-dot"></span>
+          <span class="panel-title">Edge Gateway</span>
+          <div class="connection-badges">
+            <span id="status-text" class="status-badge disconnected">Disconnected</span>
+            <span id="transport-badge" class="transport-badge offline">Offline</span>
+          </div>
+        </div>
+        <div class="hud-row">
+          <label for="gateway-url">URL:</label>
+          <input type="text" id="gateway-url" value="https://127.0.0.1:4433" />
+        </div>
+        <div class="hud-row">
+          <label for="cert-hash">Cert Hash:</label>
+          <input type="text" id="cert-hash" placeholder="Auto / SHA-256 Hex" />
+        </div>
+        <div class="hud-buttons">
+          <button id="btn-connect" class="primary-btn" type="button">Connect</button>
+          <button id="btn-disconnect" class="danger-btn" type="button" disabled>Disconnect</button>
+        </div>
+        <div id="connection-error" class="connection-error hidden" role="alert"></div>
       </div>
-      <div class="stat-grid">
-        <div class="stat-item"><span class="stat-label">Ping:</span> <span id="val-ping" class="stat-val">-- ms</span></div>
-        <div class="stat-item"><span class="stat-label">Server Tick:</span> <span id="val-tick" class="stat-val">0</span></div>
-        <div class="stat-item"><span class="stat-label">Baseline:</span> <span id="val-baseline" class="stat-val">0</span></div>
-        <div class="stat-item"><span class="stat-label">Entities:</span> <span id="val-entities" class="stat-val">0</span></div>
-        <div class="stat-item"><span class="stat-label">Packets In:</span> <span id="val-packets" class="stat-val">0</span></div>
-        <div class="stat-item"><span class="stat-label">Bandwidth:</span> <span id="val-bandwidth" class="stat-val">0 KB/s</span></div>
-      </div>
-      <div class="player-pos-row">
-        <span class="stat-label">Pos:</span>
-        <span id="val-pos" class="stat-val font-mono">X: 0.0, Y: 0.0, Z: 0.0</span>
-      </div>
-    </div>
 
-    <div class="hud-panel debug-panel">
-      <div class="panel-header">
-        <span class="panel-title">Visual Debug Toggles</span>
+      <div class="hud-panel telemetry-panel">
+        <div class="panel-header">
+          <span class="panel-title">Live Telemetry</span>
+          <span id="fps-counter" class="metric-highlight">60 FPS</span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-item"><span class="stat-label">Ping:</span> <span id="val-ping" class="stat-val">-- ms</span></div>
+          <div class="stat-item"><span class="stat-label">Server Tick:</span> <span id="val-tick" class="stat-val">0</span></div>
+          <div class="stat-item"><span class="stat-label">Baseline:</span> <span id="val-baseline" class="stat-val">0</span></div>
+          <div class="stat-item"><span class="stat-label">Entities:</span> <span id="val-entities" class="stat-val">0</span></div>
+          <div class="stat-item"><span class="stat-label">Packets In:</span> <span id="val-packets" class="stat-val">0</span></div>
+          <div class="stat-item"><span class="stat-label">Bandwidth:</span> <span id="val-bandwidth" class="stat-val">0 KB/s</span></div>
+        </div>
+        <div class="player-pos-row">
+          <span class="stat-label">Pos:</span>
+          <span id="val-pos" class="stat-val font-mono">X: 0.0, Y: 0.0, Z: 0.0</span>
+        </div>
       </div>
-      <div class="checkbox-row">
-        <label><input type="checkbox" id="toggle-partitions" checked /> Partition Boundaries</label>
-        <label><input type="checkbox" id="toggle-aoi" checked /> AOI Radius (80m)</label>
-        <label><input type="checkbox" id="toggle-wireframe" /> Wireframe Mode</label>
+
+      <div class="hud-panel debug-panel">
+        <div class="panel-header">
+          <span class="panel-title">3D Octree &amp; AoI Toggles</span>
+        </div>
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="toggle-partitions" checked /> Octree Partitions</label>
+          <label><input type="checkbox" id="toggle-aoi" checked /> AoI Ring (80m)</label>
+          <label><input type="checkbox" id="toggle-wireframe" /> Wireframe Mode</label>
+        </div>
       </div>
     </div>
 

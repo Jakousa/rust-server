@@ -464,6 +464,7 @@ export class WorldRenderer {
     planeZ.position.set(0, 20, 0);
     this.partitionGroup.add(planeZ);
 
+    this.partitionGroup.visible = false;
     this.scene.add(this.partitionGroup);
 
     // AOI Radius Circle (80m radius ring)
@@ -478,6 +479,7 @@ export class WorldRenderer {
     this.aoiRing = new THREE.Mesh(ringGeo, ringMat);
     this.aoiRing.rotation.x = -Math.PI / 2;
     this.aoiRing.position.y = 0.05;
+    this.aoiRing.visible = false;
     this.scene.add(this.aoiRing);
   }
 
@@ -1182,6 +1184,36 @@ export class WorldRenderer {
     });
   }
 
+  /**
+   * Triggers a brief 3D migration flash ring on an entity when it crosses a partition boundary.
+   */
+  triggerMigrationFlash(entityId) {
+    if (entityId == null || !this.entities) return;
+    const key = typeof entityId === "bigint" ? entityId : BigInt(entityId);
+    const group = this.entities.get(key) ?? this.entities.get(Number(entityId));
+    if (!group) return;
+
+    if (!group.userData.migrationRing) {
+      const ringGeo = new THREE.RingGeometry(0.9, 1.35, 24);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.12;
+      ring.visible = false;
+      group.add(ring);
+      group.userData.migrationRing = ring;
+    }
+
+    group.userData.migrationFlashUntil = performance.now() + 1100;
+    group.userData.migrationRing.visible = true;
+  }
+
   render() {
     const now = performance.now();
     const angle = now * 0.002;
@@ -1198,6 +1230,18 @@ export class WorldRenderer {
       }
       if (group.userData.auraRing && group.userData.auraRing.material) {
         group.userData.auraRing.material.opacity = 0.52 + 0.18 * Math.sin(now * 0.004 + phase);
+      }
+      if (group.userData.migrationRing) {
+        const remaining = (group.userData.migrationFlashUntil || 0) - now;
+        if (remaining > 0) {
+          const progress = 1.0 - remaining / 1100;
+          const scale = 1.0 + progress * 1.4;
+          group.userData.migrationRing.visible = true;
+          group.userData.migrationRing.scale.set(scale, scale, 1);
+          group.userData.migrationRing.material.opacity = Math.max(0, (1.0 - progress) * 0.85);
+        } else {
+          group.userData.migrationRing.visible = false;
+        }
       }
     }
 

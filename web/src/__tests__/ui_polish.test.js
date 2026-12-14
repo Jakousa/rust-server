@@ -419,3 +419,138 @@ describe("UIController Village Chat HUD", () => {
     expect(ui.isVillageChatFocused()).toBe(false);
   });
 });
+
+describe("UIController Showcase Mode & Engine X-Ray [Tab] Overlay", () => {
+  let elements;
+  let windowListeners;
+
+  beforeEach(() => {
+    elements = new Map();
+    const btnToggleXray = createMockElement("btn-toggle-xray", "xray-toggle-pill");
+    btnToggleXray.setAttribute = vi.fn();
+    const xrayDrawer = createMockElement("xray-drawer", "xray-drawer");
+    xrayDrawer.style.display = "none";
+    xrayDrawer.setAttribute = vi.fn();
+
+    elements.set("btn-toggle-xray", btnToggleXray);
+    elements.set("xray-drawer", xrayDrawer);
+    elements.set("xray-protocol-badge", createMockElement("xray-protocol-badge", "transport-badge offline"));
+    elements.set("val-node-id", createMockElement("val-node-id", "xray-node-id font-mono"));
+    elements.set("xray-migration-indicator", createMockElement("xray-migration-indicator", "xray-migration-badge idle"));
+    elements.set("xray-delta-savings", createMockElement("xray-delta-savings", "stat-val font-mono"));
+    elements.set("xray-delta-bar", createMockElement("xray-delta-bar", "meter-fill xray-delta-fill"));
+    elements.set("transport-badge", createMockElement("transport-badge", "transport-badge offline"));
+    elements.set("status-dot", createMockElement("status-dot", "status-indicator disconnected"));
+    elements.set("status-text", createMockElement("status-text", "status-badge disconnected"));
+
+    globalThis.document = {
+      body: { dataset: { gameMode: "village", xray: "false" } },
+      getElementById(id) {
+        return elements.has(id) ? elements.get(id) : null;
+      },
+      createElement() {
+        return createMockElement();
+      },
+    };
+
+    windowListeners = {};
+    vi.stubGlobal("window", {
+      addEventListener(type, fn) {
+        if (!windowListeners[type]) windowListeners[type] = [];
+        windowListeners[type].push(fn);
+      },
+      removeEventListener(type, fn) {
+        if (!windowListeners[type]) return;
+        windowListeners[type] = windowListeners[type].filter((f) => f !== fn);
+      },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("defaults to Showcase Mode (X-Ray closed) and toggles via click and Tab key", () => {
+    const ui = new UIController();
+    const onToggleXray = vi.fn();
+    ui.initEvents({ onToggleXray });
+
+    expect(ui.isXrayOpen).toBe(false);
+    expect(elements.get("xray-drawer").style.display).toBe("none");
+
+    // Click toggle pill -> opens X-Ray
+    elements.get("btn-toggle-xray").dispatch("click");
+    expect(ui.isXrayOpen).toBe(true);
+    expect(elements.get("xray-drawer").style.display).toBe("flex");
+    expect(elements.get("btn-toggle-xray").classList.contains("active")).toBe(true);
+    expect(document.body.dataset.xray).toBe("true");
+    expect(onToggleXray).toHaveBeenLastCalledWith(true);
+
+    // Tab key -> closes X-Ray
+    const preventDefault = vi.fn();
+    for (const fn of windowListeners.keydown || []) {
+      fn({ key: "Tab", preventDefault, target: { tagName: "BODY" } });
+    }
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(ui.isXrayOpen).toBe(false);
+    expect(elements.get("xray-drawer").style.display).toBe("none");
+    expect(document.body.dataset.xray).toBe("false");
+    expect(onToggleXray).toHaveBeenLastCalledWith(false);
+
+    // Tab key inside an <input> should be ignored
+    const inputPrevent = vi.fn();
+    for (const fn of windowListeners.keydown || []) {
+      fn({ key: "Tab", preventDefault: inputPrevent, target: { tagName: "INPUT" } });
+    }
+    expect(inputPrevent).not.toHaveBeenCalled();
+    expect(ui.isXrayOpen).toBe(false);
+  });
+
+  it("updates X-Ray protocol badge across HTTP/3, WSS, Sandbox, and Offline", () => {
+    const ui = new UIController();
+    const badge = elements.get("xray-protocol-badge");
+
+    ui.setConnectionState("connected", "Connected", "", "webtransport");
+    expect(badge.textContent).toBe("HTTP/3");
+    expect(badge.className).toBe("transport-badge webtransport");
+
+    ui.setConnectionState("connected", "Connected", "", "websocket");
+    expect(badge.textContent).toBe("WSS");
+    expect(badge.className).toBe("transport-badge websocket");
+
+    ui.setSandboxStatus(true);
+    expect(badge.textContent).toBe("Sandbox");
+    expect(badge.className).toBe("transport-badge sandbox");
+
+    ui.setSandboxStatus(false);
+    ui.setConnectionState("disconnected", "Disconnected", "", "");
+    expect(badge.textContent).toBe("Offline");
+    expect(badge.className).toBe("transport-badge offline");
+  });
+
+  it("updates active node ID, delta-compression gauge, and migration flash indicator", () => {
+    vi.useFakeTimers();
+    const ui = new UIController();
+
+    ui.updateXrayTelemetry({
+      nodeId: "node-02",
+      deltaSavingsPct: 81.6,
+      rawBytes: 1024,
+      migratedFrom: "node-01",
+      migratedTo: "node-02",
+    });
+
+    expect(elements.get("val-node-id").textContent).toBe("node-02");
+    expect(elements.get("xray-delta-savings").textContent).toBe("82% saved");
+    expect(elements.get("xray-delta-bar").style.width).toBe("81.6%");
+
+    const mig = elements.get("xray-migration-indicator");
+    expect(mig.textContent).toBe("node-01 → node-02");
+    expect(mig.className).toBe("xray-migration-badge flashing");
+
+    vi.advanceTimersByTime(1200);
+    expect(mig.textContent).toBe("Stable");
+    expect(mig.className).toBe("xray-migration-badge idle");
+  });
+});

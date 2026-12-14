@@ -28,6 +28,21 @@ export class UIController {
     this.toggleAoi = document.getElementById("toggle-aoi");
     this.toggleWireframe = document.getElementById("toggle-wireframe");
 
+    // Showcase Mode & Engine X-Ray [Tab] Drawer
+    this.btnToggleXray = document.getElementById("btn-toggle-xray");
+    this.xrayDrawer = document.getElementById("xray-drawer");
+    this.xrayProtocolBadge = document.getElementById("xray-protocol-badge");
+    this.valNodeId = document.getElementById("val-node-id");
+    this.xrayMigrationIndicator = document.getElementById("xray-migration-indicator");
+    this.xrayDeltaSavings = document.getElementById("xray-delta-savings");
+    this.xrayDeltaBar = document.getElementById("xray-delta-bar");
+    this.isXrayOpen = false;
+    this._sandboxActive = false;
+    this._lastConnectionState = "disconnected";
+    this._migrationTimer = null;
+    this._onToggleXrayCallback = null;
+    this._onTabKey = null;
+
     // Game Mode Switcher & Controls Hint
     this.gameMode = "village";
     this.btnModeVillage = document.getElementById("btn-mode-village");
@@ -149,7 +164,13 @@ export class UIController {
     onFlyToStation,
     onBrakeShip,
     onToggleDevTools,
+    onToggleXray,
   }) {
+    this._onToggleXrayCallback = onToggleXray || null;
+
+    this.btnToggleXray?.addEventListener("click", () => {
+      this.toggleXray();
+    });
     this.btnModeVillage?.addEventListener("click", () => {
       if (onGameModeChange) onGameModeChange("village");
     });
@@ -286,6 +307,136 @@ export class UIController {
         }
       };
       window.addEventListener("keydown", this._onEscapeKey);
+
+      if (this._onTabKey && typeof window.removeEventListener === "function") {
+        window.removeEventListener("keydown", this._onTabKey);
+      }
+      this._onTabKey = (e) => {
+        if (!e || e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+        const tag = e.target?.tagName?.toLowerCase?.() || "";
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          e.target?.isContentEditable
+        ) {
+          return;
+        }
+        if (typeof e.preventDefault === "function") {
+          e.preventDefault();
+        }
+        this.toggleXray();
+      };
+      window.addEventListener("keydown", this._onTabKey);
+    }
+  }
+
+  /**
+   * Opens or closes the Engine X-Ray [Tab] diagnostic drawer.
+   */
+  setXrayOpen(open) {
+    const next = Boolean(open);
+    this.isXrayOpen = next;
+
+    if (this.xrayDrawer) {
+      this.xrayDrawer.style.display = next ? "flex" : "none";
+      this.xrayDrawer.setAttribute?.("aria-hidden", next ? "false" : "true");
+    }
+    if (this.btnToggleXray) {
+      this._setElementClass(this.btnToggleXray, "active", next);
+      this.btnToggleXray.setAttribute?.("aria-expanded", next ? "true" : "false");
+    }
+    if (typeof document !== "undefined" && document.body?.dataset) {
+      document.body.dataset.xray = next ? "true" : "false";
+    }
+    if (this._onToggleXrayCallback) {
+      this._onToggleXrayCallback(next);
+    }
+  }
+
+  /**
+   * Toggles the Engine X-Ray [Tab] diagnostic drawer.
+   */
+  toggleXray(forceOpen = null) {
+    const next = forceOpen === null ? !this.isXrayOpen : Boolean(forceOpen);
+    this.setXrayOpen(next);
+    return next;
+  }
+
+  /**
+   * Updates sandbox override state for the X-Ray transport protocol badge.
+   */
+  setSandboxStatus(enabled) {
+    this._sandboxActive = Boolean(enabled);
+    this._syncXrayProtocolBadge();
+  }
+
+  _syncXrayProtocolBadge(stateOverride = null) {
+    if (!this.xrayProtocolBadge) return;
+    const state = stateOverride || this._lastConnectionState || "disconnected";
+    if (this._sandboxActive) {
+      this.xrayProtocolBadge.textContent = "Sandbox";
+      this.xrayProtocolBadge.className = "transport-badge sandbox";
+      return;
+    }
+    if (state === "disconnected") {
+      this.xrayProtocolBadge.textContent = "Offline";
+      this.xrayProtocolBadge.className = "transport-badge offline";
+    } else if (this._lastTransportMode === "webtransport") {
+      this.xrayProtocolBadge.textContent = "HTTP/3";
+      this.xrayProtocolBadge.className = "transport-badge webtransport";
+    } else if (this._lastTransportMode === "websocket") {
+      this.xrayProtocolBadge.textContent = "WSS";
+      this.xrayProtocolBadge.className = "transport-badge websocket";
+    } else if (state === "connecting") {
+      this.xrayProtocolBadge.textContent = "Negotiating";
+      this.xrayProtocolBadge.className = "transport-badge connecting";
+    } else {
+      this.xrayProtocolBadge.textContent = "Online";
+      this.xrayProtocolBadge.className = "transport-badge online";
+    }
+  }
+
+  /**
+   * Flashes the Engine X-Ray migration indicator when an entity crosses a spatial partition boundary.
+   */
+  flashEntityMigration(fromNode, toNode) {
+    if (!this.xrayMigrationIndicator) return;
+    if (this._migrationTimer !== null) {
+      clearTimeout(this._migrationTimer);
+      this._migrationTimer = null;
+    }
+    const label = fromNode && toNode ? `${fromNode} \u2192 ${toNode}` : "Migrating";
+    this.xrayMigrationIndicator.textContent = label;
+    this.xrayMigrationIndicator.className = "xray-migration-badge flashing";
+    this._migrationTimer = setTimeout(() => {
+      this._migrationTimer = null;
+      if (this.xrayMigrationIndicator) {
+        this.xrayMigrationIndicator.textContent = "Stable";
+        this.xrayMigrationIndicator.className = "xray-migration-badge idle";
+      }
+    }, 1200);
+  }
+
+  /**
+   * Updates Engine X-Ray active node ID, migration flash, and delta-compression savings gauge.
+   */
+  updateXrayTelemetry({ nodeId, deltaSavingsPct = 0, rawBytes = 0, migratedFrom = null, migratedTo = null } = {}) {
+    if (this.valNodeId && nodeId) {
+      this.valNodeId.textContent = nodeId;
+    }
+    if (migratedFrom && migratedTo && migratedFrom !== migratedTo) {
+      this.flashEntityMigration(migratedFrom, migratedTo);
+    }
+    if (this.xrayDeltaSavings || this.xrayDeltaBar) {
+      const hasTraffic = Number(rawBytes) > 0;
+      const clamped = hasTraffic ? Math.max(0, Math.min(99.9, Number(deltaSavingsPct) || 0)) : 0;
+      if (this.xrayDeltaSavings) {
+        this.xrayDeltaSavings.textContent = hasTraffic ? `${Math.round(clamped)}% saved` : "0% (Idle)";
+      }
+      if (this.xrayDeltaBar) {
+        this.xrayDeltaBar.style.width = `${clamped.toFixed(1)}%`;
+      }
     }
   }
 
@@ -1046,6 +1197,7 @@ export class UIController {
       state === "connected" || state === "connecting" || state === "disconnected"
         ? state
         : "disconnected";
+    this._lastConnectionState = normalizedState;
 
     const defaultStatusLabel =
       normalizedState === "connected"
@@ -1066,26 +1218,26 @@ export class UIController {
       this.statusText.className = `status-badge ${normalizedState}`;
     }
 
+    const normalizedMode =
+      typeof transportMode === "string" ? transportMode.trim().toLowerCase() : "";
+
+    if (
+      normalizedMode === "webtransport" ||
+      normalizedMode === "http3" ||
+      normalizedMode === "http/3"
+    ) {
+      this._lastTransportMode = "webtransport";
+    } else if (
+      normalizedMode === "websocket" ||
+      normalizedMode === "ws" ||
+      normalizedMode === "wss"
+    ) {
+      this._lastTransportMode = "websocket";
+    } else if (normalizedState !== "connected") {
+      this._lastTransportMode = null;
+    }
+
     if (this.transportBadge) {
-      const normalizedMode =
-        typeof transportMode === "string" ? transportMode.trim().toLowerCase() : "";
-
-      if (
-        normalizedMode === "webtransport" ||
-        normalizedMode === "http3" ||
-        normalizedMode === "http/3"
-      ) {
-        this._lastTransportMode = "webtransport";
-      } else if (
-        normalizedMode === "websocket" ||
-        normalizedMode === "ws" ||
-        normalizedMode === "wss"
-      ) {
-        this._lastTransportMode = "websocket";
-      } else if (normalizedState !== "connected") {
-        this._lastTransportMode = null;
-      }
-
       if (normalizedState === "disconnected") {
         this._lastTransportMode = null;
         this.transportBadge.textContent = "Offline";
@@ -1104,6 +1256,8 @@ export class UIController {
         this.transportBadge.className = "transport-badge online";
       }
     }
+
+    this._syncXrayProtocolBadge(normalizedState);
 
     if (normalizedState === "connected") {
       if (this.btnConnect) this.btnConnect.disabled = true;
