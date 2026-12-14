@@ -61,6 +61,7 @@ spec:
           image: grafana/grafana:11.2.0
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
@@ -77,8 +78,12 @@ spec:
               mountPath: /etc/grafana/provisioning/datasources
             - name: dashboard-providers
               mountPath: /etc/grafana/provisioning/dashboards
+            - name: grafana-data
+              mountPath: /var/lib/grafana
             - name: dashboard-mmo
               mountPath: /var/lib/grafana/dashboards
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: datasources
           configMap:
@@ -86,9 +91,13 @@ spec:
         - name: dashboard-providers
           configMap:
             name: grafana-dashboard-providers
+        - name: grafana-data
+          emptyDir: {}
         - name: dashboard-mmo
           configMap:
             name: grafana-dashboard-mmo-overview
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

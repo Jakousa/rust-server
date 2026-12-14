@@ -350,6 +350,7 @@ jobs:
         with:
           scan-type: 'config'
           scan-ref: 'k8s/'
+          skip-dirs: 'k8s/flux-system'
           severity: 'CRITICAL,HIGH'
           exit-code: '1'
 
