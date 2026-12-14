@@ -1,44 +1,175 @@
-use mmo_gateway::{GatewayServer, SessionRouter};
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::ForwardClientPacketRequest;
+use mmo_gateway::{
+    collect_tls_alt_names, load_pem_certs_and_key, EdgeAuthenticator, GatewayMarketplaceService,
+    GatewayServer, SessionRouter,
+};
 use mmo_storage::cache::{MemoryCache, RedisCache, SessionCacheBackend};
+use mmo_storage::{Database, MarketplaceRepository, MemorySocialBus, RedisSocialBus, SocialBus};
+use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::mpsc;
+
+fn parse_bool_env(val: Option<&str>, default: bool) -> bool {
+    match val.map(|v| v.trim().to_ascii_lowercase()) {
+        Some(ref s) if matches!(s.as_str(), "1" | "true" | "yes" | "on") => true,
+        Some(ref s) if matches!(s.as_str(), "0" | "false" | "no" | "off") => false,
+        _ => default,
+    }
+}
+
+fn non_empty_env(val: Option<String>) -> Option<String> {
+    val.and_then(|s| {
+        let trimmed = s.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    })
+}
+
+#[derive(Debug, Clone)]
+struct GatewayDaemonConfig {
+    listen_addr: String,
+    quic_addr: Option<String>,
+    quic_cert_path: Option<PathBuf>,
+    quic_key_path: Option<PathBuf>,
+    wt_bind_addr: String,
+    ws_bind_addr: String,
+    ws_tls_enabled: bool,
+    admin_addr: std::net::SocketAddr,
+    grpc_addr: std::net::SocketAddr,
+    default_node_addr: String,
+    director_addr: String,
+    gateway_id: String,
+    region: String,
+    probe_addr: String,
+    capacity: u32,
+    redis_url: Option<String>,
+    jwt_secret: Option<String>,
+    jwt_issuer: Option<String>,
+    jwt_audience: Option<String>,
+    handover_secret: Option<String>,
+    auth_required: bool,
+    social_enabled: bool,
+    marketplace_enabled: bool,
+    database_url: Option<String>,
+}
+
+impl GatewayDaemonConfig {
+    fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
+        Self::from_lookup(|key| std::env::var(key).ok())
+    }
+
+    fn from_lookup<F>(mut get_env: F) -> Result<Self, Box<dyn std::error::Error>>
+    where
+        F: FnMut(&str) -> Option<String>,
+    {
+        let listen_addr =
+            non_empty_env(get_env("LISTEN_ADDR")).unwrap_or_else(|| "0.0.0.0:8080".to_string());
+
+        let quic_addr = match non_empty_env(get_env("GATEWAY_QUIC_ADDR")) {
+            Some(v) if matches!(v.to_ascii_lowercase().as_str(), "disabled" | "none" | "off") => {
+                None
+            }
+            Some(v) => Some(v),
+            None => Some("0.0.0.0:4434".to_string()),
+        };
+
+        let quic_cert_path = non_empty_env(get_env("GATEWAY_QUIC_CERT_PATH")).map(PathBuf::from);
+        let quic_key_path = non_empty_env(get_env("GATEWAY_QUIC_KEY_PATH")).map(PathBuf::from);
+
+        let wt_bind_addr = non_empty_env(get_env("WEBTRANSPORT_ADDR"))
+            .unwrap_or_else(|| "0.0.0.0:4433".to_string());
+        let ws_bind_addr =
+            non_empty_env(get_env("WEBSOCKET_ADDR")).unwrap_or_else(|| "0.0.0.0:8443".to_string());
+        let ws_tls_enabled = parse_bool_env(get_env("WEBSOCKET_TLS").as_deref(), false);
+
+        let admin_addr: std::net::SocketAddr = non_empty_env(get_env("ADMIN_ADDR"))
+            .unwrap_or_else(|| "0.0.0.0:9091".to_string())
+            .parse()?;
+
+        let grpc_addr: std::net::SocketAddr = non_empty_env(get_env("GRPC_ADDR"))
+            .unwrap_or_else(|| "0.0.0.0:50050".to_string())
+            .parse()?;
+
+        let default_node_addr = non_empty_env(get_env("DEFAULT_NODE_ADDR"))
+            .unwrap_or_else(|| "127.0.0.1:50052".to_string());
+        let director_addr = non_empty_env(get_env("DIRECTOR_ADDR"))
+            .unwrap_or_else(|| "http://127.0.0.1:50051".to_string());
+        let gateway_id =
+            non_empty_env(get_env("GATEWAY_ID")).unwrap_or_else(|| "gw-local-1".to_string());
+        let region = non_empty_env(get_env("REGION")).unwrap_or_else(|| "us-east".to_string());
+        let probe_addr =
+            non_empty_env(get_env("PROBE_ADDR")).unwrap_or_else(|| "0.0.0.0:8081".to_string());
+        let capacity: u32 = non_empty_env(get_env("CAPACITY"))
+            .unwrap_or_else(|| "10000".to_string())
+            .parse()
+            .unwrap_or(10000);
+
+        let redis_url = non_empty_env(get_env("REDIS_URL"));
+        let jwt_secret = non_empty_env(get_env("GATEWAY_JWT_SECRET"));
+        let jwt_issuer = non_empty_env(get_env("GATEWAY_JWT_ISSUER"));
+        let jwt_audience = non_empty_env(get_env("GATEWAY_JWT_AUDIENCE"));
+        let handover_secret = non_empty_env(get_env("GATEWAY_HANDOVER_SECRET"));
+        let auth_required = parse_bool_env(get_env("GATEWAY_AUTH_REQUIRED").as_deref(), false);
+
+        if auth_required && jwt_secret.is_none() {
+            return Err(
+                "GATEWAY_AUTH_REQUIRED is enabled but GATEWAY_JWT_SECRET is not set".into(),
+            );
+        }
+
+        let social_enabled = parse_bool_env(get_env("GATEWAY_SOCIAL_ENABLED").as_deref(), true);
+        let database_url = non_empty_env(get_env("DATABASE_URL"));
+        let marketplace_enabled = parse_bool_env(
+            get_env("GATEWAY_MARKETPLACE_ENABLED").as_deref(),
+            database_url.is_some(),
+        );
+
+        Ok(Self {
+            listen_addr,
+            quic_addr,
+            quic_cert_path,
+            quic_key_path,
+            wt_bind_addr,
+            ws_bind_addr,
+            ws_tls_enabled,
+            admin_addr,
+            grpc_addr,
+            default_node_addr,
+            director_addr,
+            gateway_id,
+            region,
+            probe_addr,
+            capacity,
+            redis_url,
+            jwt_secret,
+            jwt_issuer,
+            jwt_audience,
+            handover_secret,
+            auth_required,
+            social_enabled,
+            marketplace_enabled,
+            database_url,
+        })
+    }
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let listen_addr = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
-    let wt_bind_addr =
-        std::env::var("WEBTRANSPORT_ADDR").unwrap_or_else(|_| "0.0.0.0:4433".to_string());
-    let ws_bind_addr =
-        std::env::var("WEBSOCKET_ADDR").unwrap_or_else(|_| "0.0.0.0:8443".to_string());
-    let ws_tls_enabled = std::env::var("WEBSOCKET_TLS")
-        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
-        .unwrap_or(false);
-
-    let admin_addr: std::net::SocketAddr = std::env::var("ADMIN_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:9091".to_string())
-        .parse()?;
-
-    let grpc_addr: std::net::SocketAddr = std::env::var("GRPC_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:50050".to_string())
-        .parse()?;
-
-    let default_node_addr =
-        std::env::var("DEFAULT_NODE_ADDR").unwrap_or_else(|_| "127.0.0.1:50052".to_string());
-
-    let director_addr =
-        std::env::var("DIRECTOR_ADDR").unwrap_or_else(|_| "http://127.0.0.1:50051".to_string());
-
-    let gateway_id = std::env::var("GATEWAY_ID").unwrap_or_else(|_| "gw-local-1".to_string());
-    let region = std::env::var("REGION").unwrap_or_else(|_| "us-east".to_string());
-    let probe_addr = std::env::var("PROBE_ADDR").unwrap_or_else(|_| "0.0.0.0:8081".to_string());
-    let capacity: u32 = std::env::var("CAPACITY")
-        .unwrap_or_else(|_| "10000".to_string())
-        .parse()
-        .unwrap_or(10000);
-
-    let redis_url = std::env::var("REDIS_URL").ok();
+    let cfg = GatewayDaemonConfig::from_env()?;
+    let listen_addr = cfg.listen_addr;
+    let wt_bind_addr = cfg.wt_bind_addr;
+    let ws_bind_addr = cfg.ws_bind_addr;
+    let ws_tls_enabled = cfg.ws_tls_enabled;
+    let admin_addr = cfg.admin_addr;
+    let grpc_addr = cfg.grpc_addr;
+    let default_node_addr = cfg.default_node_addr;
+    let director_addr = cfg.director_addr;
+    let gateway_id = cfg.gateway_id;
+    let region = cfg.region;
+    let probe_addr = cfg.probe_addr;
+    let capacity = cfg.capacity;
+    let redis_url = cfg.redis_url;
 
     println!("============================================================");
     println!("          MMO Edge Gateway Daemon Initialized               ");
@@ -46,6 +177,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Gateway ID          : {gateway_id}");
     println!("Region              : {region}");
     println!("Listen Address      : {listen_addr} (TCP)");
+    println!(
+        "QUIC Address        : {}",
+        cfg.quic_addr.as_deref().unwrap_or("Disabled")
+    );
     println!("WebTransport Address: {wt_bind_addr} (UDP)");
     println!(
         "WebSocket Address   : {ws_bind_addr} ({})",
@@ -62,6 +197,40 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         redis_url
             .as_deref()
             .unwrap_or("In-Memory (REDIS_URL not set)")
+    );
+    println!(
+        "Edge JWT Auth       : {}",
+        if cfg.jwt_secret.is_some() {
+            if cfg.auth_required {
+                "Enabled (Required)"
+            } else {
+                "Enabled"
+            }
+        } else {
+            "Disabled (PoC unauthenticated mode)"
+        }
+    );
+    println!(
+        "Social Pub/Sub      : {}",
+        if cfg.social_enabled {
+            if redis_url.is_some() {
+                "Enabled (RedisSocialBus)"
+            } else {
+                "Enabled (MemorySocialBus)"
+            }
+        } else {
+            "Disabled"
+        }
+    );
+    println!(
+        "Edge Marketplace    : {}",
+        if cfg.marketplace_enabled {
+            cfg.database_url
+                .as_deref()
+                .unwrap_or("Enabled (In-Memory SQLite)")
+        } else {
+            "Disabled"
+        }
     );
     println!("------------------------------------------------------------");
 
@@ -86,161 +255,55 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let connection_semaphore = Arc::new(tokio::sync::Semaphore::new(capacity as usize));
     let router = Arc::new(SessionRouter::new());
-    let (packet_tx, mut packet_rx) = mpsc::channel(10000);
-    let server = Arc::new(
-        GatewayServer::with_packet_channel(router, packet_tx)
-            .with_cache(cache)
-            .with_default_node_address(default_node_addr.clone())
-            .with_connection_semaphore(Arc::clone(&connection_semaphore)),
-    );
+    let mut server_builder = GatewayServer::new(router)
+        .with_cache(cache)
+        .with_default_node_address(default_node_addr.clone())
+        .with_connection_semaphore(Arc::clone(&connection_semaphore));
 
-    // Background worker to consume routed client packets and forward to node cluster via BackhaulPool
-    let backhaul_pool = Arc::clone(server.backhaul_pool());
-    let router_clone = Arc::clone(server.router());
-    tokio::spawn(async move {
-        while let Some(mut pkt) = packet_rx.recv().await {
-            let (ch, rx_opt) = backhaul_pool.get_or_create(&pkt.node_address);
-            if let Some(mut rx) = rx_opt {
-                let node_addr = pkt.node_address.clone();
-                let ch_clone = Arc::clone(&ch);
-                tokio::spawn(async move {
-                    use mmo_gateway::backhaul::BackhaulState;
-                    use tracing::Instrument;
-                    let endpoint = if node_addr.starts_with("http") {
-                        node_addr
-                    } else {
-                        format!("http://{}", node_addr)
-                    };
-                    let mut client_opt = None;
-                    let probe_duration =
-                        std::time::Duration::from_millis(ch_clone.probe_interval_ms());
-                    let mut probe_interval = tokio::time::interval(probe_duration);
-                    probe_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-
-                    loop {
-                        tokio::select! {
-                            pkt_opt = rx.recv() => {
-                                match pkt_opt {
-                                    Some(packet) => {
-                                        let opcode = packet.packet.opcode().as_str();
-                                        let span = tracing::info_span!(
-                                            "client_packet_forward",
-                                            session_id = packet.session_id,
-                                            opcode = opcode,
-                                            target_node = %endpoint
-                                        );
-                                        async {
-                                            if client_opt.is_none() {
-                                                client_opt =
-                                                    NodeServiceClient::connect(endpoint.clone()).await.ok();
-                                            }
-                                            if let Some(ref mut client) = client_opt {
-                                                let req = ForwardClientPacketRequest {
-                                                    session_id: packet.session_id,
-                                                    guid: packet.guid.map(|g| g.raw()).unwrap_or(0),
-                                                    packet_data: packet.packet.encode(),
-                                                    session_epoch: packet.session_epoch,
-                                                };
-                                                match client.forward_client_packet(req).await {
-                                                    Ok(_) => ch_clone.record_success(),
-                                                    Err(e) => {
-                                                        ch_clone.record_failure();
-                                                        tracing::error!(error = %e, "Failed forwarding client packet to node");
-                                                        eprintln!(
-                                                            "[Gateway Backhaul] Failed forwarding to node: {e}"
-                                                        );
-                                                        client_opt = None;
-                                                    }
-                                                }
-                                            } else {
-                                                ch_clone.record_failure();
-                                            }
-                                        }
-                                        .instrument(span)
-                                        .await;
-                                    }
-                                    None => break,
-                                }
-                            }
-                            _ = probe_interval.tick() => {
-                                if ch_clone.state() == BackhaulState::HalfOpen {
-                                    if client_opt.is_none() {
-                                        client_opt =
-                                            NodeServiceClient::connect(endpoint.clone()).await.ok();
-                                    }
-                                    if let Some(ref mut client) = client_opt {
-                                        let probe_req = ForwardClientPacketRequest {
-                                            session_id: 0,
-                                            guid: 0,
-                                            packet_data: mmo_schema::client::ClientPacket::Ping(
-                                                mmo_schema::client::PingPacket {
-                                                    timestamp: std::time::SystemTime::now()
-                                                        .duration_since(std::time::UNIX_EPOCH)
-                                                        .unwrap_or_default()
-                                                        .as_millis() as u64,
-                                                },
-                                            )
-                                            .encode(),
-                                            session_epoch: 0,
-                                        };
-                                        match client.forward_client_packet(probe_req).await {
-                                            Ok(_) => {
-                                                ch_clone.record_success();
-                                                tracing::info!(
-                                                    target_node = %endpoint,
-                                                    "Backhaul circuit breaker successfully recovered to Connected via probe"
-                                                );
-                                            }
-                                            Err(e) => {
-                                                ch_clone.record_failure();
-                                                tracing::debug!(
-                                                    target_node = %endpoint,
-                                                    error = %e,
-                                                    "Backhaul probe failed"
-                                                );
-                                                client_opt = None;
-                                            }
-                                        }
-                                    } else {
-                                        ch_clone.record_failure();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-            if let Err(e) = backhaul_pool.send_packet(pkt.clone()) {
-                match e {
-                    mmo_gateway::backhaul::BackhaulError::CircuitBreakerOpen(ref dead_node)
-                    | mmo_gateway::backhaul::BackhaulError::NodeUnreachable(ref dead_node) => {
-                        let healthy = backhaul_pool.healthy_channels();
-                        if let Some(fallback_node) =
-                            healthy.into_iter().find(|addr| addr != dead_node)
-                        {
-                            tracing::warn!(
-                                dead_node = %dead_node,
-                                fallback_node = %fallback_node,
-                                "Reassigning routes from broken node to healthy node"
-                            );
-                            router_clone.reassign_node_routes(dead_node, &fallback_node);
-                            pkt.node_address = fallback_node;
-                            if let Err(err) = backhaul_pool.send_packet(pkt) {
-                                eprintln!(
-                                    "[Gateway] Failed forwarding packet to reassigned node: {err:?}"
-                                );
-                            }
-                        } else {
-                            eprintln!("[Gateway] Failed forwarding packet to BackhaulPool: {e:?}");
-                        }
-                    }
-                    _ => {
-                        eprintln!("[Gateway] Failed forwarding packet to BackhaulPool: {e:?}");
-                    }
-                }
-            }
+    if let Some(ref secret) = cfg.jwt_secret {
+        let mut auth = EdgeAuthenticator::new_hs256(
+            secret.as_bytes(),
+            cfg.jwt_issuer.clone(),
+            cfg.jwt_audience.clone(),
+        );
+        if let Some(ref handover_secret) = cfg.handover_secret {
+            auth = auth.with_handover_secret(handover_secret.as_bytes().to_vec());
         }
-    });
+        server_builder = server_builder.with_authenticator(Arc::new(auth));
+        println!("[Gateway] Edge JWT authenticator enabled (HS256)");
+    }
+
+    if cfg.social_enabled {
+        let social_bus: Arc<dyn SocialBus> = match redis_url {
+            Some(ref url) => match RedisSocialBus::new(url) {
+                Ok(bus) => {
+                    println!("[Gateway] Connected to Redis social pub/sub at {url}");
+                    Arc::new(bus)
+                }
+                Err(e) => {
+                    eprintln!(
+                        "[Gateway] Failed to connect to RedisSocialBus ({e}), falling back to MemorySocialBus"
+                    );
+                    Arc::new(MemorySocialBus::new())
+                }
+            },
+            None => Arc::new(MemorySocialBus::new()),
+        };
+        server_builder = server_builder.with_social_bus(social_bus);
+    }
+
+    if cfg.marketplace_enabled {
+        let db = match cfg.database_url {
+            Some(ref url) => Database::connect(url).await?,
+            None => Database::connect_memory().await?,
+        };
+        let repo = Arc::new(MarketplaceRepository::new(db));
+        let marketplace = Arc::new(GatewayMarketplaceService::new(repo));
+        server_builder = server_builder.with_marketplace(marketplace);
+        println!("[Gateway] Edge marketplace interceptor enabled");
+    }
+
+    let server = Arc::new(server_builder);
 
     let (grpc_shutdown_tx, grpc_shutdown_rx) = tokio::sync::oneshot::channel::<()>();
     let grpc_service = server.create_service();
@@ -300,6 +363,89 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         server.session_sinks(),
         Some(Arc::clone(server.router())),
     );
+
+    // Bind and launch Native QUIC UDP listener
+    let mut quic_shutdown_tx = None;
+    if let Some(ref quic_bind_addr) = cfg.quic_addr {
+        if let Ok(quic_addr) = quic_bind_addr.parse::<std::net::SocketAddr>() {
+            let bind_res = match (&cfg.quic_cert_path, &cfg.quic_key_path) {
+                (Some(cert_path), Some(key_path)) => {
+                    match load_pem_certs_and_key(cert_path, key_path) {
+                        Ok((certs, key)) => server.bind_quic(quic_addr, certs, key),
+                        Err(e) => {
+                            eprintln!("[Gateway] Failed to load QUIC TLS certs: {e}");
+                            let alt_names = collect_tls_alt_names(&["GATEWAY_QUIC_ALT_NAMES"]);
+                            let alt_refs: Vec<&str> =
+                                alt_names.iter().map(String::as_str).collect();
+                            server.bind_quic_self_signed(quic_addr, &alt_refs)
+                        }
+                    }
+                }
+                _ => {
+                    let alt_names = collect_tls_alt_names(&["GATEWAY_QUIC_ALT_NAMES"]);
+                    let alt_refs: Vec<&str> = alt_names.iter().map(String::as_str).collect();
+                    server.bind_quic_self_signed(quic_addr, &alt_refs)
+                }
+            };
+
+            match bind_res {
+                Ok(quic_endpoint) => {
+                    println!("[Gateway] Native QUIC UDP listener bound on UDP {quic_addr}");
+                    let (tx, mut rx) = tokio::sync::oneshot::channel::<()>();
+                    quic_shutdown_tx = Some(tx);
+                    let quic_server = Arc::clone(&server);
+                    let quic_sem = Arc::clone(&connection_semaphore);
+                    let quic_default_node = default_node_addr.clone();
+                    tokio::spawn(async move {
+                        loop {
+                            tokio::select! {
+                                _ = &mut rx => {
+                                    quic_endpoint.close(0u32.into(), b"shutdown");
+                                    break;
+                                }
+                                incoming_opt = quic_endpoint.accept() => {
+                                    let Some(incoming) = incoming_opt else {
+                                        break;
+                                    };
+                                    let Ok(permit) = quic_sem.clone().try_acquire_owned() else {
+                                        metrics::counter!("mmo_gateway_connections_rejected_max_capacity")
+                                            .increment(1);
+                                        continue;
+                                    };
+                                    let session_id = quic_server.next_session_id();
+                                    let srv = Arc::clone(&quic_server);
+                                    let target_node = srv
+                                        .router()
+                                        .select_node_for_new_session(
+                                            Some((0.0, 0.0, 5.0)),
+                                            Some(&quic_default_node),
+                                        )
+                                        .unwrap_or_else(|| quic_default_node.clone());
+                                    let _ = srv.register_session_fallback(session_id, target_node);
+                                    tokio::spawn(async move {
+                                        let _permit = permit;
+                                        match incoming.await {
+                                            Ok(conn) => {
+                                                let _ = srv.handle_quic_connection(conn, session_id).await;
+                                            }
+                                            Err(e) => {
+                                                tracing::debug!(error = %e, "QUIC incoming handshake failed");
+                                            }
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    });
+                }
+                Err(e) => {
+                    eprintln!("[Gateway] Failed to bind QUIC UDP listener on {quic_addr}: {e}");
+                }
+            }
+        } else {
+            eprintln!("[Gateway] Invalid GATEWAY_QUIC_ADDR: {quic_bind_addr}");
+        }
+    }
 
     // Bind and launch WebTransport HTTP/3 listener (with self-signed cert discovery)
     let mut wt_shutdown_tx = None;
@@ -408,6 +554,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    if let Some(tx) = quic_shutdown_tx {
+        let _ = tx.send(());
+    }
     if let Some(tx) = wt_shutdown_tx {
         let _ = tx.send(());
     }
@@ -427,4 +576,75 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), grpc_handle).await;
     println!("[Gateway] Clean shutdown complete (closed {drained} active session(s)).");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn test_gateway_daemon_config_defaults() {
+        let env: HashMap<&str, &str> = HashMap::new();
+        let cfg = GatewayDaemonConfig::from_lookup(|k| env.get(k).map(|v| (*v).to_string()))
+            .expect("default config should succeed");
+
+        assert_eq!(cfg.listen_addr, "0.0.0.0:8080");
+        assert_eq!(cfg.quic_addr.as_deref(), Some("0.0.0.0:4434"));
+        assert!(!cfg.auth_required);
+        assert!(cfg.jwt_secret.is_none());
+        assert!(cfg.social_enabled);
+        assert!(!cfg.marketplace_enabled);
+    }
+
+    #[test]
+    fn test_gateway_daemon_config_subsystems_enabled() {
+        let mut env = HashMap::new();
+        env.insert("GATEWAY_QUIC_ADDR", "127.0.0.1:14434");
+        env.insert("GATEWAY_JWT_SECRET", "super_secret_key");
+        env.insert("GATEWAY_JWT_ISSUER", "mmo-auth");
+        env.insert("GATEWAY_JWT_AUDIENCE", "mmo-gateway");
+        env.insert("GATEWAY_AUTH_REQUIRED", "true");
+        env.insert("GATEWAY_SOCIAL_ENABLED", "true");
+        env.insert("GATEWAY_MARKETPLACE_ENABLED", "true");
+        env.insert("DATABASE_URL", "sqlite::memory:");
+
+        let cfg = GatewayDaemonConfig::from_lookup(|k| env.get(k).map(|v| (*v).to_string()))
+            .expect("explicit config should succeed");
+
+        assert_eq!(cfg.quic_addr.as_deref(), Some("127.0.0.1:14434"));
+        assert!(cfg.auth_required);
+        assert_eq!(cfg.jwt_secret.as_deref(), Some("super_secret_key"));
+        assert_eq!(cfg.jwt_issuer.as_deref(), Some("mmo-auth"));
+        assert_eq!(cfg.jwt_audience.as_deref(), Some("mmo-gateway"));
+        assert!(cfg.social_enabled);
+        assert!(cfg.marketplace_enabled);
+        assert_eq!(cfg.database_url.as_deref(), Some("sqlite::memory:"));
+    }
+
+    #[test]
+    fn test_gateway_daemon_config_auth_required_without_secret_fails() {
+        let mut env = HashMap::new();
+        env.insert("GATEWAY_AUTH_REQUIRED", "true");
+
+        let err = GatewayDaemonConfig::from_lookup(|k| env.get(k).map(|v| (*v).to_string()))
+            .expect_err("auth_required without secret should fail");
+        assert!(err.to_string().contains("GATEWAY_JWT_SECRET"));
+    }
+
+    #[test]
+    fn test_gateway_daemon_config_disable_flags() {
+        let mut env = HashMap::new();
+        env.insert("GATEWAY_QUIC_ADDR", "disabled");
+        env.insert("GATEWAY_SOCIAL_ENABLED", "false");
+        env.insert("DATABASE_URL", "sqlite::memory:");
+        env.insert("GATEWAY_MARKETPLACE_ENABLED", "false");
+
+        let cfg = GatewayDaemonConfig::from_lookup(|k| env.get(k).map(|v| (*v).to_string()))
+            .expect("disable flags should succeed");
+
+        assert!(cfg.quic_addr.is_none());
+        assert!(!cfg.social_enabled);
+        assert!(!cfg.marketplace_enabled);
+    }
 }

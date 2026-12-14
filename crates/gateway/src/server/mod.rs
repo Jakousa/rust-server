@@ -1012,6 +1012,7 @@ impl GatewayServer {
                 packet,
                 &self.dispatcher,
                 &self.packet_tx,
+                Some(&self.backhaul_pool),
                 Some(&intercept_handler),
             )
             .await
@@ -1076,6 +1077,7 @@ impl GatewayServer {
             self.packet_tx.clone(),
         )
         .await?
+        .with_backhaul_pool(self.backhaul_pool.clone())
         .with_intercept_handler(self.intercept_handler());
 
         if let Some(ref auth) = self.authenticator {
@@ -1107,6 +1109,7 @@ impl GatewayServer {
             self.packet_tx.clone(),
         )
         .await?
+        .with_backhaul_pool(self.backhaul_pool.clone())
         .with_intercept_handler(self.intercept_handler())
         .with_handshake_timeout(self.handshake_timeout());
 
@@ -1183,6 +1186,7 @@ impl GatewayServer {
              permit: tokio::sync::OwnedSemaphorePermit| {
                 let dispatcher = self.dispatcher.clone();
                 let packet_tx = self.packet_tx.clone();
+                let backhaul_pool = self.backhaul_pool.clone();
                 let intercept = intercept_handler.clone();
                 let router = self.router.clone();
                 let default_node_address = self.default_node_address.clone();
@@ -1226,6 +1230,7 @@ impl GatewayServer {
                                     pkt,
                                     &dispatcher,
                                     &packet_tx,
+                                    Some(&backhaul_pool),
                                     Some(&intercept),
                                 )
                                 .await
@@ -1472,6 +1477,7 @@ impl GatewayServer {
                                     packet,
                                     &self.dispatcher,
                                     &self.packet_tx,
+                                    Some(&self.backhaul_pool),
                                     Some(&intercept_handler),
                                 )
                                 .await

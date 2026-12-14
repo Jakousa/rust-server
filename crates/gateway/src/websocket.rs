@@ -62,6 +62,7 @@ pub struct WebSocketServer {
     session_counter: Arc<AtomicU64>,
     session_sinks: Arc<DashMap<u64, SessionSink>>,
     packet_tx: Option<mpsc::Sender<RoutedPacket>>,
+    backhaul_pool: Option<Arc<crate::backhaul::BackhaulPool>>,
     authenticator: Option<Arc<crate::auth::EdgeAuthenticator>>,
     default_node_address: Option<String>,
     intercept_handler: Option<crate::server::GatewayInterceptHandler>,
@@ -90,6 +91,7 @@ impl WebSocketServer {
             session_counter,
             session_sinks,
             packet_tx,
+            backhaul_pool: None,
             authenticator: None,
             default_node_address: None,
             intercept_handler: None,
@@ -111,6 +113,12 @@ impl WebSocketServer {
         authenticator: Arc<crate::auth::EdgeAuthenticator>,
     ) -> Self {
         self.authenticator = Some(authenticator);
+        self
+    }
+
+    /// Configures a persistent backhaul pool for direct session-to-node packet dispatch.
+    pub fn with_backhaul_pool(mut self, backhaul_pool: Arc<crate::backhaul::BackhaulPool>) -> Self {
+        self.backhaul_pool = Some(backhaul_pool);
         self
     }
 
@@ -191,6 +199,7 @@ impl WebSocketServer {
                     let dispatcher = self.dispatcher.clone();
                     let session_sinks = self.session_sinks.clone();
                     let packet_tx = self.packet_tx.clone();
+                    let backhaul_pool = self.backhaul_pool.clone();
                     let authenticator = self.authenticator.clone();
                     let default_node = self.default_node_address.clone();
                     let intercept_handler = self.intercept_handler.clone();
@@ -207,6 +216,7 @@ impl WebSocketServer {
                             dispatcher,
                             session_sinks,
                             packet_tx,
+                            backhaul_pool,
                             authenticator,
                             default_node,
                             intercept_handler,
@@ -253,6 +263,7 @@ impl WebSocketServer {
         dispatcher: PacketDispatcher,
         session_sinks: Arc<DashMap<u64, SessionSink>>,
         packet_tx: Option<mpsc::Sender<RoutedPacket>>,
+        backhaul_pool: Option<Arc<crate::backhaul::BackhaulPool>>,
         authenticator: Option<Arc<crate::auth::EdgeAuthenticator>>,
         default_node_address: Option<String>,
         intercept_handler: Option<crate::server::GatewayInterceptHandler>,
@@ -283,6 +294,7 @@ impl WebSocketServer {
                 dispatcher,
                 session_sinks,
                 packet_tx,
+                backhaul_pool,
                 authenticator,
                 default_node_address,
                 intercept_handler,
@@ -306,6 +318,7 @@ impl WebSocketServer {
                 dispatcher,
                 session_sinks,
                 packet_tx,
+                backhaul_pool,
                 authenticator,
                 default_node_address,
                 intercept_handler,
@@ -323,6 +336,7 @@ impl WebSocketServer {
         dispatcher: PacketDispatcher,
         session_sinks: Arc<DashMap<u64, SessionSink>>,
         packet_tx: Option<mpsc::Sender<RoutedPacket>>,
+        backhaul_pool: Option<Arc<crate::backhaul::BackhaulPool>>,
         authenticator: Option<Arc<crate::auth::EdgeAuthenticator>>,
         default_node_address: Option<String>,
         intercept_handler: Option<crate::server::GatewayInterceptHandler>,
@@ -490,6 +504,7 @@ impl WebSocketServer {
             &router,
             &dispatcher,
             &packet_tx,
+            backhaul_pool.as_ref(),
             &session_sinks,
             authenticator.is_some(),
             default_node_address.as_deref(),
@@ -525,6 +540,7 @@ impl WebSocketServer {
                                 &router,
                                 &dispatcher,
                                 &packet_tx,
+                                backhaul_pool.as_ref(),
                                 &session_sinks,
                                 authenticator.is_some(),
                                 default_node_address.as_deref(),
@@ -559,6 +575,7 @@ impl WebSocketServer {
         router: &SessionRouter,
         dispatcher: &PacketDispatcher,
         packet_tx: &Option<mpsc::Sender<RoutedPacket>>,
+        backhaul_pool: Option<&Arc<crate::backhaul::BackhaulPool>>,
         session_sinks: &DashMap<u64, SessionSink>,
         has_authenticator: bool,
         default_node_address: Option<&str>,
@@ -603,6 +620,7 @@ impl WebSocketServer {
                         pkt,
                         dispatcher,
                         packet_tx,
+                        backhaul_pool,
                         intercept_handler,
                     )
                     .await;
