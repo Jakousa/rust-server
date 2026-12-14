@@ -97,6 +97,9 @@ jobs:
       - name: Clippy Linter
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Check Architectural Boundaries
+        run: python3 scripts/check-architecture-boundaries.py
+
       - name: Check WASM Target (mmo-client-wasm)
         run: cargo clippy --package mmo-client-wasm --target wasm32-unknown-unknown -- -D warnings
 
