@@ -42,6 +42,7 @@ jobs:
           filters: |
             code:
               - 'crates/**'
+              - 'examples/**'
               - 'web/**'
               - 'scripts/**'
               - '.cargo/**'
@@ -204,6 +205,9 @@ jobs:
           TEST_POSTGRES_URL: postgres://mmo:mmo_test_password@localhost:5432/mmo_test
           REQUIRE_POSTGRES_TEST: "1"
         run: cargo llvm-cov nextest --workspace --all-targets --ignore-filename-regex 'main\.rs' --fail-under-lines 85 --lcov --output-path lcov.info
+
+      - name: Test Hello MMO Example
+        run: cargo test --manifest-path examples/hello-mmo/Cargo.toml
 
       - name: Upload Coverage Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
