@@ -38,7 +38,7 @@ pub struct ObserverConfig {
     pub full_refresh_interval_ticks: u64,
     /// Whether to include the observer's own entity in AoI packets. Default is false.
     pub include_self: bool,
-    /// Whether to compress entity updates into batched delta state packets. Default is false.
+    /// Whether to compress entity updates into batched delta state packets. Default is true.
     pub enable_delta_compression: bool,
     /// Maximum number of historical tick snapshots retained for delta differencing. Default is 60 (3 seconds at 20 Hz).
     pub history_depth_ticks: usize,
@@ -59,7 +59,7 @@ impl Default for ObserverConfig {
             position_epsilon_sq: 0.0001,
             full_refresh_interval_ticks: 20,
             include_self: false,
-            enable_delta_compression: false,
+            enable_delta_compression: true,
             history_depth_ticks: 60,
             enable_frustum_culling: false,
             fov_degrees: 90.0,
@@ -1436,6 +1436,7 @@ mod tests {
 
         let config = ObserverConfig {
             base_radius: 20.0,
+            enable_delta_compression: false,
             ..Default::default()
         };
         aoi.register_observer(10, player, config);
@@ -1500,6 +1501,7 @@ mod tests {
         let config = ObserverConfig {
             base_radius: 20.0,
             full_refresh_interval_ticks: 5,
+            enable_delta_compression: false,
             ..Default::default()
         };
         aoi.register_observer(1, player, config);
@@ -1554,6 +1556,7 @@ mod tests {
         let config = ObserverConfig {
             base_radius: 40.0,
             max_entities: 5,
+            enable_delta_compression: false,
             ..Default::default()
         };
         aoi.register_observer(1, player, config);
@@ -1946,9 +1949,12 @@ mod tests {
         let observed_ids: Vec<u64> = jobs[0]
             .packets
             .iter()
-            .filter_map(|p| match p {
-                ClientPacket::EntityState(s) => Some(s.entity_id),
-                _ => None,
+            .flat_map(|p| match p {
+                ClientPacket::EntityState(s) => vec![s.entity_id],
+                ClientPacket::EntityDeltaBatch(batch) => {
+                    batch.deltas.iter().map(|d| d.entity_id).collect()
+                }
+                _ => Vec::new(),
             })
             .collect();
 

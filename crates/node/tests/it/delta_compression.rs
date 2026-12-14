@@ -271,3 +271,205 @@ fn test_density_throttling_and_frustum_culling_egress_scaling() {
         }
     }
 }
+
+/// Replicates `mmo-client-wasm`'s `ClientEntityReplica::apply_delta` logic using `mmo-schema`
+/// primitives so `crates/node` can verify end-to-end wire decoding without depending on
+/// the leaf `mmo-client-wasm` crate.
+#[derive(Default, Debug)]
+struct TestClientReplica {
+    position: (f32, f32, f32),
+    health: u32,
+    max_health: u32,
+}
+
+impl TestClientReplica {
+    fn apply_delta(&mut self, delta: &mmo_schema::client::EntityDeltaState) {
+        use mmo_schema::client::delta_flags;
+        let mask = delta.field_mask;
+        if mask & delta_flags::MASK_KEYFRAME != 0 {
+            self.position = delta.position;
+        } else {
+            if mask & delta_flags::MASK_DELTA_POS_X != 0 {
+                self.position.0 += delta.position.0;
+            }
+            if mask & delta_flags::MASK_DELTA_POS_Y != 0 {
+                self.position.1 += delta.position.1;
+            }
+            if mask & delta_flags::MASK_DELTA_POS_Z != 0 {
+                self.position.2 += delta.position.2;
+            }
+        }
+        if mask & delta_flags::MASK_HEALTH != 0 {
+            self.health = delta.health;
+        }
+        if mask & delta_flags::MASK_MAX_HEALTH != 0 {
+            self.max_health = delta.max_health;
+        }
+        if mask & delta_flags::MASK_ATTRIBUTES != 0 {
+            for attr in &delta.attributes {
+                if attr.attribute_id == 0 {
+                    self.health = attr.value;
+                } else if attr.attribute_id == 1 {
+                    self.max_health = attr.value;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_e2e_default_delta_compression_baseline_ack_and_schema_decode() {
+    use bytes::BytesMut;
+    use mmo_core::guid::EntityType;
+    use mmo_core::AttributeSet;
+    use mmo_node::sim::TickSimulation;
+    use mmo_schema::client::{delta_flags, ClientAckPacket, ClientPacket};
+
+    // 1. Verify ObserverConfig::default() enables delta compression out of the box
+    let default_cfg = ObserverConfig::default();
+    assert!(
+        default_cfg.enable_delta_compression,
+        "ObserverConfig::default() must enable delta compression"
+    );
+
+    let bounds = BoundingBox3D::new((-500.0, -500.0, -500.0), (500.0, 500.0, 500.0));
+    let mut sim = TickSimulation::new(1, bounds);
+
+    let player = Guid::new(EntityType::Player, 1, 10);
+    let npc = Guid::new(EntityType::Npc, 1, 20);
+    let session_id = 42u64;
+
+    sim.spawn_entity(player, (0.0, 0.0, 0.0));
+    sim.register_aoi_observer(session_id, player, ObserverConfig::default());
+
+    sim.spawn_entity(npc, (10.0, 0.0, 0.0));
+    let mut attrs = AttributeSet::new();
+    attrs.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
+    sim.entity_store
+        .get_mut_by_guid(npc)
+        .unwrap()
+        .add_component(attrs);
+
+    // 2. Tick 1: NPC enters AoI -> keyframe EntityDeltaBatchPacket with baseline_tick == 0
+    sim.step_tick();
+    let jobs = sim.drain_broadcast_jobs();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].packets.len(), 1);
+
+    let wire_bytes_1 = jobs[0].packets[0].encode();
+    let mut buf = BytesMut::from(&wire_bytes_1[..]);
+    let decoded_1 = ClientPacket::decode_frame(&mut buf)
+        .expect("decode tick 1 frame")
+        .expect("tick 1 packet present");
+
+    let mut replica = TestClientReplica::default();
+    let ack_tick = match decoded_1 {
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(batch.baseline_tick, 0);
+            assert_eq!(batch.deltas.len(), 1);
+            let d = &batch.deltas[0];
+            assert_eq!(d.entity_id, npc.raw());
+            assert_ne!(
+                d.field_mask & delta_flags::MASK_KEYFRAME,
+                0,
+                "initial enter must be a keyframe"
+            );
+            replica.apply_delta(d);
+            assert!((replica.position.0 - 10.0).abs() < 0.02);
+            assert_eq!(replica.health, 100);
+            assert_eq!(replica.max_health, 100);
+            batch.server_tick
+        }
+        other => panic!("Expected EntityDeltaBatch on enter, got {:?}", other),
+    };
+
+    // 3. Client sends ClientAckPacket for ack_tick (encoded/decoded via mmo-schema)
+    let ack_wire = ClientPacket::ClientAck(ClientAckPacket {
+        session_id,
+        observed_tick: ack_tick,
+        ack_mask: 0,
+    })
+    .encode();
+    let mut ack_buf = BytesMut::from(&ack_wire[..]);
+    match ClientPacket::decode_frame(&mut ack_buf)
+        .expect("decode ack")
+        .expect("ack present")
+    {
+        ClientPacket::ClientAck(ack) => sim.queue_client_ack(ack),
+        other => panic!("Expected ClientAck, got {:?}", other),
+    }
+
+    // 4. Move NPC slightly and reduce health -> should emit incremental delta against ack_tick
+    {
+        let ent = sim.entity_store.get_mut_by_guid(npc).unwrap();
+        let old_pos = ent.position;
+        let new_pos = (10.5, 0.0, -0.25);
+        ent.position = new_pos;
+        sim.octree.remove(npc, old_pos);
+        sim.octree.insert(npc, new_pos);
+        if let Some(attr_set) = ent.get_component_mut::<AttributeSet>() {
+            attr_set.set_current("health", 75.0).unwrap();
+        }
+    }
+
+    sim.step_tick();
+    let jobs = sim.drain_broadcast_jobs();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].packets.len(), 1);
+
+    let wire_bytes_2 = jobs[0].packets[0].encode();
+    let mut buf2 = BytesMut::from(&wire_bytes_2[..]);
+    let decoded_2 = ClientPacket::decode_frame(&mut buf2)
+        .expect("decode tick 2 frame")
+        .expect("tick 2 packet present");
+
+    match decoded_2 {
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(
+                batch.baseline_tick, ack_tick,
+                "server must delta-encode against client's acknowledged baseline tick"
+            );
+            assert_eq!(batch.deltas.len(), 1);
+            let d = &batch.deltas[0];
+            assert_eq!(d.entity_id, npc.raw());
+            assert_eq!(
+                d.field_mask & delta_flags::MASK_KEYFRAME,
+                0,
+                "incremental update after ACK must NOT be a keyframe"
+            );
+            assert_ne!(
+                d.field_mask & delta_flags::MASK_DELTA_POS_X,
+                0,
+                "X delta flag must be set"
+            );
+            assert_ne!(
+                d.field_mask & delta_flags::MASK_DELTA_POS_Z,
+                0,
+                "Z delta flag must be set"
+            );
+            replica.apply_delta(d);
+            assert!((replica.position.0 - 10.5).abs() < 0.02);
+            assert!((replica.position.1 - 0.0).abs() < 0.02);
+            assert!((replica.position.2 - (-0.25)).abs() < 0.02);
+            assert_eq!(replica.health, 75);
+        }
+        other => panic!("Expected incremental EntityDeltaBatch, got {:?}", other),
+    }
+
+    // 5. Despawn NPC -> EntityDeltaBatch carries despawns list
+    sim.despawn_entity(npc);
+    sim.step_tick();
+    let jobs = sim.drain_broadcast_jobs();
+    assert_eq!(jobs.len(), 1);
+    let wire_bytes_3 = jobs[0].packets[0].encode();
+    let mut buf3 = BytesMut::from(&wire_bytes_3[..]);
+    match ClientPacket::decode_frame(&mut buf3)
+        .expect("decode tick 3 frame")
+        .expect("tick 3 packet present")
+    {
+        ClientPacket::EntityDeltaBatch(batch) => {
+            assert_eq!(batch.despawns, vec![npc.raw()]);
+        }
+        other => panic!("Expected EntityDeltaBatch with despawn, got {:?}", other),
+    }
+}

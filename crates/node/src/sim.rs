@@ -2507,13 +2507,20 @@ mod tests {
         // Spawn NPC within AoI radius
         sim.spawn_entity(npc, (15.0, 10.0, 10.0));
 
-        // Step 2: NPC enters AoI -> broadcast job generated
+        // Step 2: NPC enters AoI -> broadcast job generated with EntityDeltaBatch (default delta compression)
         sim.step_tick();
         let jobs = sim.drain_broadcast_jobs();
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].session_id, 1);
         assert_eq!(jobs[0].player_guid, player);
         assert_eq!(jobs[0].packets.len(), 1);
+        match &jobs[0].packets[0] {
+            mmo_schema::client::ClientPacket::EntityDeltaBatch(batch) => {
+                assert_eq!(batch.deltas.len(), 1);
+                assert_eq!(batch.deltas[0].entity_id, npc.raw());
+            }
+            other => panic!("Expected EntityDeltaBatch on enter, got {:?}", other),
+        }
 
         // Queue drained
         assert!(sim.drain_broadcast_jobs().is_empty());
@@ -2525,10 +2532,10 @@ mod tests {
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].packets.len(), 1);
         match &jobs[0].packets[0] {
-            mmo_schema::client::ClientPacket::EntityDespawn(d) => {
-                assert_eq!(d.entity_id, npc.raw());
+            mmo_schema::client::ClientPacket::EntityDeltaBatch(batch) => {
+                assert_eq!(batch.despawns, vec![npc.raw()]);
             }
-            other => panic!("Expected EntityDespawn, got {:?}", other),
+            other => panic!("Expected EntityDeltaBatch with despawn, got {:?}", other),
         }
     }
 
