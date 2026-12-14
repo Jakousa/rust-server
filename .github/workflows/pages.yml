@@ -5,11 +5,15 @@ on:
     branches: [ main ]
     paths:
       - 'site/**'
+      - 'docs/**'
+      - 'ARCHITECTURE.md'
       - '.github/workflows/pages.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'site/**'
+      - 'docs/**'
+      - 'ARCHITECTURE.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -22,7 +26,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build VitePress Site
+    name: Build VitePress Site & Rustdoc API
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,6 +39,17 @@ jobs:
           cache: 'npm'
           cache-dependency-path: site/package-lock.json
 
+      - name: Install Protoc
+        uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
       - name: Setup Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -44,6 +59,70 @@ jobs:
 
       - name: Build static site
         run: npm --prefix site run build
+
+      - name: Generate workspace rustdoc
+        run: cargo doc --no-deps --workspace
+
+      - name: Assemble hosted rustdoc API reference
+        run: |
+          mkdir -p site/.vitepress/dist/api
+          cp -r target/doc/* site/.vitepress/dist/api/
+          cat << 'EOF' > site/.vitepress/dist/api/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>rust-server — Workspace Rustdoc API Reference</title>
+            <style>
+              :root { color-scheme: light dark; }
+              body {
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                max-width: 880px;
+                margin: 3rem auto;
+                padding: 0 1.25rem;
+                line-height: 1.6;
+              }
+              h1 { margin-bottom: 0.25rem; }
+              .subtitle { opacity: 0.75; margin-top: 0; margin-bottom: 2rem; }
+              .grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+                gap: 1rem;
+              }
+              .card {
+                display: block;
+                padding: 1rem 1.25rem;
+                border: 1px solid rgba(128, 128, 128, 0.3);
+                border-radius: 8px;
+                text-decoration: none;
+                color: inherit;
+              }
+              .card:hover { border-color: #e05d28; }
+              .card strong { display: block; font-size: 1.05rem; color: #e05d28; }
+              .card span { font-size: 0.9rem; opacity: 0.8; }
+              .back { display: inline-block; margin-bottom: 1.5rem; color: #e05d28; text-decoration: none; }
+            </style>
+          </head>
+          <body>
+            <a class="back" href="/rust-server/docs/">&larr; Back to Developer Docs Portal</a>
+            <h1>rust-server Rustdoc API Reference</h1>
+            <p class="subtitle">Generated workspace API documentation for all server, schema, gameplay, plugin, and WASM crates.</p>
+            <div class="grid">
+              <a class="card" href="./mmo_core/index.html"><strong>mmo_core</strong><span>GUIDs, ECS ComponentStore, SparseOctree, EventQueue, HookDispatcher</span></a>
+              <a class="card" href="./mmo_schema/index.html"><strong>mmo_schema</strong><span>0x4D4D wire codecs, LEB128 varints, quantizers, gRPC schemas</span></a>
+              <a class="card" href="./mmo_node/index.html"><strong>mmo_node</strong><span>20 Hz TickSimulation, kinematics anti-cheat, AoI, 2PC migration</span></a>
+              <a class="card" href="./mmo_gateway/index.html"><strong>mmo_gateway</strong><span>HTTP/3 WebTransport, WSS fallback, QUIC/TCP, DashMap routing</span></a>
+              <a class="card" href="./mmo_director/index.html"><strong>mmo_director</strong><span>Global octree balancing, heartbeats, 3.5s orphan recovery</span></a>
+              <a class="card" href="./mmo_storage/index.html"><strong>mmo_storage</strong><span>PostgreSQL/SQLite persistence, 2PC containers, ACID trades</span></a>
+              <a class="card" href="./mmo_gameplay/index.html"><strong>mmo_gameplay</strong><span>VillagePlugin, AsteroidMiningPlugin, InventoryPlugin, TradePlugin, CombatPlugin</span></a>
+              <a class="card" href="./mmo_plugin_voxel/index.html"><strong>mmo_plugin_voxel</strong><span>VoxelTerrainPlugin, 16x16x16 PaletteChunk RLE terrain</span></a>
+              <a class="card" href="./mmo_client_wasm/index.html"><strong>mmo_client_wasm</strong><span>Browser WASM prediction, interpolation, and delta decoding</span></a>
+              <a class="card" href="./mmo_loadtest/index.html"><strong>mmo_loadtest</strong><span>BotSwarm load &amp; chaos validation harness</span></a>
+            </div>
+          </body>
+          </html>
+          EOF
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
