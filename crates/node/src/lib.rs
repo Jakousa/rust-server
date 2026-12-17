@@ -12,6 +12,7 @@ pub mod history;
 pub mod instance;
 pub mod kinematics;
 pub mod network;
+pub mod replay;
 pub mod runner;
 pub mod sector;
 pub mod sim;
@@ -40,6 +41,10 @@ pub use network::{
     extract_initiator, make_remote_command, BatchMigrationReport, BroadcastJob, EntityVelocity,
     GhostBroadcaster, GhostRecord, GhostStore, MigrationError, NetworkError, NodeServiceImpl,
     RemoteCommandErrorCode,
+};
+pub use replay::{
+    compute_simulation_state_hash, BoundaryEvent, FileTickSink, RecordedClientInput, ReplayEngine,
+    ReplayError, ReplayReport, ReplayTickResult, RollingRingRecorder, TickRecord, TickRecorder,
 };
 pub use runner::{
     configure_simulation_runtime, resolve_advertise_addr, run_node_daemon_with_config,
