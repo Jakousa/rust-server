@@ -1953,6 +1953,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mmo-client-ffi"
+version = "0.1.0"
+dependencies = [
+ "mmo-schema",
+]
+
+[[package]]
 name = "mmo-client-wasm"
 version = "0.1.0"
 dependencies = [
