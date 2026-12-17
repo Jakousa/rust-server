@@ -43,6 +43,26 @@ export class UIController {
     this._onToggleXrayCallback = null;
     this._onTabKey = null;
 
+    // Spectator / Free-Cam [F] Toggle
+    this.btnToggleFreecam = document.getElementById("btn-toggle-freecam");
+    this.freecamPillLabel = document.getElementById("freecam-pill-label");
+    this.isFreeCamActive = false;
+    this._onToggleFreeCamCallback = null;
+    this._onFreeCamKey = null;
+
+    // Village Guided Walkthrough & Multi-Tab Actions
+    this.villageWalkthroughPanel = document.getElementById("village-walkthrough-panel");
+    this.walkthroughProgress = document.getElementById("walkthrough-progress");
+    this.btnToggleWalkthrough = document.getElementById("btn-toggle-walkthrough");
+    this.walkthroughBody = document.getElementById("walkthrough-body");
+    this.walkthroughStepMove = document.getElementById("walkthrough-step-move");
+    this.walkthroughStepBarter = document.getElementById("walkthrough-step-barter");
+    this.walkthroughStepTrade = document.getElementById("walkthrough-step-trade");
+    this.btnOpenSecondTab = document.getElementById("btn-open-second-tab");
+    this.btnCopySessionLink = document.getElementById("btn-copy-session-link");
+    this._walkthroughCollapsed = false;
+    this._walkthroughSteps = { move: false, barter: false, trade: false };
+
     // Game Mode Switcher & Controls Hint
     this.gameMode = "village";
     this.btnModeVillage = document.getElementById("btn-mode-village");
@@ -143,6 +163,7 @@ export class UIController {
 
     this._renderEmptyPlaceholderGrid(this.inventoryGrid);
     this._renderEmptyPlaceholderGrid(this.asteroidCargoGrid);
+    this._syncWalkthroughUi();
   }
 
   initEvents({
@@ -165,11 +186,31 @@ export class UIController {
     onBrakeShip,
     onToggleDevTools,
     onToggleXray,
+    onToggleFreeCam,
+    onOpenSecondTab,
+    onCopySessionLink,
   }) {
     this._onToggleXrayCallback = onToggleXray || null;
+    this._onToggleFreeCamCallback = onToggleFreeCam || null;
 
     this.btnToggleXray?.addEventListener("click", () => {
       this.toggleXray();
+    });
+
+    this.btnToggleFreecam?.addEventListener("click", () => {
+      if (this._onToggleFreeCamCallback) this._onToggleFreeCamCallback();
+    });
+
+    this.btnToggleWalkthrough?.addEventListener("click", () => {
+      this.toggleWalkthroughCollapsed();
+    });
+
+    this.btnOpenSecondTab?.addEventListener("click", () => {
+      if (onOpenSecondTab) onOpenSecondTab();
+    });
+
+    this.btnCopySessionLink?.addEventListener("click", () => {
+      if (onCopySessionLink) onCopySessionLink();
     });
     this.btnModeVillage?.addEventListener("click", () => {
       if (onGameModeChange) onGameModeChange("village");
@@ -328,6 +369,111 @@ export class UIController {
         this.toggleXray();
       };
       window.addEventListener("keydown", this._onTabKey);
+
+      if (this._onFreeCamKey && typeof window.removeEventListener === "function") {
+        window.removeEventListener("keydown", this._onFreeCamKey);
+      }
+      this._onFreeCamKey = (e) => {
+        if (!e || typeof e.key !== "string" || e.key.toLowerCase() !== "f") return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+        const tag = e.target?.tagName?.toLowerCase?.() || "";
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          e.target?.isContentEditable
+        ) {
+          return;
+        }
+        if (typeof e.preventDefault === "function") {
+          e.preventDefault();
+        }
+        if (this._onToggleFreeCamCallback) {
+          this._onToggleFreeCamCallback();
+        }
+      };
+      window.addEventListener("keydown", this._onFreeCamKey);
+    }
+  }
+
+  /**
+   * Updates Spectator / Free-Cam pill state.
+   */
+  setFreeCamActive(active) {
+    const next = Boolean(active);
+    this.isFreeCamActive = next;
+    if (this.btnToggleFreecam) {
+      this._setElementClass(this.btnToggleFreecam, "active", next);
+      this.btnToggleFreecam.setAttribute?.("aria-pressed", next ? "true" : "false");
+    }
+    if (this.freecamPillLabel) {
+      this.freecamPillLabel.textContent = next ? "Free-Cam: ON" : "Free-Cam";
+    }
+  }
+
+  /**
+   * Collapses or expands the Village Walkthrough onboarding checklist.
+   */
+  setWalkthroughCollapsed(collapsed) {
+    const next = Boolean(collapsed);
+    this._walkthroughCollapsed = next;
+    if (this.walkthroughBody) {
+      this.walkthroughBody.style.display = next ? "none" : "flex";
+    }
+    if (this.btnToggleWalkthrough) {
+      this.btnToggleWalkthrough.setAttribute?.("aria-expanded", next ? "false" : "true");
+      this.btnToggleWalkthrough.textContent = next ? "+" : "\u2212";
+      this.btnToggleWalkthrough.title = next ? "Expand Walkthrough" : "Collapse Walkthrough";
+    }
+    return next;
+  }
+
+  toggleWalkthroughCollapsed(forceCollapsed = null) {
+    const next = forceCollapsed === null ? !this._walkthroughCollapsed : Boolean(forceCollapsed);
+    return this.setWalkthroughCollapsed(next);
+  }
+
+  /**
+   * Marks a Village Walkthrough step complete and updates progress/active state.
+   */
+  setWalkthroughStep(stepKey, completed = true) {
+    if (!Object.prototype.hasOwnProperty.call(this._walkthroughSteps, stepKey)) return;
+    this._walkthroughSteps[stepKey] = Boolean(completed);
+    this._syncWalkthroughUi();
+  }
+
+  resetWalkthrough() {
+    this._walkthroughSteps = { move: false, barter: false, trade: false };
+    this._syncWalkthroughUi();
+  }
+
+  _syncWalkthroughUi() {
+    const order = [
+      ["move", this.walkthroughStepMove],
+      ["barter", this.walkthroughStepBarter],
+      ["trade", this.walkthroughStepTrade],
+    ];
+    let doneCount = 0;
+    let foundActive = false;
+
+    for (const [key, el] of order) {
+      const isDone = Boolean(this._walkthroughSteps[key]);
+      if (isDone) doneCount++;
+      const isActive = !isDone && !foundActive;
+      if (isActive) foundActive = true;
+
+      if (el) {
+        this._setElementClass(el, "done", isDone);
+        this._setElementClass(el, "active", isActive);
+        const checkEl = el.querySelector?.(".walkthrough-check");
+        if (checkEl) {
+          checkEl.textContent = isDone ? "\u2611" : "\u2610";
+        }
+      }
+    }
+
+    if (this.walkthroughProgress) {
+      this.walkthroughProgress.textContent = `${doneCount}/3`;
     }
   }
 

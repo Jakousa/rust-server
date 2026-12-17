@@ -2411,3 +2411,114 @@ kbd {
   opacity: 0.86;
   font-weight: 500;
 }
+
+/* Top-Left HUD Pills & Spectator Free-Cam Toggle */
+.hud-top-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.freecam-toggle-pill {
+  border-color: rgba(168, 85, 247, 0.38);
+}
+
+.freecam-toggle-pill:hover {
+  border-color: rgba(192, 132, 252, 0.72);
+}
+
+.freecam-pill-dot {
+  background: #a855f7;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.85);
+}
+
+.freecam-toggle-pill.active {
+  background: linear-gradient(135deg, rgba(107, 33, 168, 0.92), rgba(30, 64, 175, 0.88));
+  border-color: rgba(216, 180, 254, 0.75);
+  box-shadow:
+    0 0 20px rgba(168, 85, 247, 0.35),
+    0 8px 24px rgba(2, 6, 23, 0.55);
+}
+
+.freecam-toggle-pill.active .freecam-pill-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+
+/* Village Guided Walkthrough & Multi-Tab Actions */
+.walkthrough-panel {
+  padding: 10px 12px;
+}
+
+.walkthrough-header {
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+}
+
+.walkthrough-progress {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.walkthrough-collapse-btn {
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.walkthrough-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.walkthrough-checklist {
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  border-color: rgba(245, 158, 11, 0.24);
+  font-size: 11px;
+}
+
+.walkthrough-checklist .mission-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.walkthrough-checklist .mission-step.active {
+  color: #fde68a;
+}
+
+.walkthrough-checklist .mission-step.done {
+  color: #6ee7b7;
+}
+
+.walkthrough-check {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.walkthrough-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 0;
+}
+
+.walkthrough-actions .compact-btn {
+  padding: 6px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
