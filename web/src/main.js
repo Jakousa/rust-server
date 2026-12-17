@@ -1896,6 +1896,20 @@ if (typeof window !== "undefined") {
       if (welcomeModal) {
         welcomeModal.style.display = "none";
       }
+      if (
+        document.activeElement &&
+        welcomeModal?.contains(document.activeElement) &&
+        typeof /** @type {any} */ (document.activeElement).blur === "function"
+      ) {
+        /** @type {any} */ (document.activeElement).blur();
+      }
+      const canvas = document.querySelector("canvas");
+      if (canvas && typeof canvas.focus === "function") {
+        if (!canvas.hasAttribute("tabindex")) {
+          canvas.setAttribute("tabindex", "-1");
+        }
+        canvas.focus({ preventScroll: true });
+      }
     }
 
     // Authoritative server movement & initial auth hydration listeners

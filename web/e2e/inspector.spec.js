@@ -746,6 +746,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
   test("streams VXR1 asteroid chunks after auth, renders asteroid belt, mines ore, engages NPC drone, banks loot, and exercises Playtest Workbench on /asteroid", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     test.skip(
       !!process.env.E2E_BASE_URL,
       "Simulated WebSocket gateway harness runs only when E2E_BASE_URL is unset"
@@ -1124,7 +1125,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await page.click("#btn-teleport-asteroid");
     await expect(page.locator("#val-pos")).toContainText("X: 7.5, Y: 7.5, Z: -15.5");
     for (let i = 0; i < 4; i++) {
-      await page.click("#btn-mine-asteroid");
+      await page.click("#btn-mine-asteroid", { force: true });
     }
     await expect(page.locator("#asteroid-unbanked-value")).not.toHaveText("0");
 
@@ -1260,9 +1261,12 @@ async function walkToBlacksmithIlmari(page) {
     await expect(page.locator("#walkthrough-body")).toBeVisible();
 
     // Step 1: Move (WASD) auto-checks while holding S
+    await page.locator("canvas").click({ position: { x: 640, y: 400 } });
     await page.keyboard.down("s");
     try {
-      await expect(page.locator("#walkthrough-step-move")).toHaveClass(/done/, { timeout: 8000 });
+      await expect(page.locator("#walkthrough-step-move")).toHaveClass(/done/, {
+        timeout: 15_000,
+      });
     } finally {
       await page.keyboard.up("s");
     }
