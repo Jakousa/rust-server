@@ -15,6 +15,7 @@ pub mod script;
 pub mod social;
 pub mod spatial;
 pub mod telemetry;
+pub mod tls;
 pub mod world;
 
 pub use collision::{
@@ -54,6 +55,7 @@ pub use spatial::{
     SpatialQueryError, Vec3,
 };
 pub use telemetry::{TelemetryError, TelemetryServer};
+pub use tls::{ClusterTlsConfig, ClusterTlsError};
 pub use world::{
     world_object_flags, ObjectHealth, SectorCoord3D, SectorSpatialIndex, Transform3D, WorldObject,
     SECTOR_SIZE,
