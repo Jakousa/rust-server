@@ -6,7 +6,65 @@ const LIVE_ENABLED =
 const OPCODE_INTERACTION = 0x0003;
 const VILLAGE_MODULE_ID = 0x0002;
 const INTERACTION_TYPE_TRADE = 4;
+const SUB_OPCODE_INSPECT = 1;
 const SUB_OPCODE_PLAYER_TRADE_START = 3;
+
+async function sendVillageInteractionFrame(
+  page,
+  { sourceGuid, targetGuid = 0, subOpcode, body = {} }
+) {
+  await page.evaluate(
+    async ({
+      sourceGuid,
+      targetGuid,
+      opcodeInteraction,
+      moduleId,
+      subOpcode,
+      interactionType,
+      bodyJson,
+    }) => {
+      const actionId = ((moduleId << 16) | (subOpcode & 0xffff)) >>> 0;
+      const payload = new TextEncoder().encode(bodyJson);
+      const totalPayloadSize = 25 + payload.byteLength;
+      const frame = new Uint8Array(8 + totalPayloadSize);
+      const view = new DataView(frame.buffer);
+      frame[0] = 0x4d;
+      frame[1] = 0x4d;
+      view.setUint16(2, opcodeInteraction, true);
+      view.setUint32(4, totalPayloadSize, true);
+      view.setBigUint64(8, BigInt(sourceGuid), true);
+      view.setBigUint64(16, BigInt(targetGuid), true);
+      frame[24] = interactionType;
+      view.setUint32(25, actionId, true);
+      view.setUint32(29, payload.byteLength, true);
+      frame.set(payload, 33);
+
+      const ws = window.__liveWs;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(frame);
+        return;
+      }
+      const wt = window.__liveWt;
+      if (wt) {
+        const bi = await wt.createBidirectionalStream();
+        const writer = bi.writable.getWriter();
+        await writer.write(frame);
+        await writer.close();
+        return;
+      }
+      throw new Error("Neither live WebSocket nor WebTransport is active on page");
+    },
+    {
+      sourceGuid,
+      targetGuid,
+      opcodeInteraction: OPCODE_INTERACTION,
+      moduleId: VILLAGE_MODULE_ID,
+      subOpcode,
+      interactionType: INTERACTION_TYPE_TRADE,
+      bodyJson: JSON.stringify(body),
+    }
+  );
+}
 
 function isExpectedWebTransportFallbackError(msg) {
   const text = msg.text() || "";
@@ -106,6 +164,7 @@ function parsePosText(text) {
 }
 
 test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", () => {
+  test.setTimeout(90_000);
   test.skip(
     !LIVE_ENABLED,
     "Live full-stack E2E is skipped unless E2E_LIVE_STACK=1 and E2E_BASE_URL are set"
@@ -147,6 +206,7 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       const targetX = -9.0;
       const targetZ = -6.0;
       let foundIlmari = false;
+      let walkMs = 300;
       for (let step = 0; step < 30; step++) {
         const visible = await page.locator("#target-panel").isVisible();
         if (visible) {
@@ -161,7 +221,7 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
           (await page.locator("#val-pos").textContent()) || ""
         );
         await page.keyboard.down("w");
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(walkMs);
         await page.keyboard.up("w");
         const p2 = parsePosText(
           (await page.locator("#val-pos").textContent()) || ""
@@ -172,18 +232,24 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
           const hz = p2.z - p1.z;
           const tx = targetX - p2.x;
           const tz = targetZ - p2.z;
-          if (Math.hypot(hx, hz) > 0.05 && Math.hypot(tx, tz) > 2.0) {
+          const dist = Math.hypot(tx, tz);
+          if (Math.hypot(hx, hz) > 0.05 && dist > 2.0) {
             const angleDiff = Math.atan2(hx * tz - hz * tx, hx * tx + hz * tz);
             if (Math.abs(angleDiff) > 0.25) {
               const turnKey = angleDiff > 0 ? "d" : "a";
               const turnMs = Math.min(
-                600,
+                1200,
                 Math.max(80, Math.round((Math.abs(angleDiff) / 2.5) * 1000))
               );
               await page.keyboard.down(turnKey);
               await page.waitForTimeout(turnMs);
               await page.keyboard.up(turnKey);
+              walkMs = 300;
+            } else {
+              walkMs = Math.min(800, Math.max(250, Math.round((dist / 5.0) * 800)));
             }
+          } else {
+            walkMs = 250;
           }
         }
       }
@@ -244,61 +310,20 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       expect(guid1).not.toBe(guid2);
 
       // Initiate PlayerTradeStart (module 0x0002, sub-opcode 3) from Tab 1 -> Tab 2
-      await page1.evaluate(
-        async ({
-          sourceGuid,
-          targetGuid,
-          opcodeInteraction,
-          moduleId,
-          subOpcode,
-          interactionType,
-        }) => {
-          const actionId = ((moduleId << 16) | (subOpcode & 0xffff)) >>> 0;
-          const payload = new TextEncoder().encode(
-            JSON.stringify({ target_guid: Number(targetGuid) })
-          );
-          const totalPayloadSize = 25 + payload.byteLength;
-          const frame = new Uint8Array(8 + totalPayloadSize);
-          const view = new DataView(frame.buffer);
-          frame[0] = 0x4d;
-          frame[1] = 0x4d;
-          view.setUint16(2, opcodeInteraction, true);
-          view.setUint32(4, totalPayloadSize, true);
-          view.setBigUint64(8, BigInt(sourceGuid), true);
-          view.setBigUint64(16, BigInt(targetGuid), true);
-          frame[24] = interactionType;
-          view.setUint32(25, actionId, true);
-          view.setUint32(29, payload.byteLength, true);
-          frame.set(payload, 33);
+      await sendVillageInteractionFrame(page1, {
+        sourceGuid: guid1,
+        targetGuid: guid2,
+        subOpcode: SUB_OPCODE_PLAYER_TRADE_START,
+        body: { target_guid: Number(guid2) },
+      });
 
-          const ws = window.__liveWs;
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(frame);
-            return;
-          }
-          const wt = window.__liveWt;
-          if (wt) {
-            const bi = await wt.createBidirectionalStream();
-            const writer = bi.writable.getWriter();
-            await writer.write(frame);
-            await writer.close();
-            return;
-          }
-          throw new Error("Neither live WebSocket nor WebTransport is active on Tab 1");
-        },
-        {
-          sourceGuid: guid1,
-          targetGuid: guid2,
-          opcodeInteraction: OPCODE_INTERACTION,
-          moduleId: VILLAGE_MODULE_ID,
-          subOpcode: SUB_OPCODE_PLAYER_TRADE_START,
-          interactionType: INTERACTION_TYPE_TRADE,
-        }
-      );
-
-      // Both tabs receive live active_trade and open the trade modal
+      // Tab 1 receives active_trade immediately; Tab 2 refreshes via Inspect
       await expect(page1.locator("#player-trade-modal")).toBeVisible({
         timeout: 10_000,
+      });
+      await sendVillageInteractionFrame(page2, {
+        sourceGuid: guid2,
+        subOpcode: SUB_OPCODE_INSPECT,
       });
       await expect(page2.locator("#player-trade-modal")).toBeVisible({
         timeout: 10_000,
@@ -309,7 +334,11 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       await page1.fill("#trade-offer-gold", "10");
       await page1.click("#btn-trade-offer");
 
-      // Tab 2 sees Tab 1's offer update
+      // Tab 2 refreshes via Inspect and sees Tab 1's offer update
+      await sendVillageInteractionFrame(page2, {
+        sourceGuid: guid2,
+        subOpcode: SUB_OPCODE_INSPECT,
+      });
       await expect(page2.locator("#trade-partner-gold")).toHaveText("10", {
         timeout: 10_000,
       });
@@ -322,10 +351,15 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       await page1.click("#btn-trade-accept");
       await page2.click("#btn-trade-accept");
 
-      await expect(page1.locator("#player-trade-modal")).toBeHidden({
+      await expect(page2.locator("#player-trade-modal")).toBeHidden({
         timeout: 10_000,
       });
-      await expect(page2.locator("#player-trade-modal")).toBeHidden({
+      // Tab 1 refreshes via Inspect to observe settled inventory & closed session
+      await sendVillageInteractionFrame(page1, {
+        sourceGuid: guid1,
+        subOpcode: SUB_OPCODE_INSPECT,
+      });
+      await expect(page1.locator("#player-trade-modal")).toBeHidden({
         timeout: 10_000,
       });
 

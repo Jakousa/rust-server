@@ -1823,8 +1823,12 @@ if (typeof window !== "undefined") {
         if (tradeSession) {
           activeTradeSessionId = tradeSession.session_id || activeTradeSessionId;
           ui.showPlayerTrade(tradeSession);
+        } else if (activeTradeSessionId != null) {
+          activeTradeSessionId = null;
+          ui.hidePlayerTrade();
         }
         if (payload.trade_completed || (tradeSession && tradeSession.completed)) {
+          activeTradeSessionId = null;
           ui.hidePlayerTrade();
           if (activeGameMode === "village") {
             ui.setWalkthroughStep("trade", true);
