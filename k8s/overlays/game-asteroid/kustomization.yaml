@@ -49,4 +49,4 @@ patches:
                     exec mmo-asteroid-node
                 env:
                   - name: DATABASE_URL
-                    value: "postgres://mmo:mmo_secret@postgres.mmo-asteroid.svc.cluster.local:5432/mmo_db"
+                    value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.mmo-asteroid.svc.cluster.local:5432/$(POSTGRES_DB)"

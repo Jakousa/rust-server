@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "resolveJsonModule": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "src/protocol.js",
+    "src/audio.js",
+    "src/controls.js",
+    "src/games/asteroid/controls.js"
+  ],
+  "exclude": ["node_modules", "dist", "src/wasm-pkg", "src/__tests__"]
+}

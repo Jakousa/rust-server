@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460" width="800" height="460" role="img" aria-label="6DoF Voxel Asteroid Miners Showcase with Voxel Carving, Loot-Shininess PvP, and Octree Partition Boundaries">
+  <defs>
+    <linearGradient id="spaceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050814" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="miningLaser" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#fde047" />
+    </linearGradient>
+    <linearGradient id="pvpLaser" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="100%" stop-color="#f97316" />
+    </linearGradient>
+    <radialGradient id="lootAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.7" />
+      <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <filter id="neonGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <style>
+    .title { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; fill: #cbd5e1; }
+    .small { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; fill: #94a3b8; }
+    .badge-txt { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; font-weight: 700; }
+    .laser-pulse { animation: laserPulse 1.6s ease-in-out infinite; }
+    .pvp-pulse { stroke-dasharray: 10 6; animation: pvpFire 1.2s linear infinite; }
+    .carve-voxel { animation: voxelCarve 3.2s ease-in-out infinite; transform-origin: 412px 194px; }
+    .shiny-aura { animation: shinyPulse 2.4s ease-in-out infinite; transform-origin: 265px 210px; }
+    .thruster { animation: thrustFlicker 0.35s ease-in-out infinite; }
+    @keyframes laserPulse {
+      0%, 100% { stroke-opacity: 0.95; stroke-width: 3.2; }
+      50% { stroke-opacity: 0.45; stroke-width: 1.8; }
+    }
+    @keyframes pvpFire {
+      to { stroke-dashoffset: -32; }
+    }
+    @keyframes voxelCarve {
+      0%, 30% { opacity: 1; transform: scale(1); }
+      65%, 85% { opacity: 0.12; transform: scale(0.45); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes shinyPulse {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.18); opacity: 0.45; }
+    }
+    @keyframes thrustFlicker {
+      0%, 100% { opacity: 0.95; }
+      50% { opacity: 0.45; }
+    }
+  </style>
+
+  <!-- Outer Frame -->
+  <rect width="800" height="460" rx="12" fill="url(#spaceGrad)" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Top Header Bar -->
+  <rect x="0" y="0" width="800" height="42" rx="12" fill="#0f172a" />
+  <rect x="0" y="24" width="800" height="18" fill="#0f172a" />
+  <line x1="0" y1="42" x2="800" y2="42" stroke="#1e293b" stroke-width="1.5" />
+  <circle cx="20" cy="21" r="5" fill="#ef4444" />
+  <circle cx="36" cy="21" r="5" fill="#f59e0b" />
+  <circle cx="52" cy="21" r="5" fill="#10b981" />
+  <text x="70" y="25" class="title">GAME B: 6DoF VOXEL ASTEROID MINERS (mmo-asteroid-node)</text>
+
+  <!-- Header Badges -->
+  <rect x="488" y="10" width="104" height="22" rx="6" fill="#1e3a8a" stroke="#3b82f6" stroke-width="1" />
+  <text x="497" y="25" class="badge-txt" fill="#93c5fd">Newtonian6DoF</text>
+  <rect x="598" y="10" width="90" height="22" rx="6" fill="#78350f" stroke="#f59e0b" stroke-width="1" />
+  <text x="607" y="25" class="badge-txt" fill="#fde68a">Voxel 0x00A0</text>
+  <rect x="694" y="10" width="92" height="22" rx="6" fill="#3b0764" stroke="#a855f7" stroke-width="1" />
+  <text x="703" y="25" class="badge-txt" fill="#e9d5ff">X-RAY: ON</text>
+
+  <!-- Main Space Viewport -->
+  <rect x="16" y="56" width="522" height="346" rx="8" fill="#060a17" stroke="#334155" stroke-width="1.5" />
+
+  <!-- Subtle Starfield -->
+  <circle cx="48" cy="96" r="1.2" fill="#94a3b8" />
+  <circle cx="132" cy="112" r="1.5" fill="#e2e8f0" />
+  <circle cx="195" cy="82" r="1" fill="#64748b" />
+  <circle cx="320" cy="98" r="1.4" fill="#cbd5e1" />
+  <circle cx="490" cy="108" r="1.2" fill="#94a3b8" />
+  <circle cx="85" cy="340" r="1.3" fill="#e2e8f0" />
+  <circle cx="465" cy="355" r="1.5" fill="#cbd5e1" />
+  <circle cx="512" cy="240" r="1" fill="#64748b" />
+
+  <!-- 3D Octree Partition Boundary Plane (Engine X-Ray) -->
+  <polygon points="342,56 368,80 368,402 342,378" fill="#06b6d4" fill-opacity="0.08" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6 4" />
+  <rect x="24" y="64" width="166" height="20" rx="4" fill="#083344" fill-opacity="0.88" stroke="#06b6d4" stroke-width="1" />
+  <text x="32" y="78" class="small" fill="#67e8f9">OCTREE: Sector Alpha (n1)</text>
+  <rect x="376" y="64" width="154" height="20" rx="4" fill="#083344" fill-opacity="0.88" stroke="#06b6d4" stroke-width="1" />
+  <text x="384" y="78" class="small" fill="#67e8f9">OCTREE: Sector Beta (n2)</text>
+
+  <!-- Home Orbital Station Safe Ring -->
+  <circle cx="96" cy="272" r="56" fill="#10b981" fill-opacity="0.07" stroke="#10b981" stroke-width="1.5" stroke-dasharray="5 4" />
+  <polygon points="96,254 112,272 96,290 80,272" fill="#0f766e" stroke="#5eead4" stroke-width="1.5" />
+  <text x="40" y="342" class="small" fill="#6ee7b7">Orbital Station (Safe r=15m)</text>
+
+  <!-- Destructible 16x16x16 Voxel Asteroid Cluster -->
+  <g transform="translate(385, 165)">
+    <!-- Rock & Ore Voxels -->
+    <rect x="0" y="24" width="24" height="24" rx="2" fill="#334155" stroke="#64748b" stroke-width="1" />
+    <rect x="24" y="24" width="24" height="24" rx="2" fill="#475569" stroke="#64748b" stroke-width="1" />
+    <rect x="48" y="24" width="24" height="24" rx="2" fill="#334155" stroke="#64748b" stroke-width="1" />
+    <rect x="24" y="0" width="24" height="24" rx="2" fill="#38bdf8" fill-opacity="0.8" stroke="#bae6fd" stroke-width="1" />
+    <rect x="48" y="0" width="24" height="24" rx="2" fill="#475569" stroke="#64748b" stroke-width="1" />
+    <rect x="24" y="48" width="24" height="24" rx="2" fill="#a855f7" fill-opacity="0.85" stroke="#e9d5ff" stroke-width="1" />
+    <rect x="48" y="48" width="24" height="24" rx="2" fill="#334155" stroke="#64748b" stroke-width="1" />
+    <text x="-8" y="88" class="small" fill="#cbd5e1">16³ Voxel Asteroid</text>
+  </g>
+  <!-- Carved Solar Gold Voxel (animated) -->
+  <rect x="409" y="189" width="24" height="24" rx="2" fill="#f59e0b" stroke="#fef08a" stroke-width="1.5" class="carve-voxel" />
+
+  <!-- Mining Laser Beam (Miner -> Asteroid) -->
+  <line x1="280" y1="208" x2="416" y2="201" stroke="url(#miningLaser)" class="laser-pulse" filter="url(#neonGlow)" />
+
+  <!-- Miner Ship (Player A) with Loot-Shininess Aura -->
+  <circle cx="265" cy="210" r="34" fill="url(#lootAura)" class="shiny-aura" />
+  <polygon points="244,216 254,210 244,204" fill="#38bdf8" class="thruster" />
+  <polygon points="282,210 254,200 259,210 254,220" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.5" />
+  <text x="215" y="252" class="mono" fill="#fde047">Miner A (Shiny 0xC4)</text>
+
+  <!-- Rival Raider Ship (Player B) firing PvP Laser -->
+  <line x1="305" y1="302" x2="270" y2="218" stroke="url(#pvpLaser)" stroke-width="2.5" class="pvp-pulse" filter="url(#neonGlow)" />
+  <polygon points="300,318 310,294 318,314 309,310" fill="#dc2626" stroke="#fecaca" stroke-width="1.5" />
+  <text x="266" y="336" class="mono" fill="#fca5a5">Raider B (PvP Laser)</text>
+
+  <!-- X-Ray Telemetry Pill -->
+  <rect x="24" y="366" width="506" height="28" rx="6" fill="#020617" fill-opacity="0.9" stroke="#1e293b" stroke-width="1" />
+  <text x="36" y="384" class="small" fill="#94a3b8">X-Ray: <tspan fill="#22d3ee">2PC Boundary Ghost</tspan> | <tspan fill="#fde047">state_flags[16..23] Loot Aura</tspan> | <tspan fill="#f87171">CombatPlugin</tspan></text>
+
+  <!-- Right Panel: Voxel & PvP Telemetry HUD -->
+  <rect x="552" y="56" width="232" height="346" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="566" y="82" class="title" fill="#f8fafc">6DoF TELEMETRY HUD</text>
+  <text x="566" y="98" class="small">VoxelTerrainPlugin • CombatPlugin</text>
+
+  <!-- Ore Cargo Card -->
+  <rect x="564" y="114" width="208" height="96" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+  <text x="574" y="132" class="small" fill="#fde047">CARGO &amp; LOOT SHININESS</text>
+  <text x="574" y="152" class="mono" fill="#bae6fd">Titanium Ore:  14 units</text>
+  <text x="574" y="170" class="mono" fill="#fde68a">Solar Gold:     8 units</text>
+  <text x="574" y="188" class="mono" fill="#e9d5ff">Void Crystal:   3 units</text>
+  <text x="574" y="203" class="small" fill="#f59e0b">state_flags[16..23] = 0xC4</text>
+
+  <!-- Voxel Chunk Card -->
+  <rect x="564" y="222" width="208" height="82" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+  <text x="574" y="240" class="small" fill="#38bdf8">VOXEL CHUNK DELTA (0x00A0)</text>
+  <text x="574" y="260" class="mono" fill="#cbd5e1">Palette: 16×16×16 RLE</text>
+  <text x="574" y="278" class="mono" fill="#6ee7b7">Carve Op: (-2, 1, 0) → Air</text>
+  <text x="574" y="294" class="small" fill="#94a3b8">Synced via 0x4D4D bitpack</text>
+
+  <!-- PvP & Station Vault Card -->
+  <rect x="564" y="316" width="208" height="74" rx="6" fill="#450a0a" fill-opacity="0.5" stroke="#ef4444" stroke-width="1" />
+  <text x="574" y="334" class="small" fill="#fca5a5">PVP &amp; STATION VAULT (0x03)</text>
+  <text x="574" y="354" class="mono" fill="#fecaca">⚠ Outside Safe Ring: PvP ON</text>
+  <text x="574" y="372" class="small" fill="#a7f3d0">Dock at (0,0,0) to bank cargo</text>
+
+  <!-- Footer Caption -->
+  <text x="16" y="432" class="mono" fill="#94a3b8">Shared Core: <tspan fill="#f8fafc">mmo-core • mmo-node • mmo-director • mmo-gateway • mmo-storage • mmo-client-wasm</tspan></text>
+  <text x="16" y="448" class="small" fill="#64748b">Launch locally: ./scripts/dev-local.sh asteroid  |  Web: http://localhost:3000/?game=asteroid</text>
+</svg>

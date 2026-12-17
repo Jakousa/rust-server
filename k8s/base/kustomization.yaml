@@ -3,6 +3,8 @@ kind: Kustomization
 
 resources:
   - namespace.yaml
+  - secrets.yaml
+  - network-policy.yaml
   - postgres.yaml
   - director.yaml
   - node-statefulset.yaml
