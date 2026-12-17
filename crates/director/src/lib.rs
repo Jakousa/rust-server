@@ -10,6 +10,7 @@ pub mod federation;
 pub mod instance;
 pub mod registry;
 pub mod service;
+pub mod state_store;
 
 pub use coordinator::{
     fallback_node_addr, subdivide_bounds, GlobalOctreeCoordinator, GlobalOctreeNode,
