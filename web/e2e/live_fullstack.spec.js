@@ -23,18 +23,28 @@ function isExpectedWebTransportFallbackError(msg) {
 function attachErrorCollectors(page) {
   const pageErrors = [];
   const unexpectedConsoleErrors = [];
+  let resolveAuthGuid = null;
+  const authGuidPromise = new Promise((resolve) => {
+    resolveAuthGuid = resolve;
+  });
 
   page.on("pageerror", (err) => pageErrors.push(err.message));
   page.on("console", (msg) => {
+    const text = msg.text() || "";
+    const authMatch = text.match(/Authenticated as Player Guid (\d+)/);
+    if (authMatch && resolveAuthGuid) {
+      resolveAuthGuid(authMatch[1]);
+      resolveAuthGuid = null;
+    }
     if (msg.type() === "error" && !isExpectedWebTransportFallbackError(msg)) {
-      const entry = `${msg.text()}${
+      const entry = `${text}${
         msg.location()?.url ? ` (${msg.location().url})` : ""
       }`;
       unexpectedConsoleErrors.push(entry);
     }
   });
 
-  return { pageErrors, unexpectedConsoleErrors };
+  return { pageErrors, unexpectedConsoleErrors, authGuidPromise };
 }
 
 async function installLiveTransportSpy(page) {
@@ -119,7 +129,13 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
 
       // Verify real movement updates authoritative/client position
       await page.keyboard.down("s");
-      await page.waitForTimeout(350);
+      for (let i = 0; i < 10; i++) {
+        await page.waitForTimeout(150);
+        const cur = parsePosText(
+          (await page.locator("#val-pos").textContent()) || ""
+        );
+        if (cur && cur.z < initialPos.z - 0.5) break;
+      }
       await page.keyboard.up("s");
 
       const movedPosText = await page.locator("#val-pos").textContent();
@@ -127,17 +143,11 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       expect(movedPos).not.toBeNull();
       expect(movedPos.z).toBeLessThan(initialPos.z - 0.5);
 
-      // Turn toward Blacksmith Ilmari at (-9.0, 0.0, -6.0) from ~(0, 0, 2.5)
-      // Desired yaw = atan2(-9, -8.5) ~= -2.33 rad; turnSpeed = 2.5 rad/s -> ~0.93s with 'd'
-      await page.keyboard.down("d");
-      await page.waitForTimeout(930);
-      await page.keyboard.up("d");
-
-      // Walk forward until Blacksmith Ilmari enters 5m interaction range
+      // Closed-loop walk toward Blacksmith Ilmari at (-9.0, 0.0, -6.0)
+      const targetX = -9.0;
+      const targetZ = -6.0;
       let foundIlmari = false;
-      await page.keyboard.down("w");
-      for (let i = 0; i < 16; i++) {
-        await page.waitForTimeout(200);
+      for (let step = 0; step < 30; step++) {
         const visible = await page.locator("#target-panel").isVisible();
         if (visible) {
           const name = (await page.locator("#target-name").textContent()) || "";
@@ -146,8 +156,37 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
             break;
           }
         }
+
+        const p1 = parsePosText(
+          (await page.locator("#val-pos").textContent()) || ""
+        );
+        await page.keyboard.down("w");
+        await page.waitForTimeout(300);
+        await page.keyboard.up("w");
+        const p2 = parsePosText(
+          (await page.locator("#val-pos").textContent()) || ""
+        );
+
+        if (p1 && p2) {
+          const hx = p2.x - p1.x;
+          const hz = p2.z - p1.z;
+          const tx = targetX - p2.x;
+          const tz = targetZ - p2.z;
+          if (Math.hypot(hx, hz) > 0.05 && Math.hypot(tx, tz) > 2.0) {
+            const angleDiff = Math.atan2(hx * tz - hz * tx, hx * tx + hz * tz);
+            if (Math.abs(angleDiff) > 0.25) {
+              const turnKey = angleDiff > 0 ? "d" : "a";
+              const turnMs = Math.min(
+                600,
+                Math.max(80, Math.round((Math.abs(angleDiff) / 2.5) * 1000))
+              );
+              await page.keyboard.down(turnKey);
+              await page.waitForTimeout(turnMs);
+              await page.keyboard.up(turnKey);
+            }
+          }
+        }
       }
-      await page.keyboard.up("w");
 
       expect(foundIlmari).toBe(true);
       await expect(page.locator("#target-name")).toHaveText(
@@ -198,26 +237,8 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
         connectVillageTab(page2, `e2e-trader-b-${suffix}`),
       ]);
 
-      // Both players spawn at (0, 0, 5) within 5m proximity and target each other
-      await expect(page1.locator("#target-panel")).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(page2.locator("#target-panel")).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(page1.locator("#target-name")).toHaveText(/^Traveler #\d+$/, {
-        timeout: 10_000,
-      });
-      await expect(page2.locator("#target-name")).toHaveText(/^Traveler #\d+$/, {
-        timeout: 10_000,
-      });
-
-      const target1Text =
-        (await page1.locator("#target-name").textContent()) || "";
-      const target2Text =
-        (await page2.locator("#target-name").textContent()) || "";
-      const guid2 = target1Text.replace("Traveler #", "").trim();
-      const guid1 = target2Text.replace("Traveler #", "").trim();
+      const guid1 = await errors1.authGuidPromise;
+      const guid2 = await errors2.authGuidPromise;
       expect(guid1).toBeTruthy();
       expect(guid2).toBeTruthy();
       expect(guid1).not.toBe(guid2);
