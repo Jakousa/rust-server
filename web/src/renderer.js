@@ -11,6 +11,28 @@ const HP_COLOR_AMBER = new THREE.Color(0xf59e0b);
 const HP_COLOR_CRIMSON = new THREE.Color(0xef4444);
 
 /**
+ * Returns true when running in a mobile/tablet viewport or coarse-pointer touch device.
+ */
+export function isMobileViewport(win = typeof window !== "undefined" ? window : null) {
+  if (!win) return false;
+  const width = Number(win.innerWidth) || 0;
+  const coarse =
+    typeof win.matchMedia === "function" && Boolean(win.matchMedia("(pointer: coarse)")?.matches);
+  return (width > 0 && width <= 900) || coarse;
+}
+
+/**
+ * Computes adaptive WebGL devicePixelRatio (capped at 1.5 on mobile, 2.0 on desktop).
+ */
+export function getAdaptivePixelRatio(
+  devicePixelRatio = typeof window !== "undefined" ? window.devicePixelRatio : 1,
+  isMobile = typeof window !== "undefined" ? isMobileViewport(window) : false
+) {
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  return Math.min(dpr, isMobile ? 1.5 : 2);
+}
+
+/**
  * Recursively disposes GPU resources (geometries, materials, textures) in a Three.js hierarchy.
  */
 export function disposeHierarchy(node) {
@@ -296,7 +318,7 @@ export class WorldRenderer {
     // WebGL Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(getAdaptivePixelRatio());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1484,6 +1506,7 @@ export class WorldRenderer {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(getAdaptivePixelRatio());
     this.composer?.setSize?.(window.innerWidth, window.innerHeight);
     this.bloomPass?.setSize?.(window.innerWidth, window.innerHeight);
   }

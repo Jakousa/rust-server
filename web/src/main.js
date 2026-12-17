@@ -3,6 +3,7 @@ import { WebTransportClient } from "./transport.js";
 import { loadClientWasm, WasmWorldAdapter } from "./wasm_bridge.js";
 import { WorldRenderer } from "./renderer.js";
 import { PlayerControls, FreeCamController } from "./controls.js";
+import { TouchControlsOverlay } from "./touch_controls.js";
 import { UIController } from "./ui.js";
 import { DevToolsController } from "./dev_tools.js";
 import {
@@ -1180,6 +1181,37 @@ if (typeof window !== "undefined") {
     getOrCreateSessionToken(activeGameMode);
 
     const freeCam = new FreeCamController();
+    const touchControls = new TouchControlsOverlay(
+      document.getElementById("touch-controls-overlay"),
+      {
+        gameMode: activeGameMode,
+        onInteract: () => {
+          if (activeGameMode === "asteroid") {
+            fireMiningLaser();
+          } else if (nearestTarget) {
+            performInspect(nearestTarget);
+          } else {
+            ui.showToast("Approach a Villager or Traveler (<=5m) to interact.", "info", 1800);
+          }
+        },
+        onJumpBoost: (active) => {
+          if (!active) return;
+          if (activeGameMode === "village") {
+            activeControls?.onCastCallback?.();
+          } else if (activeGameMode === "asteroid" && activeControls && !freeCam.enabled) {
+            const fwd = activeControls.getForwardVector?.();
+            if (fwd && activeControls.velocity) {
+              activeControls.velocity.x += fwd.x * 4.0;
+              activeControls.velocity.y += fwd.y * 4.0;
+              activeControls.velocity.z += fwd.z * 4.0;
+            }
+          }
+        },
+        onToggleXray: () => {
+          ui.toggleXray();
+        },
+      }
+    );
     let freeCamDragging = false;
     let freeCamLastPointer = null;
     const freeCamCanvasContainer = document.getElementById("canvas-container");
@@ -1694,6 +1726,7 @@ if (typeof window !== "undefined") {
       villageMoveAnchor = null;
 
       ui.setGameMode(activeGameMode);
+      touchControls?.setGameMode(activeGameMode);
       if (updateHistory && typeof window.history?.replaceState === "function") {
         try {
           const nextUrl = new URL(window.location.href);
@@ -2428,6 +2461,47 @@ if (typeof window !== "undefined") {
         freeCam.update(dt);
       } else if (activeControls) {
         activeControls.update(dt);
+      }
+
+      if (touchControls.enabled) {
+        const touchVec = touchControls.getMovementVector();
+        if (touchVec.x !== 0 || touchVec.y !== 0 || touchVec.jumpBoost) {
+          if (freeCam.enabled) {
+            freeCam.yaw -= touchVec.x * freeCam.turnSpeed * dt;
+            if (touchVec.y !== 0) {
+              const cosY = Math.cos(freeCam.yaw);
+              const sinY = Math.sin(freeCam.yaw);
+              freeCam.position.x -= sinY * touchVec.y * freeCam.speed * dt;
+              freeCam.position.z -= cosY * touchVec.y * freeCam.speed * dt;
+            }
+            if (touchVec.jumpBoost) {
+              freeCam.position.y += freeCam.speed * dt;
+            }
+          } else if (activeControls) {
+            activeControls.yaw -= touchVec.x * (activeControls.turnSpeed ?? 2.4) * dt;
+            if (activeGameMode === "asteroid") {
+              const fwd = activeControls.getForwardVector?.() ?? {
+                x: Math.sin(activeControls.yaw),
+                y: 0,
+                z: Math.cos(activeControls.yaw),
+              };
+              const accel = activeControls.thrustAcceleration ?? 28.0;
+              if (touchVec.y !== 0 && activeControls.velocity) {
+                activeControls.velocity.x += fwd.x * touchVec.y * accel * dt;
+                activeControls.velocity.y += fwd.y * touchVec.y * accel * dt;
+                activeControls.velocity.z += fwd.z * touchVec.y * accel * dt;
+              }
+              if (touchVec.jumpBoost && activeControls.velocity) {
+                activeControls.velocity.y += accel * 0.5 * dt;
+              }
+            } else if (touchVec.y !== 0) {
+              const cosY = Math.cos(activeControls.yaw);
+              const sinY = Math.sin(activeControls.yaw);
+              activeControls.position.x += sinY * touchVec.y * (activeControls.speed ?? 7.5) * dt;
+              activeControls.position.z += cosY * touchVec.y * (activeControls.speed ?? 7.5) * dt;
+            }
+          }
+        }
       }
       world.update(dt);
 

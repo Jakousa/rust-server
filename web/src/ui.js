@@ -164,6 +164,9 @@ export class UIController {
     this._renderEmptyPlaceholderGrid(this.inventoryGrid);
     this._renderEmptyPlaceholderGrid(this.asteroidCargoGrid);
     this._syncWalkthroughUi();
+    if (typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth <= 900) {
+      this.setWalkthroughCollapsed(true);
+    }
   }
 
   initEvents({
