@@ -12,6 +12,7 @@ pub mod interceptor;
 pub mod marketplace;
 pub mod probe;
 pub mod quic;
+pub mod rate_limit;
 pub mod router;
 pub mod server;
 pub mod social;
