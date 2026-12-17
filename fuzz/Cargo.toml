@@ -1,0 +1,38 @@
+[package]
+name = "mmo-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bytes = "1.9"
+mmo-schema = { path = "../crates/schema" }
+mmo-plugin-voxel = { path = "../crates/plugins/voxel" }
+mmo-gateway = { path = "../crates/gateway" }
+
+[[bin]]
+name = "schema_packet"
+path = "fuzz_targets/schema_packet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "voxel_rle"
+path = "fuzz_targets/voxel_rle.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gateway_ingress"
+path = "fuzz_targets/gateway_ingress.rs"
+test = false
+doc = false
+bench = false
