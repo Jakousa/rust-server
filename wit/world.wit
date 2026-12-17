@@ -1,0 +1,123 @@
+package mmo:gameplay@0.1.0;
+
+/// Genre-agnostic Entity-Component-System (ECS) read/write interface.
+interface ecs {
+    /// Opaque 64-bit entity identifier (`mmo_core::Guid`).
+    type entity-id = u64;
+
+    /// 3D floating-point vector in world space.
+    record vec3 {
+        x: f32,
+        y: f32,
+        z: f32,
+    }
+
+    /// Typed generic attribute value for unopinionated entity state.
+    variant attribute-value {
+        int-val(s64),
+        float-val(f64),
+        bool-val(bool),
+        text-val(string),
+        vec3-val(vec3),
+    }
+
+    /// Standardized host-to-guest scripting error codes.
+    enum script-error {
+        not-found,
+        invalid-argument,
+        permission-denied,
+        out-of-fuel,
+        payload-too-large,
+        internal,
+    }
+
+    /// Returns whether the entity currently exists in the simulation world.
+    entity-exists: func(entity: entity-id) -> bool;
+
+    /// Reads the world-space position of an entity.
+    get-position: func(entity: entity-id) -> result<vec3, script-error>;
+
+    /// Updates the world-space position of an entity.
+    set-position: func(entity: entity-id, pos: vec3) -> result<_, script-error>;
+
+    /// Reads a named generic attribute from an entity.
+    get-attribute: func(entity: entity-id, key: string) -> result<attribute-value, script-error>;
+
+    /// Writes a named generic attribute on an entity.
+    set-attribute: func(entity: entity-id, key: string, value: attribute-value) -> result<_, script-error>;
+}
+
+/// Generalized 3D spatial query interface backed by the authoritative octree/collision world.
+interface spatial {
+    use ecs.{entity-id, vec3, script-error};
+
+    /// Axis-aligned bounding box in world space.
+    record aabb {
+        min: vec3,
+        max: vec3,
+    }
+
+    /// Result of a spatial raycast hit.
+    record raycast-hit {
+        entity: entity-id,
+        distance: f32,
+        point: vec3,
+    }
+
+    /// Returns entity IDs whose bounds intersect the sphere centered at `center` with `radius`.
+    query-sphere: func(center: vec3, radius: f32, max-results: u32) -> result<list<entity-id>, script-error>;
+
+    /// Returns entity IDs whose bounds intersect the given `bounds` AABB.
+    query-aabb: func(bounds: aabb, max-results: u32) -> result<list<entity-id>, script-error>;
+
+    /// Casts a ray from `origin` along `direction` up to `max-distance`.
+    raycast: func(origin: vec3, direction: vec3, max-distance: f32) -> result<option<raycast-hit>, script-error>;
+
+    /// Finds the nearest entity to `origin` within `max-radius`, if any.
+    nearest-entity: func(origin: vec3, max-radius: f32) -> result<option<entity-id>, script-error>;
+}
+
+/// Bounded event emission and structured host logging interface.
+interface events {
+    use ecs.{entity-id, script-error};
+
+    /// Structured log severity level.
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    /// Emits a structured log message to the host runtime.
+    log: func(level: log-level, message: string) -> result<_, script-error>;
+
+    /// Dispatches a bounded event payload to the host simulation event queue.
+    dispatch-event: func(topic-id: u32, source: entity-id, payload: list<u8>) -> result<_, script-error>;
+}
+
+/// Guest-exported gameplay plugin lifecycle hooks.
+interface plugin {
+    use ecs.{entity-id, script-error};
+
+    /// Called once when the component is loaded or hot-reloaded.
+    on-init: func(module-version: u64) -> result<_, script-error>;
+
+    /// Called once per authoritative simulation tick.
+    on-tick: func(tick: u64, delta-seconds: f32) -> result<_, script-error>;
+
+    /// Called when a subscribed host event is delivered to the plugin.
+    on-event: func(topic-id: u32, source: entity-id, payload: list<u8>) -> result<_, script-error>;
+
+    /// Called before the component is unloaded or swapped out.
+    on-shutdown: func() -> result<_, script-error>;
+}
+
+/// Authoritative server-side gameplay scripting world.
+world gameplay-plugin {
+    import ecs;
+    import spatial;
+    import events;
+    export plugin;
+}
