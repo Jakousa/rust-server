@@ -1,0 +1,207 @@
+name: OpenSpec Sync & Spec-Drift Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, labeled, reopened]
+  push:
+    branches: [main]
+    paths:
+      - 'openspec/changes/archive/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  pull-request-sync:
+    name: Spec-Drift & Proposal Issue Sync
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run spec-drift check and sync linked issues
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const pull_number = pr.number;
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+            const paths = files.map((f) => f.filename);
+            const labels = (pr.labels || []).map((l) => l.name);
+
+            // 1. Spec-drift check (non-blocking advisory)
+            const driftOut = await exec.getExecOutput(
+              'python3',
+              ['scripts/openspec_sync.py', 'drift', '--files', ...paths, '--labels', ...labels],
+              { silent: true }
+            );
+            const drift = JSON.parse(driftOut.stdout);
+
+            const driftMarker = '<!-- mmo-openspec-drift -->';
+            const prComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+            const existingDrift = prComments.find(
+              (c) => c.body && c.body.includes(driftMarker)
+            );
+
+            if (drift.drift) {
+              const fileList = drift.crate_files.slice(0, 15).map((f) => `- \`${f}\``).join('\n');
+              const extra =
+                drift.crate_files.length > 15
+                  ? `\n- _...and ${drift.crate_files.length - 15} more_`
+                  : '';
+              const body = [
+                driftMarker,
+                '### ⚠️ OpenSpec Spec-Drift Advisory',
+                '',
+                drift.message,
+                '',
+                '**Modified crate files:**',
+                `${fileList}${extra}`,
+                '',
+                'To resolve this advisory, either:',
+                '- Add or update an OpenSpec change under `openspec/changes/<name>/`, **or**',
+                '- Apply the `no-spec-needed` label if this change does not alter specified behavior or public APIs.',
+              ].join('\n');
+
+              if (existingDrift) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existingDrift.id,
+                  body,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  body,
+                });
+              }
+            } else if (existingDrift) {
+              const body = [
+                driftMarker,
+                '### ✅ OpenSpec Spec-Drift Resolved',
+                '',
+                drift.message,
+              ].join('\n');
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existingDrift.id,
+                body,
+              });
+            }
+
+            // 2. Sync active proposal.md changes to linked GitHub Issues
+            const linkedOut = await exec.getExecOutput(
+              'python3',
+              ['scripts/openspec_sync.py', 'linked-issues', '--files', ...paths],
+              { silent: true }
+            );
+            const linked = JSON.parse(linkedOut.stdout);
+
+            for (const entry of linked.active) {
+              for (const issueNumber of entry.issues) {
+                const syncMarker = `<!-- mmo-openspec-sync:pr-${pull_number}:${entry.file} -->`;
+                const body = [
+                  syncMarker,
+                  `📐 OpenSpec proposal \`${entry.file}\` was added or updated in PR #${pull_number} (${pr.html_url}).`,
+                ].join('\n');
+
+                try {
+                  const issueComments = await github.paginate(github.rest.issues.listComments, {
+                    owner,
+                    repo,
+                    issue_number: issueNumber,
+                    per_page: 100,
+                  });
+                  const existingSync = issueComments.find(
+                    (c) => c.body && c.body.includes(syncMarker)
+                  );
+                  if (existingSync) {
+                    await github.rest.issues.updateComment({
+                      owner,
+                      repo,
+                      comment_id: existingSync.id,
+                      body,
+                    });
+                  } else {
+                    await github.rest.issues.createComment({
+                      owner,
+                      repo,
+                      issue_number: issueNumber,
+                      body,
+                    });
+                  }
+                } catch (err) {
+                  core.warning(`Failed to comment on issue #${issueNumber}: ${err.message}`);
+                }
+              }
+            }
+
+  archive-sync:
+    name: Notify Linked Issues on Archive
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Comment archive completion on linked GitHub Issues
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const commit = await github.rest.repos.getCommit({
+              owner,
+              repo,
+              ref: context.sha,
+            });
+            const paths = (commit.data.files || []).map((f) => f.filename);
+
+            const linkedOut = await exec.getExecOutput(
+              'python3',
+              ['scripts/openspec_sync.py', 'linked-issues', '--files', ...paths],
+              { silent: true }
+            );
+            const linked = JSON.parse(linkedOut.stdout);
+
+            for (const entry of linked.archived) {
+              for (const issueNumber of entry.issues) {
+                const body = [
+                  `<!-- mmo-openspec-archive:${context.sha.slice(0, 7)}:${entry.file} -->`,
+                  `✅ OpenSpec proposal \`${entry.file}\` has been archived on \`main\` in commit \`${context.sha.slice(0, 7)}\`.`,
+                ].join('\n');
+
+                try {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: issueNumber,
+                    body,
+                  });
+                } catch (err) {
+                  core.warning(`Failed to comment archive completion on issue #${issueNumber}: ${err.message}`);
+                }
+              }
+            }

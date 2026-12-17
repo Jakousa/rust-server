@@ -16,6 +16,7 @@ rules:
   proposal:
     - "Verify that proposed capabilities are generic and unopinionated for any virtual world or MMO genre"
     - "Require any game-specific, genre-specific, or sandbox mechanics to be structured as decoupled plugins or optional modules"
+    - "Optionally include 'issue: #<id>' metadata (e.g., 'issue: #123') in openspec/changes/<name>/proposal.md to link the proposal to its tracking GitHub Issue"
   specs:
     - "Use canonical OpenSpec delta sections (## ADDED Requirements, ## MODIFIED Requirements, ## REMOVED Requirements, ## RENAMED Requirements) and include '## Purpose' when introducing a new capability"
     - "Every requirement heading must use '### Requirement: <name>' with an uppercase RFC 2119 keyword (SHALL or MUST) in its description and at least one '#### Scenario: <name>' block using GIVEN/WHEN/THEN"
