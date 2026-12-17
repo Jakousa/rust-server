@@ -1,0 +1,162 @@
+name: SDLC Telemetry Report
+
+on:
+  schedule:
+    # Weekly on Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  telemetry:
+    name: Compute Weekly SDLC Telemetry
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compute SDLC metrics and generate report
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+
+            const now = new Date();
+            const windowDays = 7;
+            const sinceDate = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
+            const createdFilter = `>=${sinceDate.toISOString().slice(0, 10)}`;
+
+            // 1. Fetch CI workflow runs (rust.yml) over the past 7 days
+            const ciRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner,
+              repo,
+              workflow_id: 'rust.yml',
+              created: createdFilter,
+              per_page: 100,
+            });
+            const recentCiRuns = ciRuns.filter((r) => new Date(r.created_at) >= sinceDate);
+
+            // 2. PR first-pass CI green rate (earliest completed pull_request run per PR)
+            const prRunsByNumber = new Map();
+            for (const run of recentCiRuns) {
+              if (run.event !== 'pull_request' || run.status !== 'completed') continue;
+              if (run.conclusion === 'cancelled' || run.conclusion === 'skipped') continue;
+              const prs = run.pull_requests || [];
+              for (const pr of prs) {
+                if (!prRunsByNumber.has(pr.number)) {
+                  prRunsByNumber.set(pr.number, []);
+                }
+                prRunsByNumber.get(pr.number).push(run);
+              }
+            }
+
+            let firstPassTotal = 0;
+            let firstPassGreen = 0;
+            for (const [, runs] of prRunsByNumber.entries()) {
+              runs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+              firstPassTotal += 1;
+              if (runs[0].conclusion === 'success') {
+                firstPassGreen += 1;
+              }
+            }
+            const firstPassRate =
+              firstPassTotal > 0 ? ((firstPassGreen / firstPassTotal) * 100).toFixed(1) : 'N/A';
+
+            // 3. Median CI duration (seconds) across completed non-cancelled runs
+            const durationsSec = recentCiRuns
+              .filter((r) => r.status === 'completed' && r.conclusion !== 'cancelled')
+              .map((r) => {
+                const start = new Date(r.run_started_at || r.created_at).getTime();
+                const end = new Date(r.updated_at).getTime();
+                return Math.max(0, Math.round((end - start) / 1000));
+              })
+              .sort((a, b) => a - b);
+
+            const formatDuration = (sec) => {
+              if (sec === null) return 'N/A';
+              const m = Math.floor(sec / 60);
+              const s = sec % 60;
+              return `${m}m ${s}s`;
+            };
+
+            let medianDurationSec = null;
+            if (durationsSec.length > 0) {
+              const mid = Math.floor(durationsSec.length / 2);
+              medianDurationSec =
+                durationsSec.length % 2 === 0
+                  ? Math.round((durationsSec[mid - 1] + durationsSec[mid]) / 2)
+                  : durationsSec[mid];
+            }
+
+            // 4. Rerun / flaky rate (runs with run_attempt > 1)
+            const totalCiRuns = recentCiRuns.length;
+            const rerunCount = recentCiRuns.filter((r) => (r.run_attempt || 1) > 1).length;
+            const rerunRate =
+              totalCiRuns > 0 ? ((rerunCount / totalCiRuns) * 100).toFixed(1) : '0.0';
+
+            // 5. Mutation-test runs (mutation-tests.yml) over the past 7 days
+            const mutationRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner,
+              repo,
+              workflow_id: 'mutation-tests.yml',
+              created: createdFilter,
+              per_page: 100,
+            });
+            const recentMutationRuns = mutationRuns.filter(
+              (r) => new Date(r.created_at) >= sinceDate
+            );
+            const mutationSuccess = recentMutationRuns.filter(
+              (r) => r.conclusion === 'success'
+            ).length;
+            const mutationFailed = recentMutationRuns.filter(
+              (r) => r.conclusion === 'failure'
+            ).length;
+
+            // 6. PRs updated/merged in the past 7 days for context
+            const recentPrs = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'all',
+              sort: 'updated',
+              direction: 'desc',
+              per_page: 100,
+            });
+            const mergedPrCount = recentPrs.filter(
+              (pr) => pr.merged_at && new Date(pr.merged_at) >= sinceDate
+            ).length;
+
+            const reportLines = [
+              `## Weekly SDLC Telemetry Report`,
+              ``,
+              `**Window:** ${sinceDate.toISOString().slice(0, 10)} to ${now.toISOString().slice(0, 10)} (last ${windowDays} days)`,
+              `**Repository:** \`${owner}/${repo}\``,
+              ``,
+              `| Metric | Value | Details |`,
+              `| :--- | :--- | :--- |`,
+              `| **PR First-Pass CI Green Rate** | ${firstPassRate === 'N/A' ? 'N/A' : `${firstPassRate}%`} | ${firstPassGreen} / ${firstPassTotal} PRs green on first completed CI run |`,
+              `| **Median CI Duration** | ${formatDuration(medianDurationSec)} | Across ${durationsSec.length} completed CI runs |`,
+              `| **Mutation-Test Runs** | ${recentMutationRuns.length} | ${mutationSuccess} passed, ${mutationFailed} failed |`,
+              `| **CI Rerun / Flaky Rate** | ${rerunRate}% | ${rerunCount} / ${totalCiRuns} CI runs with \`run_attempt > 1\` |`,
+              `| **Merged PRs (7d)** | ${mergedPrCount} | Pull requests merged in window |`,
+              ``,
+            ];
+
+            const report = reportLines.join('\n');
+            fs.writeFileSync('sdlc-telemetry-report.md', report, 'utf8');
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report, 'utf8');
+            }
+            core.info(report);
+
+      - name: Upload SDLC telemetry report artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdlc-telemetry-report
+          path: sdlc-telemetry-report.md
+          retention-days: 90
