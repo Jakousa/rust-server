@@ -32,6 +32,7 @@ CORE_CRATES = frozenset({
 
 FORBIDDEN_WASM_CRATES = frozenset({
     "mmo-client-wasm",
+    "mmo-client-ffi",
     "wasm-bindgen",
     "web-sys",
     "js-sys",
