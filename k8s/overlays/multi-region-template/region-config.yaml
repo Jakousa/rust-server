@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mmo-region-topology
+  labels:
+    app.kubernetes.io/component: region-topology
+data:
+  REGION: "us-east"
+  PEER_REGIONS: "eu-central,ap-northeast"
+  DIRECTOR_FEDERATION_PEERS: "mmo-director.mmo-eu-central.svc.cluster.local:50051,mmo-director.mmo-ap-northeast.svc.cluster.local:50051"
+  LOCALITY_ROUTING_POLICY: "prefer-local"
