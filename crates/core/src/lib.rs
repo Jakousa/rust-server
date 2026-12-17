@@ -54,7 +54,9 @@ pub use spatial::{
     query_sphere_targets, ray_intersects_aabb, validate_cone_target, validate_point_range,
     SpatialQueryError, Vec3,
 };
-pub use telemetry::{TelemetryError, TelemetryServer};
+pub use telemetry::{
+    AdminAction, AdminAuditEvent, AdminAuditOutcome, TelemetryError, TelemetryServer, TraceContext,
+};
 pub use tls::{ClusterTlsConfig, ClusterTlsError};
 pub use world::{
     world_object_flags, ObjectHealth, SectorCoord3D, SectorSpatialIndex, Transform3D, WorldObject,
