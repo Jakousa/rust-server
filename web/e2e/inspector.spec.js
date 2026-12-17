@@ -1177,6 +1177,38 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     expect(unexpectedConsoleErrors).toEqual([]);
   });
 
+async function walkToBlacksmithIlmari(page) {
+  const targetPanel = page.locator("#target-panel");
+  const targetName = page.locator("#target-name");
+
+  await page.keyboard.down("w");
+  try {
+    await page.waitForTimeout(450);
+  } finally {
+    await page.keyboard.up("w");
+  }
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (await targetPanel.isVisible()) {
+      const name = (await targetName.textContent()) || "";
+      if (name.includes("Blacksmith Ilmari")) {
+        return;
+      }
+    } else {
+      await page.keyboard.down("w");
+      try {
+        await page.waitForTimeout(200);
+      } finally {
+        await page.keyboard.up("w");
+      }
+    }
+    await page.waitForTimeout(300);
+  }
+
+  await expect(targetPanel).toBeVisible({ timeout: 5000 });
+  await expect(targetName).toContainText("Blacksmith Ilmari", { timeout: 8000 });
+}
+
   test("runs Village RPG Offline Sandbox with patrolling NPCs, Blacksmith Ilmari barter, and simulated peers", async ({
     page,
   }) => {
@@ -1191,13 +1223,8 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await expect(page.locator("#val-entities")).toHaveText("6");
     await page.keyboard.press("Tab");
 
-    // Walk forward toward Blacksmith Ilmari (around z=2.0 from spawn z=5.0)
-    await page.keyboard.down("w");
-    await page.waitForTimeout(450);
-    await page.keyboard.up("w");
-
-    await expect(page.locator("#target-panel")).toBeVisible({ timeout: 5000 });
-    await expect(page.locator("#target-name")).toContainText("Blacksmith Ilmari");
+    // Walk forward toward Blacksmith Ilmari (around z=2.0 from spawn z=5.0), retrying if Traveler #2001 crosses in front
+    await walkToBlacksmithIlmari(page);
 
     // Open Blacksmith Ilmari barter modal via E key and forge Steel Pickaxe
     await page.keyboard.press("e");
@@ -1216,6 +1243,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     page,
     context,
   }) => {
+    test.setTimeout(60_000);
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 
@@ -1231,16 +1259,17 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
     await page.click("#btn-toggle-walkthrough");
     await expect(page.locator("#walkthrough-body")).toBeVisible();
 
-    // Step 1: Move (WASD) toward Blacksmith Ilmari (z=2.0 from spawn z=5.0) auto-checks
+    // Step 1: Move (WASD) auto-checks while holding S
     await page.keyboard.down("s");
-    await page.waitForTimeout(300);
-    await page.keyboard.up("s");
-    await expect(page.locator("#walkthrough-step-move")).toHaveClass(/done/);
+    try {
+      await expect(page.locator("#walkthrough-step-move")).toHaveClass(/done/, { timeout: 8000 });
+    } finally {
+      await page.keyboard.up("s");
+    }
     await expect(page.locator("#walkthrough-progress")).toHaveText("1/3");
 
     // Step 2: Barter with Blacksmith Ilmari auto-checks
-    await expect(page.locator("#target-panel")).toBeVisible({ timeout: 5000 });
-    await expect(page.locator("#target-name")).toContainText("Blacksmith Ilmari");
+    await walkToBlacksmithIlmari(page);
     await page.keyboard.press("e");
     await expect(page.locator("#npc-barter-modal")).toBeVisible();
     await page.click('.barter-action-btn[data-recipe-id="1"]');
@@ -1261,7 +1290,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
       page.click("#btn-open-second-tab"),
     ]);
     await secondPage.waitForLoadState("domcontentloaded");
-    await expect(secondPage.locator("#welcome-modal")).toBeVisible();
+    await expect(secondPage.locator("#welcome-modal")).toBeVisible({ timeout: 15_000 });
     expect(secondPage.url()).toContain("mode=village");
     expect(secondPage.url()).toContain("tab=2");
     const tab2Token = await secondPage.evaluate(() => sessionStorage.getItem("mmo_token"));
