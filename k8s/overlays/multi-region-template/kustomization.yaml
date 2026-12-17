@@ -1,0 +1,102 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Template overlay for deploying an isolated regional MMO simulation stack.
+# Clone this directory per region (e.g., region-us-east, region-eu-central)
+# and update namespace, topology.mmo.io/region label, and region-config.yaml.
+namespace: mmo-region-template
+
+resources:
+  - ../../base
+  - region-config.yaml
+
+labels:
+  - pairs:
+      topology.mmo.io/region: us-east
+      app.kubernetes.io/part-of: mmo-multi-region
+    includeSelectors: false
+    includeTemplates: true
+
+patches:
+  - target:
+      version: v1
+      kind: Namespace
+      name: mmo
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: mmo-region-template
+  - target:
+      kind: Deployment
+      name: mmo-director
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mmo-director
+      spec:
+        template:
+          spec:
+            containers:
+              - name: director
+                env:
+                  - name: REGION
+                    valueFrom:
+                      configMapKeyRef:
+                        name: mmo-region-topology
+                        key: REGION
+                  - name: PEER_REGIONS
+                    valueFrom:
+                      configMapKeyRef:
+                        name: mmo-region-topology
+                        key: PEER_REGIONS
+                  - name: DIRECTOR_FEDERATION_PEERS
+                    valueFrom:
+                      configMapKeyRef:
+                        name: mmo-region-topology
+                        key: DIRECTOR_FEDERATION_PEERS
+  - target:
+      kind: Deployment
+      name: mmo-gateway
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mmo-gateway
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gateway
+                env:
+                  - name: REGION
+                    valueFrom:
+                      configMapKeyRef:
+                        name: mmo-region-topology
+                        key: REGION
+                  - name: LOCALITY_ROUTING_POLICY
+                    valueFrom:
+                      configMapKeyRef:
+                        name: mmo-region-topology
+                        key: LOCALITY_ROUTING_POLICY
+  - target:
+      kind: StatefulSet
+      name: mmo-node
+    patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: mmo-node
+      spec:
+        template:
+          spec:
+            containers:
+              - name: node
+                env:
+                  - name: REGION
+                    valueFrom:
+                      configMapKeyRef:
+                        name: mmo-region-topology
+                        key: REGION
+                  - name: DATABASE_URL
+                    value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.mmo-region-template.svc.cluster.local:5432/$(POSTGRES_DB)"
