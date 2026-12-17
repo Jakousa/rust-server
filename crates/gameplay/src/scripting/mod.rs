@@ -19,7 +19,7 @@ pub use host_api::{
     register_host_api, validate_memory_bounds, HostContext, MAX_WASM_HOST_ITEMS_PER_CALL,
     MAX_WASM_HOST_PAYLOAD_BYTES,
 };
-pub use hot_reload::ScriptHotReloader;
+pub use hot_reload::{HotReloadError, HotReloadRegistry, ScriptHotReloader, ScriptModuleVersion};
 pub use plugin::{ScriptHookHandler, ScriptTickSystem, WasmScriptPlugin};
 pub use runtime::{WasmDispatchedEvent, WasmInvocationOutputs, WasmRuntime};
 pub use scoped_ptr::ScopedPtr;
