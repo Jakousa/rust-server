@@ -42,7 +42,8 @@ export default defineConfig({
             { text: 'Wire Protocol & Client SDK', link: '/docs/wire-protocol' },
             { text: 'Gameplay Plugin Authoring', link: '/docs/gameplay-plugins' },
             { text: 'Kubernetes Cluster Ops', link: '/docs/kubernetes-ops' },
-            { text: 'Cloud PoC Deployment', link: '/docs/cloud-deployment' }
+            { text: 'Cloud PoC Deployment', link: '/docs/cloud-deployment' },
+            { text: 'Deterministic Incident Replay', link: '/docs/incident-replay' }
           ]
         },
         {

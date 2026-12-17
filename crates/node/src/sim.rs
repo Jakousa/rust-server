@@ -72,6 +72,8 @@ pub struct TickSimulation {
     pub pending_migrations: Vec<Guid>,
     pub gateway_grpc_addr: String,
     pub is_draining: bool,
+    pub rng_seed: u64,
+    pub tick_recorder: Option<Box<dyn crate::replay::TickRecorder>>,
 }
 
 /// Lightweight state digest used to skip re-serializing unchanged entities during periodic snapshots.
@@ -244,7 +246,14 @@ impl TickSimulation {
             gateway_grpc_addr: std::env::var("GATEWAY_GRPC_ADDR")
                 .unwrap_or_else(|_| "http://127.0.0.1:50050".to_string()),
             is_draining: false,
+            rng_seed: 0,
+            tick_recorder: None,
         }
+    }
+
+    /// Attaches or clears an optional deterministic [`crate::replay::TickRecorder`] hook.
+    pub fn set_tick_recorder(&mut self, recorder: Option<Box<dyn crate::replay::TickRecorder>>) {
+        self.tick_recorder = recorder;
     }
 
     /// Returns a cloned sender for pushing client input packets into the simulation ingress queue.
@@ -1456,11 +1465,29 @@ impl TickSimulation {
         self.tick_counter += 1;
         self.advance_time(Duration::from_secs_f32(dt_sec));
 
+        let is_recording = self.tick_recorder.is_some();
+        let mut recorded_inputs = Vec::new();
+        let mut boundary_events = Vec::new();
+
         // 0. Drain queued inbound client packets
-        self.drain_client_inputs();
+        if is_recording {
+            while let Ok(input) = self.input_receiver.try_recv() {
+                recorded_inputs.push(crate::replay::RecordedClientInput::from_queued(&input));
+                self.handle_client_input(input);
+            }
+        } else {
+            self.drain_client_inputs();
+        }
 
         // 0.1 Drain pending client baseline ACKs in batch without lock contention
         while let Ok(ack) = self.ack_receiver.try_recv() {
+            if is_recording {
+                boundary_events.push(crate::replay::BoundaryEvent::ClientAck {
+                    session_id: ack.session_id,
+                    observed_tick: ack.observed_tick,
+                    ack_mask: ack.ack_mask,
+                });
+            }
             self.aoi.process_ack(
                 ack.session_id,
                 ack.observed_tick,
@@ -1471,6 +1498,14 @@ impl TickSimulation {
 
         // 0.1 Drain pending cross-partition ability compensation refunds
         while let Ok(comp) = self.ability_compensation_receiver.try_recv() {
+            if is_recording {
+                boundary_events.push(crate::replay::BoundaryEvent::AbilityCompensation {
+                    caster_guid: comp.caster_guid.raw(),
+                    ability_id: comp.ability_id,
+                    resource_name: comp.resource_name.clone(),
+                    resource_amount: comp.resource_amount,
+                });
+            }
             if let Some(entity) = self.entity_store.get_mut_by_guid(comp.caster_guid) {
                 if let Some(cd) = entity.get_component_mut::<mmo_core::action::CooldownTracker>() {
                     cd.reset_cooldown(comp.ability_id);
@@ -1486,6 +1521,16 @@ impl TickSimulation {
 
         // 0.2 Drain pending container transfer notifications and forward to event queue
         while let Ok(notif) = self.container_transfer_receiver.try_recv() {
+            if is_recording {
+                boundary_events.push(crate::replay::BoundaryEvent::ContainerTransfer {
+                    tx_id: notif.tx_id.clone(),
+                    src_container_id: notif.src_container_id,
+                    dst_container_id: notif.dst_container_id,
+                    item_instance_id: notif.item_instance_id.clone(),
+                    success: notif.success,
+                    error_message: notif.error_message.clone(),
+                });
+            }
             self.event_queue.push(notif);
         }
 
@@ -1711,6 +1756,21 @@ impl TickSimulation {
                 })
                 .collect();
             self.pending_migrations.extend(candidates);
+        }
+
+        if is_recording {
+            let state_hash = crate::replay::compute_simulation_state_hash(self);
+            let record = crate::replay::TickRecord {
+                tick: self.tick_counter,
+                dt_sec,
+                rng_seed: self.rng_seed,
+                client_inputs: recorded_inputs,
+                boundary_events,
+                state_hash,
+            };
+            if let Some(ref mut recorder) = self.tick_recorder {
+                recorder.record_tick(record);
+            }
         }
 
         // 4. Record simulation loop metrics

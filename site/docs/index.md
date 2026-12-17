@@ -12,6 +12,7 @@ Welcome to the **rust-server** Developer Documentation Portal — your unified t
 | **[Gameplay Plugin Authoring](/docs/gameplay-plugins)** | `GameplayPlugin` trait, `PluginContext`, `EventQueue`, `module_id` allocation, and keeping core crates strictly genre-agnostic |
 | **[Kubernetes Cluster Ops](/docs/kubernetes-ops)** | Local `k3d` lifecycle (`scripts/cluster.sh`), bot swarm load & chaos failover testing, Kustomize overlay validation, and dual-game namespaces |
 | **[Cloud PoC Deployment](/docs/cloud-deployment)** | Cloud VM sizing, UDP/TCP firewall rules, sysctl QUIC tuning, domainless WebTransport TLS, and live `mmo-loadtest` soak benchmarks |
+| **[Deterministic Incident Replay](/docs/incident-replay)** | 20 Hz tick recording (`RollingRingRecorder`, `FileTickSink`), canonical FNV-1a state hashing, and headless `mmo-replay` CLI debugging |
 
 ## Rustdoc API Reference
 
