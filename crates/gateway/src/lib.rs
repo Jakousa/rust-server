@@ -19,7 +19,10 @@ pub mod tls;
 pub mod websocket;
 pub mod webtransport;
 
-pub use auth::{AuthError, AuthResult, EdgeAuthenticator, JwtClaims, TokenValidator};
+pub use auth::{
+    AuthError, AuthResult, EdgeAuthenticator, FederatedIdentity, IdentityProvider, JwksKeyEntry,
+    JwksKeyRing, JwtClaims, Role, TokenValidator,
+};
 pub use backhaul::{BackhaulChannel, BackhaulError, BackhaulPool, BackhaulState};
 pub use handover::{HandoverError, HandoverRateLimiter, HandoverTicket};
 pub use interceptor::{EdgeInterceptOutcome, EdgePacketInterceptor, InterceptFuture};

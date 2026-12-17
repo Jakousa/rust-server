@@ -314,6 +314,7 @@ async fn test_edge_auth_token_rejections() {
             nbf: None,
             iat: Some(now - 200),
             guid: Some(player_guid.raw()),
+            role: None,
             roles: None,
         };
         let expired_token = encode(
