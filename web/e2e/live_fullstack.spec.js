@@ -37,44 +37,30 @@ function attachErrorCollectors(page) {
   return { pageErrors, unexpectedConsoleErrors };
 }
 
-async function installLiveWebSocketSpy(page) {
+async function installLiveTransportSpy(page) {
   await page.addInitScript(() => {
     const NativeWebSocket = window.WebSocket;
     window.WebSocket = class LiveSpyWebSocket extends NativeWebSocket {
       constructor(url, protocols) {
         super(url, protocols);
         window.__liveWs = this;
-        window.__livePlayerGuid = null;
-        this.addEventListener("message", async (ev) => {
-          try {
-            const buf =
-              ev.data instanceof ArrayBuffer
-                ? ev.data
-                : ev.data instanceof Blob
-                  ? await ev.data.arrayBuffer()
-                  : null;
-            if (!buf || buf.byteLength < 17) return;
-            const view = new DataView(buf);
-            if (view.getUint8(0) !== 0x4d || view.getUint8(1) !== 0x4d) return;
-            const opcode = view.getUint16(2, true);
-            // AUTH_RESPONSE (0x0012): [8B header][8B session_id][8B player_guid][1B success]
-            if (opcode === 0x0012 && buf.byteLength >= 25) {
-              const success = view.getUint8(24) === 1;
-              if (success) {
-                window.__livePlayerGuid = view.getBigUint64(16, true).toString();
-              }
-            }
-          } catch {
-            // Ignore non-binary or partial frames in spy
-          }
-        });
       }
     };
+
+    if (typeof window.WebTransport === "function") {
+      const NativeWebTransport = window.WebTransport;
+      window.WebTransport = class LiveSpyWebTransport extends NativeWebTransport {
+        constructor(url, options) {
+          super(url, options);
+          window.__liveWt = this;
+        }
+      };
+    }
   });
 }
 
 async function connectVillageTab(page, token) {
-  await installLiveWebSocketSpy(page);
+  await installLiveTransportSpy(page);
   const baseUrl = (
     process.env.E2E_BASE_URL || "http://127.0.0.1:4173"
   ).replace(/\/$/, "");
@@ -86,9 +72,12 @@ async function connectVillageTab(page, token) {
   await expect(page.locator("#status-text")).toHaveText("Connected", {
     timeout: 15_000,
   });
-  await expect(page.locator("#transport-badge")).toHaveText("WebSocket", {
-    timeout: 10_000,
-  });
+  await expect(page.locator("#transport-badge")).toHaveText(
+    /^(HTTP\/3|WebSocket|WSS)$/,
+    {
+      timeout: 10_000,
+    }
+  );
   await expect(page.locator("#val-gold")).toHaveText("50", {
     timeout: 10_000,
   });
@@ -216,16 +205,26 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       await expect(page2.locator("#target-panel")).toBeVisible({
         timeout: 15_000,
       });
+      await expect(page1.locator("#target-name")).toHaveText(/^Traveler #\d+$/, {
+        timeout: 10_000,
+      });
+      await expect(page2.locator("#target-name")).toHaveText(/^Traveler #\d+$/, {
+        timeout: 10_000,
+      });
 
-      const guid1 = await page1.evaluate(() => window.__livePlayerGuid);
-      const guid2 = await page2.evaluate(() => window.__livePlayerGuid);
+      const target1Text =
+        (await page1.locator("#target-name").textContent()) || "";
+      const target2Text =
+        (await page2.locator("#target-name").textContent()) || "";
+      const guid2 = target1Text.replace("Traveler #", "").trim();
+      const guid1 = target2Text.replace("Traveler #", "").trim();
       expect(guid1).toBeTruthy();
       expect(guid2).toBeTruthy();
       expect(guid1).not.toBe(guid2);
 
       // Initiate PlayerTradeStart (module 0x0002, sub-opcode 3) from Tab 1 -> Tab 2
       await page1.evaluate(
-        ({
+        async ({
           sourceGuid,
           targetGuid,
           opcodeInteraction,
@@ -233,10 +232,6 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
           subOpcode,
           interactionType,
         }) => {
-          const ws = window.__liveWs;
-          if (!ws || ws.readyState !== WebSocket.OPEN) {
-            throw new Error("Live WebSocket is not open on Tab 1");
-          }
           const actionId = ((moduleId << 16) | (subOpcode & 0xffff)) >>> 0;
           const payload = new TextEncoder().encode(
             JSON.stringify({ target_guid: Number(targetGuid) })
@@ -254,7 +249,21 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
           view.setUint32(25, actionId, true);
           view.setUint32(29, payload.byteLength, true);
           frame.set(payload, 33);
-          ws.send(frame);
+
+          const ws = window.__liveWs;
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(frame);
+            return;
+          }
+          const wt = window.__liveWt;
+          if (wt) {
+            const bi = await wt.createBidirectionalStream();
+            const writer = bi.writable.getWriter();
+            await writer.write(frame);
+            await writer.close();
+            return;
+          }
+          throw new Error("Neither live WebSocket nor WebTransport is active on Tab 1");
         },
         {
           sourceGuid: guid1,
