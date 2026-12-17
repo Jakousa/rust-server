@@ -75,7 +75,10 @@ async function installLiveWebSocketSpy(page) {
 
 async function connectVillageTab(page, token) {
   await installLiveWebSocketSpy(page);
-  await page.goto(`/village?token=${encodeURIComponent(token)}`, {
+  const baseUrl = (
+    process.env.E2E_BASE_URL || "http://127.0.0.1:4173"
+  ).replace(/\/$/, "");
+  await page.goto(`${baseUrl}/village?token=${encodeURIComponent(token)}`, {
     waitUntil: "domcontentloaded",
   });
   await page.click("#btn-welcome-join-live");
