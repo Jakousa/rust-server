@@ -73,7 +73,7 @@ jobs:
           <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
-            <title>rust-server — Workspace Rustdoc API Reference</title>
+            <title>Shardspan — Workspace Rustdoc API Reference</title>
             <style>
               :root { color-scheme: light dark; }
               body {
@@ -105,8 +105,8 @@ jobs:
             </style>
           </head>
           <body>
-            <a class="back" href="/rust-server/docs/">&larr; Back to Developer Docs Portal</a>
-            <h1>rust-server Rustdoc API Reference</h1>
+            <a class="back" href="/docs/">&larr; Back to Developer Docs Portal</a>
+            <h1>Shardspan Rustdoc API Reference</h1>
             <p class="subtitle">Generated workspace API documentation for all server, schema, gameplay, plugin, and WASM crates.</p>
             <div class="grid">
               <a class="card" href="./mmo_core/index.html"><strong>mmo_core</strong><span>GUIDs, ECS ComponentStore, SparseOctree, EventQueue, HookDispatcher</span></a>
