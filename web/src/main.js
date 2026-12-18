@@ -2467,7 +2467,10 @@ if (typeof window !== "undefined") {
       // authoritative 20 Hz server tick (50ms) so low/jittery FPS never triggers
       // server-side kinematic speed violations.
       const isLiveMoveSynced =
-        transport.connected && world.isAuthenticated && !devTools.sandboxEnabled;
+        activeGameMode === "village" &&
+        transport.connected &&
+        world.isAuthenticated &&
+        !devTools.sandboxEnabled;
       const controlDt = isLiveMoveSynced
         ? Math.min(dt, Math.max(0, MOVE_INTERVAL_SEC - moveDtSinceLastSend))
         : dt;
