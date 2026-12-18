@@ -132,7 +132,7 @@ async function connectVillageTab(page, token) {
   const baseUrl = (
     process.env.E2E_BASE_URL || "http://127.0.0.1:4173"
   ).replace(/\/$/, "");
-  await page.goto(`${baseUrl}/village?token=${encodeURIComponent(token)}`, {
+  await page.goto(`${baseUrl}/village?gateway=ws://127.0.0.1:8443&token=${encodeURIComponent(token)}`, {
     waitUntil: "domcontentloaded",
   });
   await page.click("#btn-welcome-join-live");
@@ -202,14 +202,22 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       expect(movedPos).not.toBeNull();
       expect(movedPos.z).toBeLessThan(initialPos.z - 0.5);
 
-      // Closed-loop walk toward Blacksmith Ilmari at (-9.0, 0.0, -6.0)
-      const targetX = -9.0;
-      const targetZ = -6.0;
+      // Closed-loop waypoint walk around the Village Well (0,0) toward Blacksmith Ilmari at (-9.0, 0.0, -6.0)
+      const ilmariPos = { x: -9.0, z: -6.0 };
+      const waypoints = [
+        { x: -6.0, z: 1.0, tol: 2.5 },
+        { x: -8.0, z: -4.5, tol: 1.8 },
+      ];
+      let waypointIdx = 0;
       let foundIlmari = false;
-      let walkMs = 300;
+      const isCloseToIlmari = (pos) =>
+        Boolean(pos) && Math.hypot(ilmariPos.x - pos.x, ilmariPos.z - pos.z) <= 3.8;
       for (let step = 0; step < 30; step++) {
+        const curBefore = parsePosText(
+          (await page.locator("#val-pos").textContent()) || ""
+        );
         const visible = await page.locator("#target-panel").isVisible();
-        if (visible) {
+        if (visible && isCloseToIlmari(curBefore)) {
           const name = (await page.locator("#target-name").textContent()) || "";
           if (name.includes("Blacksmith Ilmari")) {
             foundIlmari = true;
@@ -217,42 +225,70 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
           }
         }
 
-        const p1 = parsePosText(
-          (await page.locator("#val-pos").textContent()) || ""
-        );
+        const p1 = curBefore;
+        if (p1 && waypointIdx < waypoints.length - 1) {
+          const wp = waypoints[waypointIdx];
+          if (Math.hypot(wp.x - p1.x, wp.z - p1.z) <= wp.tol) {
+            waypointIdx += 1;
+          }
+        }
+        const target = waypoints[waypointIdx];
+
+        // Probe heading by holding W until we move noticeably (handles low-FPS SwiftShader)
         await page.keyboard.down("w");
-        await page.waitForTimeout(walkMs);
+        let p2 = p1;
+        for (let i = 0; i < 8; i++) {
+          await page.waitForTimeout(200);
+          p2 = parsePosText((await page.locator("#val-pos").textContent()) || "");
+          if (p1 && p2 && Math.hypot(p2.x - p1.x, p2.z - p1.z) >= 0.4) break;
+        }
         await page.keyboard.up("w");
-        const p2 = parsePosText(
-          (await page.locator("#val-pos").textContent()) || ""
-        );
 
         if (p1 && p2) {
           const hx = p2.x - p1.x;
           const hz = p2.z - p1.z;
-          const tx = targetX - p2.x;
-          const tz = targetZ - p2.z;
+          const tx = target.x - p2.x;
+          const tz = target.z - p2.z;
           const dist = Math.hypot(tx, tz);
-          if (Math.hypot(hx, hz) > 0.05 && dist > 2.0) {
+          if (Math.hypot(hx, hz) > 0.05 && dist > target.tol) {
             const angleDiff = Math.atan2(hx * tz - hz * tx, hx * tx + hz * tz);
-            if (Math.abs(angleDiff) > 0.25) {
+            if (Math.abs(angleDiff) > 0.3) {
               const turnKey = angleDiff > 0 ? "d" : "a";
               const turnMs = Math.min(
-                1200,
-                Math.max(80, Math.round((Math.abs(angleDiff) / 2.5) * 1000))
+                1400,
+                Math.max(180, Math.round((Math.abs(angleDiff) / 2.0) * 1000))
               );
               await page.keyboard.down(turnKey);
               await page.waitForTimeout(turnMs);
               await page.keyboard.up(turnKey);
-              walkMs = 300;
             } else {
-              walkMs = Math.min(800, Math.max(250, Math.round((dist / 5.0) * 800)));
+              // Aligned with waypoint: stride smoothly toward it while checking for Ilmari
+              const strideMaxMs = Math.min(2400, Math.max(400, Math.round((dist / 3.5) * 1000)));
+              const strideSteps = Math.max(1, Math.ceil(strideMaxMs / 250));
+              await page.keyboard.down("w");
+              for (let s = 0; s < strideSteps; s++) {
+                await page.waitForTimeout(250);
+                const cur = parsePosText((await page.locator("#val-pos").textContent()) || "");
+                if (isCloseToIlmari(cur) && (await page.locator("#target-panel").isVisible())) {
+                  const name = (await page.locator("#target-name").textContent()) || "";
+                  if (name.includes("Blacksmith Ilmari")) {
+                    foundIlmari = true;
+                    break;
+                  }
+                }
+                if (cur && Math.hypot(target.x - cur.x, target.z - cur.z) <= target.tol) {
+                  break;
+                }
+              }
+              await page.keyboard.up("w");
+              if (foundIlmari) break;
             }
-          } else {
-            walkMs = 250;
           }
         }
       }
+
+      // Allow the 20Hz simulation node to ingest the latest PlayerMovement packet
+      await page.waitForTimeout(300);
 
       expect(foundIlmari).toBe(true);
       await expect(page.locator("#target-name")).toHaveText(
@@ -343,12 +379,32 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
         timeout: 10_000,
       });
 
-      // Tab 2 offers 5 gold
+      // Tab 2 offers 5 gold and Tab 1 verifies receipt before locking
       await page2.fill("#trade-offer-gold", "5");
       await page2.click("#btn-trade-offer");
+      await sendVillageInteractionFrame(page1, {
+        sourceGuid: guid1,
+        subOpcode: SUB_OPCODE_INSPECT,
+      });
+      await expect(page1.locator("#trade-partner-gold")).toHaveText("5", {
+        timeout: 10_000,
+      });
 
-      // Both tabs lock & accept
+      // Phase 1: Both tabs lock their offers (1st sub-opcode 5 click)
       await page1.click("#btn-trade-accept");
+      await expect(page1.locator("#trade-my-lock-badge")).toHaveText("Locked", {
+        timeout: 10_000,
+      });
+      await page2.click("#btn-trade-accept");
+      await expect(page2.locator("#trade-my-lock-badge")).toHaveText("Locked", {
+        timeout: 10_000,
+      });
+
+      // Phase 2: Both tabs accept once locked (2nd sub-opcode 5 click -> atomic swap)
+      await page1.click("#btn-trade-accept");
+      await expect(page1.locator("#trade-my-lock-badge")).toHaveText("Accepted", {
+        timeout: 10_000,
+      });
       await page2.click("#btn-trade-accept");
 
       await expect(page2.locator("#player-trade-modal")).toBeHidden({
