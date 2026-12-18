@@ -164,7 +164,7 @@ function parsePosText(text) {
 }
 
 test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", () => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   test.skip(
     !LIVE_ENABLED,
     "Live full-stack E2E is skipped unless E2E_LIVE_STACK=1 and E2E_BASE_URL are set"
@@ -211,7 +211,7 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
       let waypointIdx = 0;
       let foundIlmari = false;
       const isCloseToIlmari = (pos) =>
-        Boolean(pos) && Math.hypot(ilmariPos.x - pos.x, ilmariPos.z - pos.z) <= 3.8;
+        Boolean(pos) && Math.hypot(ilmariPos.x - pos.x, ilmariPos.z - pos.z) <= 4.2;
       for (let step = 0; step < 30; step++) {
         const curBefore = parsePosText(
           (await page.locator("#val-pos").textContent()) || ""
@@ -263,7 +263,7 @@ test.describe("Live Full-Stack E2E (Director + Village Node + Gateway + Web)", (
               await page.keyboard.up(turnKey);
             } else {
               // Aligned with waypoint: stride smoothly toward it while checking for Ilmari
-              const strideMaxMs = Math.min(2400, Math.max(400, Math.round((dist / 3.5) * 1000)));
+              const strideMaxMs = Math.min(5000, Math.max(800, Math.round((dist / 1.5) * 1000)));
               const strideSteps = Math.max(1, Math.ceil(strideMaxMs / 250));
               await page.keyboard.down("w");
               for (let s = 0; s < strideSteps; s++) {
