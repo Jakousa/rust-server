@@ -1,0 +1,54 @@
+name: k3d Chaos & Failover Verification
+
+on:
+  schedule:
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k3d-chaos:
+    name: k3d Cluster Chaos Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Install k3d
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/k3d-io/k3d/v5.7.5/install.sh | TAG=v5.7.5 bash
+
+      - name: Provision k3d cluster, build image, and deploy MMO stack
+        run: |
+          ./scripts/cluster.sh all
+          kubectl rollout status statefulset/postgres -n mmo --timeout=120s
+          kubectl rollout status statefulset/mmo-node -n mmo --timeout=180s
+          kubectl rollout status deployment/mmo-director -n mmo --timeout=120s
+          kubectl rollout status deployment/mmo-gateway -n mmo --timeout=120s
+
+      - name: Run full chaos suite (node, director, gateway + persistence check)
+        run: ./scripts/chaos.sh --target all
+
+      - name: Collect cluster diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods,svc,statefulset,deployments -n mmo -o wide || true
+          kubectl describe pods -n mmo || true
+
+      - name: Tear down k3d cluster
+        if: always()
+        run: ./scripts/cluster.sh down

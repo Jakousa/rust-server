@@ -1823,8 +1823,12 @@ if (typeof window !== "undefined") {
         if (tradeSession) {
           activeTradeSessionId = tradeSession.session_id || activeTradeSessionId;
           ui.showPlayerTrade(tradeSession);
+        } else if (activeTradeSessionId != null) {
+          activeTradeSessionId = null;
+          ui.hidePlayerTrade();
         }
         if (payload.trade_completed || (tradeSession && tradeSession.completed)) {
+          activeTradeSessionId = null;
           ui.hidePlayerTrade();
           if (activeGameMode === "village") {
             ui.setWalkthroughStep("trade", true);
@@ -2446,7 +2450,9 @@ if (typeof window !== "undefined") {
 
     // Fixed 20 Hz movement update interval (50ms)
     let lastMoveSendTime = 0;
+    let moveDtSinceLastSend = 0;
     const MOVE_INTERVAL_MS = 50;
+    const MOVE_INTERVAL_SEC = MOVE_INTERVAL_MS / 1000;
     const MAX_INTERACT_DISTANCE = 5.0;
 
     let lastFrameTime = performance.now();
@@ -2457,10 +2463,27 @@ if (typeof window !== "undefined") {
       const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
       lastFrameTime = now;
 
+      // Keep client-predicted movement per outgoing sequence packet within one
+      // authoritative 20 Hz server tick (50ms) so low/jittery FPS never triggers
+      // server-side kinematic speed violations.
+      const isLiveMoveSynced =
+        activeGameMode === "village" &&
+        transport.connected &&
+        world.isAuthenticated &&
+        !devTools.sandboxEnabled;
+      const controlDt = isLiveMoveSynced
+        ? Math.min(dt, Math.max(0, MOVE_INTERVAL_SEC - moveDtSinceLastSend))
+        : dt;
+
       if (freeCam.enabled) {
         freeCam.update(dt);
       } else if (activeControls) {
-        activeControls.update(dt);
+        if (controlDt > 0) {
+          activeControls.update(controlDt);
+          if (isLiveMoveSynced) {
+            moveDtSinceLastSend += controlDt;
+          }
+        }
       }
 
       if (touchControls.enabled) {
@@ -2606,6 +2629,7 @@ if (typeof window !== "undefined") {
 
       if (now - lastMoveSendTime >= MOVE_INTERVAL_MS) {
         lastMoveSendTime = now;
+        moveDtSinceLastSend = 0;
         if (
           transport.connected &&
           world.isAuthenticated &&
