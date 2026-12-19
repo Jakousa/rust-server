@@ -60,7 +60,7 @@ pub fn generate_self_signed_cert(
     let names: Vec<String> = subject_alt_names.iter().map(|s| s.to_string()).collect();
     let cert = rcgen::generate_simple_self_signed(names)?;
     let cert_der = cert.cert.der().to_vec();
-    let key_der = cert.key_pair.serialized_der().to_vec();
+    let key_der = cert.signing_key.serialized_der().to_vec();
     Ok((
         vec![CertificateDer::from(cert_der)],
         PrivateKeyDer::Pkcs8(key_der.into()),
