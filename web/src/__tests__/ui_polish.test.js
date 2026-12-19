@@ -221,11 +221,13 @@ describe("WebTransportClient notifyStatus transportMode", () => {
 
     vi.stubGlobal(
       "WebTransport",
-      vi.fn().mockImplementation(() => ({
-        ready: Promise.reject(new Error("UDP blocked")),
-        closed: Promise.resolve(),
-        close: vi.fn(),
-      }))
+      vi.fn().mockImplementation(function () {
+        return {
+          ready: Promise.reject(new Error("UDP blocked")),
+          closed: Promise.resolve(),
+          close: vi.fn(),
+        };
+      })
     );
 
     class MockWebSocket {
