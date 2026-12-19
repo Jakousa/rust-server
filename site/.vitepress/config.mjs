@@ -4,10 +4,41 @@ export default defineConfig({
   base: '/',
   title: 'Shardspan',
   description:
-    'One Genre-Agnostic Rust Substrate, Any MMO Genre — Server-authoritative distributed virtual world simulation engine.',
+    'A Genre-Agnostic Rust MMO Substrate — Server-authoritative distributed virtual world simulation engine.',
   cleanUrls: true,
   lastUpdated: true,
   ignoreDeadLinks: [/^\/api\//],
+  markdown: {
+    config(md) {
+      const linkMap = {
+        'docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md': '/docs/wire-protocol',
+        'docs/CLOUD_POC_DEPLOYMENT.md': '/docs/cloud-deployment',
+        'Dockerfile': 'https://github.com/Jakousa/shardspan/blob/main/Dockerfile',
+        'README.md': 'https://github.com/Jakousa/shardspan/blob/main/README.md',
+        '../crates/schema/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/schema/src/lib.rs',
+        '../crates/gateway/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/gateway/src/lib.rs',
+        '../crates/client-wasm/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/client-wasm/src/lib.rs'
+      }
+      const hashMap = {
+        '31-entitydeltastate-and-delta_flags': '_3-1-entitydeltastate-and-delta-flags',
+        '32-authentication--market-error-codes': '_3-2-authentication-market-error-codes'
+      }
+      const defaultLinkOpen = md.renderer.rules.link_open || ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
+      md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+        const hrefIdx = tokens[idx].attrIndex('href')
+        if (hrefIdx >= 0) {
+          const href = tokens[idx].attrs[hrefIdx][1]
+          const [base, hash] = href.split('#')
+          if (linkMap[base]) {
+            tokens[idx].attrs[hrefIdx][1] = hash ? `${linkMap[base]}#${hash}` : linkMap[base]
+          } else if (!base && hash && hashMap[hash]) {
+            tokens[idx].attrs[hrefIdx][1] = `#${hashMap[hash]}`
+          }
+        }
+        return defaultLinkOpen(tokens, idx, options, env, self)
+      }
+    }
+  },
 
   head: [
     ['meta', { name: 'theme-color', content: '#e05d28' }],
@@ -18,7 +49,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'One Genre-Agnostic Rust Substrate, Any MMO Genre. 88.05% delta-compression bandwidth reduction, 3.5s autonomous failover, 2PC live migration, HTTP/3 WebTransport + WSS.'
+          'A Genre-Agnostic Rust MMO Substrate. 88.05% delta-compression bandwidth reduction, 3.5s autonomous failover, 2PC live migration, HTTP/3 WebTransport + WSS.'
       }
     ]
   ],
@@ -27,7 +58,7 @@ export default defineConfig({
     siteTitle: 'Shardspan',
     nav: [
       { text: 'Platform', link: '/#platform' },
-      { text: 'Dual-Game Proof', link: '/#dual-game-proof' },
+      { text: 'Dual-Game Showcase', link: '/#dual-game-proof' },
       { text: 'Benchmarks', link: '/benchmarks/' },
       { text: 'Developer Docs', link: '/docs/' },
       { text: 'API Reference', link: '/api/index.html', target: '_self' }
@@ -58,7 +89,7 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/Jakousa/shardspan' }
     ],
     footer: {
-      message: 'Open source under the MIT License. Built for studios, CTOs, and systems engineers.',
+      message: 'Open source under the MIT License.',
       copyright: 'Copyright © 2026 Jakousa / Shardspan'
     }
   }

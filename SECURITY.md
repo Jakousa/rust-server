@@ -2,7 +2,7 @@
 
 ## Reporting Security Issues
 
-We take the security and integrity of the Distributed Rust MMO Platform seriously. If you believe you have discovered a vulnerability, please follow the guidelines below.
+We take the security and integrity of Shardspan seriously. If you believe you have discovered a vulnerability, please follow the guidelines below.
 
 ### Responsible Disclosure
 

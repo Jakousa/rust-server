@@ -26,9 +26,7 @@ fn test_bandwidth_compression_under_1000_entity_density() {
     const NUM_ENTITIES: usize = 1_000;
     const NUM_TICKS: u64 = 50;
 
-    // ==========================================
-    // 1. UNCOMPRESSED RUN (EntityStatePacket)
-    // ==========================================
+    // Uncompressed run (EntityStatePacket)
     let mut store_uncompressed = EntityStore::new();
     let mut octree_uncompressed = Octree::new(bounds);
     let mut aoi_uncompressed = AoiManager::new();
@@ -84,9 +82,7 @@ fn test_bandwidth_compression_under_1000_entity_density() {
         }
     }
 
-    // ==========================================
-    // 2. DELTA COMPRESSED RUN (EntityDeltaBatchPacket)
-    // ==========================================
+    // Delta-compressed run (EntityDeltaBatchPacket)
     let mut store_compressed = EntityStore::new();
     let mut octree_compressed = Octree::new(bounds);
     let mut aoi_compressed = AoiManager::new();
@@ -144,9 +140,7 @@ fn test_bandwidth_compression_under_1000_entity_density() {
         aoi_compressed.process_ack(1, tick, 0, tick);
     }
 
-    // ==========================================
-    // 3. COMPARISON & REDUCTION ASSERTIONS
-    // ==========================================
+    // Comparison & reduction assertions
     let savings = 1.0 - (compressed_bytes as f64 / uncompressed_bytes as f64);
     let savings_pct = savings * 100.0;
 

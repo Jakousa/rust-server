@@ -1,6 +1,6 @@
-# Contributing to the Distributed Rust MMO Platform
+# Contributing to Shardspan
 
-Thank you for contributing to the Distributed Rust MMO Server Platform! This document outlines our engineering standards, architectural invariants, and development workflows.
+Thank you for contributing to Shardspan! This document outlines our engineering standards, architectural invariants, and development workflows.
 
 ---
 
@@ -50,11 +50,7 @@ All non-trivial architectural enhancements and new features follow the 5-stage O
 
 ## 3. Local Development & Quality Gates
 
-For local full-stack playtesting (Director, Simulation Node, Gateway, and Vite Web Inspector):
-
-```bash
-./scripts/dev-local.sh asteroid   # or: village | both
-```
+See [README.md](README.md#quickstart) for Docker Compose and [Local Development](README.md#quickstart--local-development) for native local dev (`./scripts/dev-local.sh`) and `k3d` cluster commands (`./scripts/cluster.sh`).
 
 Before opening a pull request, run the path-aware quality gate script (see [`.agents/skills/quality-gates/SKILL.md`](.agents/skills/quality-gates/SKILL.md)):
 
@@ -62,48 +58,9 @@ Before opening a pull request, run the path-aware quality gate script (see [`.ag
 ./.agents/skills/quality-gates/scripts/check.sh
 ```
 
-Or run individual gates manually:
-
-```bash
-# 1. Code formatting & strict Clippy linter
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-
-# 2. Full Rust test suite (all unit, property, and integration tests)
-cargo test --workspace
-
-# 3. Web inspector unit tests, production build & Playwright E2E (if web/ or client-wasm modified)
-npm --prefix web test
-npm --prefix web run build
-npm --prefix web run test:e2e
-
-# 4. OpenSpec 2.0 specification validation
-openspec validate --all
-```
-
 ---
 
-## 4. Cluster Testing & Chaos Operations
-
-To verify cluster-wide distributed behaviors:
-
-```bash
-# Provision local Kubernetes cluster (k3d) via declarative config (k8s/k3d.yaml)
-./scripts/cluster.sh up
-
-# Build and deploy all cluster components
-./scripts/cluster.sh all
-
-# Run bot swarm load test (1,000 bots, 10 seconds, hotspot distribution)
-./scripts/cluster.sh loadtest 1000 10 hotspot
-
-# Run autonomous chaos kill & failover test
-./scripts/cluster.sh chaos
-```
-
----
-
-## 5. Commit & Pull Request Guidelines
+## 4. Commit & Pull Request Guidelines
 
 - Use conventional commits format: `feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`.
 - Include a summary of changes, architectural decisions made, and test output in pull request descriptions.

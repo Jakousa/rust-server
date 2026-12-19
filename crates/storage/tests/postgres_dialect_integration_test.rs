@@ -23,9 +23,7 @@ async fn test_dual_dialect_storage_end_to_end() {
             dialect
         );
 
-        // -------------------------------------------------------------
-        // 1. Snapshots & Characters
-        // -------------------------------------------------------------
+        // Snapshots & Characters
         let repo = StorageRepository::new(db.clone());
         let account_id = format!("acc_{}", dialect);
         let username = format!("user_{}", dialect);
@@ -135,9 +133,7 @@ async fn test_dual_dialect_storage_end_to_end() {
             .expect("get_character_items failed");
         assert_eq!(char_items.len(), 1);
 
-        // -------------------------------------------------------------
-        // 2. Containers & 2PC Transfers
-        // -------------------------------------------------------------
+        // Containers & 2PC Transfers
         let container_repo = ContainerRepository::new(db.clone());
         let coord = TransactionCoordinator::new(db.clone());
 
@@ -199,9 +195,7 @@ async fn test_dual_dialect_storage_end_to_end() {
             .expect("abort_transfer failed");
         assert!(aborted);
 
-        // -------------------------------------------------------------
-        // 3. Escrow Trading & Marketplace
-        // -------------------------------------------------------------
+        // Escrow Trading & Marketplace
         let escrow_coord = EscrowCoordinator::new(db.clone());
         let escrow_c_id = if dialect == "postgres" { 6003 } else { 5003 };
         let escrow_container = ContainerRecordBuilder::new(escrow_c_id)
@@ -292,9 +286,7 @@ async fn test_dual_dialect_storage_end_to_end() {
             .expect("cancel_listing failed");
         assert_eq!(cancelled.status, ListingStatus::Cancelled);
 
-        // -------------------------------------------------------------
-        // 4. World Objects (Exercising bind_upsert_postgres & bind_upsert_sqlite)
-        // -------------------------------------------------------------
+        // World Objects (bind_upsert_postgres & bind_upsert_sqlite)
         let world_repo = WorldRepository::new(db.clone());
         let world_id = 1;
         let obj1 = WorldObjectRecord {
@@ -396,9 +388,7 @@ async fn test_dual_dialect_storage_end_to_end() {
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].object_id, 102);
 
-        // -------------------------------------------------------------
-        // 5. Schemaless DocumentStore
-        // -------------------------------------------------------------
+        // Schemaless DocumentStore
         let doc_store = DataStore::new();
         let mut props = HashMap::new();
         props.insert(

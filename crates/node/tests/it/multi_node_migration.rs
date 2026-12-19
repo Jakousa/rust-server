@@ -15,9 +15,7 @@ use shardspan_schema::client::{ClientPacket, MovementPacket};
 
 #[tokio::test]
 async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
-    // -------------------------------------------------------------------------
-    // 1. Build and start Cluster with Gateway gRPC and 2 simulation nodes
-    // -------------------------------------------------------------------------
+    // Build and start cluster with Gateway gRPC and 2 simulation nodes
     let donor_bounds = BoundingBox3D::new((0.0, 0.0, 0.0), (50.0, 100.0, 100.0));
     let recipient_bounds = BoundingBox3D::new((50.0, 0.0, 0.0), (100.0, 100.0, 100.0));
 
@@ -36,9 +34,8 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
     let recipient_sim = cluster.node_sim(2);
     let donor_addr = cluster.node_addr(1).to_string();
     let recipient_addr = cluster.node_addr(2).to_string();
-    // -------------------------------------------------------------------------
-    // 4. Register client session on Gateway routed to Node 1
-    // -------------------------------------------------------------------------
+
+    // Register client session on Gateway routed to Node 1
     let session_id = 1001;
     let player_guid = Guid::new(EntityType::Player, 1, 42);
     let initial_pos = (48.0, 10.0, 10.0);
@@ -56,9 +53,7 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
         d.register_aoi_observer(session_id, player_guid, Default::default());
     }
 
-    // -------------------------------------------------------------------------
-    // 5. Ingress packet before migration routes to Node 1
-    // -------------------------------------------------------------------------
+    // Ingress packet before migration routes to Node 1
     let move_pkt = ClientPacket::Movement(MovementPacket {
         entity_id: player_guid.raw(),
         position: shardspan_schema::client::Vec3::new(49.0, 10.0, 10.0),
@@ -74,9 +69,7 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
         .expect("Dispatch before migration");
     assert_eq!(routed_before.node_address, donor_addr.to_string());
 
-    // -------------------------------------------------------------------------
-    // 6. Player crosses boundary into Node 2 bounds (55.0, 10.0, 10.0)
-    // -------------------------------------------------------------------------
+    // Player crosses boundary into Node 2 bounds (55.0, 10.0, 10.0)
     let target_pos = (55.0, 10.0, 10.0);
     {
         let mut d = donor_sim.write().await;
@@ -116,9 +109,7 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
 
-    // -------------------------------------------------------------------------
-    // 7. Verification: Zero entity duplication and zero loss
-    // -------------------------------------------------------------------------
+    // Verify zero entity duplication and zero loss
     // Donor Node 1: entity despawned, lease released, kinematic state cleaned up
     {
         let d = donor_sim.read().await;
@@ -140,9 +131,7 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
         assert_eq!(found, vec![player_guid]);
     }
 
-    // -------------------------------------------------------------------------
-    // 8. Verification: Gateway routes subsequent packets seamlessly to Node 2
-    // -------------------------------------------------------------------------
+    // Verify Gateway routes subsequent packets seamlessly to Node 2
     assert_eq!(
         router.get_route_by_guid(player_guid).as_deref(),
         Some(recipient_addr.to_string().as_str())
