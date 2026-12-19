@@ -8,6 +8,31 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   ignoreDeadLinks: [/^\/api\//],
+  markdown: {
+    config(md) {
+      const linkMap = {
+        'docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md': '/docs/wire-protocol',
+        'docs/CLOUD_POC_DEPLOYMENT.md': '/docs/cloud-deployment',
+        'Dockerfile': 'https://github.com/Jakousa/shardspan/blob/main/Dockerfile',
+        'README.md': 'https://github.com/Jakousa/shardspan/blob/main/README.md',
+        '../crates/schema/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/schema/src/lib.rs',
+        '../crates/gateway/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/gateway/src/lib.rs',
+        '../crates/client-wasm/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/client-wasm/src/lib.rs'
+      }
+      const defaultLinkOpen = md.renderer.rules.link_open || ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
+      md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+        const hrefIdx = tokens[idx].attrIndex('href')
+        if (hrefIdx >= 0) {
+          const href = tokens[idx].attrs[hrefIdx][1]
+          const [base, hash] = href.split('#')
+          if (linkMap[base]) {
+            tokens[idx].attrs[hrefIdx][1] = hash ? `${linkMap[base]}#${hash}` : linkMap[base]
+          }
+        }
+        return defaultLinkOpen(tokens, idx, options, env, self)
+      }
+    }
+  },
 
   head: [
     ['meta', { name: 'theme-color', content: '#e05d28' }],
