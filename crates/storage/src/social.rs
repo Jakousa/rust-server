@@ -263,7 +263,7 @@ impl RedisSocialBus {
         if let Some(ref conn) = guard.1 {
             return Ok((guard.0, conn.clone()));
         }
-        let new_conn = self.client.get_multiplexed_tokio_connection().await?;
+        let new_conn = self.client.get_multiplexed_async_connection().await?;
         guard.0 = guard.0.wrapping_add(1);
         guard.1 = Some(new_conn.clone());
         Ok((guard.0, new_conn))
