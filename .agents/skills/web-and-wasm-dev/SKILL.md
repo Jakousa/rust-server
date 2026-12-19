@@ -10,7 +10,7 @@ description: >-
 
 ## 1. Leaf-Crate Boundary
 
-`crates/client-wasm` (`mmo-client-wasm`) and `web/` are strict leaf packages. Core server crates must never depend on `mmo-client-wasm` or WASM browser bindings.
+`crates/client-wasm` (`shardspan-client-wasm`) and `web/` are strict leaf packages. Core server crates must never depend on `shardspan-client-wasm` or WASM browser bindings.
 
 ## 2. Local Full-Stack Playtesting
 
@@ -21,9 +21,9 @@ Run the full distributed stack locally using Docker Compose, native `cargo run` 
 docker compose up -d
 
 # Option B: Native Rust daemons + Vite dev server (in separate terminals)
-cargo run -p mmo-director
-cargo run --bin mmo-village-node   # or: cargo run --bin mmo-asteroid-node
-cargo run -p mmo-gateway
+cargo run -p shardspan-director
+cargo run --bin shardspan-village-node   # or: cargo run --bin shardspan-asteroid-node
+cargo run -p shardspan-gateway
 npm --prefix web run dev
 
 # Option C: Isolated local dev runner (if scripts/dev-local.sh is present)
@@ -48,7 +48,7 @@ Browser URLs select cartridges via `?game=village` (default) or `?game=asteroid`
 Run all applicable checks after modifying `web/` or `crates/client-wasm`:
 
 ```bash
-cargo clippy --package mmo-client-wasm --target wasm32-unknown-unknown -- -D warnings
+cargo clippy --package shardspan-client-wasm --target wasm32-unknown-unknown -- -D warnings
 npm --prefix web test
 npm --prefix web run build
 npm --prefix web run test:e2e

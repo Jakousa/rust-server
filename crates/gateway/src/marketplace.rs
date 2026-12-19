@@ -1,21 +1,21 @@
 //! Gateway marketplace service handling asynchronous player market actions.
 //!
 //! Handles listing creation, purchasing, cancellation, and queries directly at the
-//! edge gateway layer, executing transactions against `mmo_storage::MarketplaceRepository`
-//! and completely bypassing `mmo-node` spatial simulation loops.
+//! edge gateway layer, executing transactions against `shardspan_storage::MarketplaceRepository`
+//! and completely bypassing `shardspan-node` spatial simulation loops.
 
 use std::sync::Arc;
 
-use mmo_schema::client::ClientPacket;
+use shardspan_schema::client::ClientPacket;
 
 use crate::interceptor::{EdgeInterceptOutcome, EdgePacketInterceptor, InterceptFuture};
 
-use mmo_schema::client::{
+use shardspan_schema::client::{
     MarketBuyRequestPacket, MarketCancelRequestPacket, MarketListRequestPacket, MarketListingWire,
     MarketQueryRequestPacket, MarketResponsePacket,
 };
-use mmo_storage::models::MarketListingRecord;
-use mmo_storage::MarketplaceRepository;
+use shardspan_storage::models::MarketListingRecord;
+use shardspan_storage::MarketplaceRepository;
 
 /// Default marketplace escrow container GUID/ID when none is explicitly specified.
 pub const DEFAULT_MARKET_ESCROW_CONTAINER_ID: u64 = 999_999;
@@ -37,7 +37,7 @@ fn unauthenticated_response(request_type: u8) -> MarketResponsePacket {
     MarketResponsePacket {
         request_type,
         success: false,
-        error_code: mmo_schema::client::market_error_codes::UNAUTHORIZED,
+        error_code: shardspan_schema::client::market_error_codes::UNAUTHORIZED,
         error_message: "Unauthenticated session".to_string(),
         listings: Vec::new(),
     }
@@ -131,8 +131,8 @@ impl GatewayMarketplaceService {
             },
             Err(e) => {
                 let error_code = match &e {
-                    mmo_storage::db::StorageError::UnauthorizedMarketAction(_)
-                    | mmo_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
+                    shardspan_storage::db::StorageError::UnauthorizedMarketAction(_)
+                    | shardspan_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
                         MARKET_ERROR_UNAUTHORIZED
                     }
                     _ => MARKET_ERROR_GENERIC,
@@ -174,10 +174,10 @@ impl GatewayMarketplaceService {
             },
             Err(e) => {
                 let error_code = match &e {
-                    mmo_storage::db::StorageError::ListingNotFound(_) => MARKET_ERROR_NOT_FOUND,
-                    mmo_storage::db::StorageError::ListingNotActive(..) => MARKET_ERROR_NOT_ACTIVE,
-                    mmo_storage::db::StorageError::UnauthorizedMarketAction(_)
-                    | mmo_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
+                    shardspan_storage::db::StorageError::ListingNotFound(_) => MARKET_ERROR_NOT_FOUND,
+                    shardspan_storage::db::StorageError::ListingNotActive(..) => MARKET_ERROR_NOT_ACTIVE,
+                    shardspan_storage::db::StorageError::UnauthorizedMarketAction(_)
+                    | shardspan_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
                         MARKET_ERROR_UNAUTHORIZED
                     }
                     _ => MARKET_ERROR_GENERIC,
@@ -213,10 +213,10 @@ impl GatewayMarketplaceService {
             },
             Err(e) => {
                 let error_code = match &e {
-                    mmo_storage::db::StorageError::ListingNotFound(_) => MARKET_ERROR_NOT_FOUND,
-                    mmo_storage::db::StorageError::ListingNotActive(..) => MARKET_ERROR_NOT_ACTIVE,
-                    mmo_storage::db::StorageError::UnauthorizedMarketAction(_)
-                    | mmo_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
+                    shardspan_storage::db::StorageError::ListingNotFound(_) => MARKET_ERROR_NOT_FOUND,
+                    shardspan_storage::db::StorageError::ListingNotActive(..) => MARKET_ERROR_NOT_ACTIVE,
+                    shardspan_storage::db::StorageError::UnauthorizedMarketAction(_)
+                    | shardspan_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
                         MARKET_ERROR_UNAUTHORIZED
                     }
                     _ => MARKET_ERROR_GENERIC,

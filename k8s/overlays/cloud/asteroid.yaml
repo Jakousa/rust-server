@@ -33,7 +33,7 @@ spec:
         - name: director
           image: mmo-server:local
           imagePullPolicy: Always
-          command: ["mmo-director"]
+          command: ["shardspan-director"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -142,7 +142,7 @@ spec:
         - name: gateway
           image: mmo-server:local
           imagePullPolicy: Always
-          command: ["mmo-gateway"]
+          command: ["shardspan-gateway"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -319,8 +319,8 @@ spec:
                 echo "Applying startup delay of ${STARTUP_DELAY_SECS}s..."
                 sleep "${STARTUP_DELAY_SECS}"
               fi
-              echo "Starting asteroid simulation node (mmo-asteroid-node)..."
-              exec mmo-asteroid-node
+              echo "Starting asteroid simulation node (shardspan-asteroid-node)..."
+              exec shardspan-asteroid-node
           env:
             - name: STARTUP_DELAY_SECS
               value: "4"

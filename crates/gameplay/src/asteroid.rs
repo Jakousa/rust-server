@@ -16,20 +16,20 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::container::ContainerOwner;
-use mmo_core::entity::state_flags;
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::hook::{Event, EventContext, HookHandler};
-use mmo_core::octree::{BoundingBox3D, Octree};
-use mmo_core::plugin::{
+use shardspan_core::container::ContainerOwner;
+use shardspan_core::entity::state_flags;
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::hook::{Event, EventContext, HookHandler};
+use shardspan_core::octree::{BoundingBox3D, Octree};
+use shardspan_core::plugin::{
     GameplayPlugin, ModularPacketHandler, PacketHandlerError, PluginContext, TickContext,
     TickSystem,
 };
-use mmo_core::world::{world_object_flags, Transform3D, WorldObject};
-use mmo_core::{Entity, EntityStore};
-use mmo_node::kinematics::MotionMode;
-use mmo_node::TickSimulation;
-use mmo_plugin_voxel::{
+use shardspan_core::world::{world_object_flags, Transform3D, WorldObject};
+use shardspan_core::{Entity, EntityStore};
+use shardspan_node::kinematics::MotionMode;
+use shardspan_node::TickSimulation;
+use shardspan_plugin_voxel::{
     index_from_local, ExcavationConfig, PaletteChunk, VoxelChangeEvent, VoxelChunkCoord,
     VoxelTerrainPlugin, VoxelWorld, CHUNK_SIZE, CHUNK_VOXELS,
 };
@@ -1380,9 +1380,9 @@ pub fn bootstrap_asteroid_world(sim: &mut TickSimulation) {
 mod tests {
     use super::*;
     use crate::combat::DamageEvent;
-    use mmo_core::plugin::ComponentCodecRegistry;
-    use mmo_core::ComponentStore;
-    use mmo_plugin_voxel::{
+    use shardspan_core::plugin::ComponentCodecRegistry;
+    use shardspan_core::ComponentStore;
+    use shardspan_plugin_voxel::{
         VoxelCoord, VoxelModifyRequestPacket, VoxelModifyResponsePacket, SUB_OPCODE_MODIFY_REQUEST,
         VOXEL_MODULE_ID,
     };
@@ -1566,12 +1566,12 @@ mod tests {
 
         // Verify chunk_coord exists and can be fetched via VOXEL_MODULE_ID SUB_OPCODE_CHUNK_REQUEST
         assert!(sim.packets.has_module(VOXEL_MODULE_ID));
-        let chunk_req = mmo_plugin_voxel::VoxelChunkRequestPacket { chunk: chunk_coord };
+        let chunk_req = shardspan_plugin_voxel::VoxelChunkRequestPacket { chunk: chunk_coord };
         let chunk_resp = sim
             .packets
             .dispatch(
                 VOXEL_MODULE_ID,
-                mmo_plugin_voxel::SUB_OPCODE_CHUNK_REQUEST,
+                shardspan_plugin_voxel::SUB_OPCODE_CHUNK_REQUEST,
                 p1,
                 &chunk_req.encode(),
                 &mut sim.entity_store,
@@ -1579,7 +1579,7 @@ mod tests {
             .expect("chunk req dispatch")
             .expect("chunk data returned");
         let decoded_chunk =
-            mmo_plugin_voxel::VoxelChunkDataPacket::decode(&chunk_resp).expect("decode chunk");
+            shardspan_plugin_voxel::VoxelChunkDataPacket::decode(&chunk_resp).expect("decode chunk");
         assert_eq!(decoded_chunk.chunk, chunk_coord);
         assert!(!decoded_chunk.rle_payload.is_empty());
 

@@ -2,10 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
-use mmo_core::world::SectorCoord3D;
-use mmo_core::{BoundingBox3D, EntityStore, Guid, Octree};
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::{GhostEntity, GhostSyncRequest, GhostSyncResponse, Vector3};
+use shardspan_core::world::SectorCoord3D;
+use shardspan_core::{BoundingBox3D, EntityStore, Guid, Octree};
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::{GhostEntity, GhostSyncRequest, GhostSyncResponse, Vector3};
 
 use crate::network::client_pool::GrpcClientPool;
 use crate::network::EntityVelocity;
@@ -449,7 +449,7 @@ impl GhostBroadcaster {
         octree.has_boundary_neighbors(pos, self.boundary_margin)
     }
 
-    fn build_ghost_entity(entity: &mmo_core::Entity, tick: u64) -> GhostEntity {
+    fn build_ghost_entity(entity: &shardspan_core::Entity, tick: u64) -> GhostEntity {
         let vel = entity
             .get_component::<EntityVelocity>()
             .map(|v| Vector3 {
@@ -1050,8 +1050,8 @@ mod tests {
             (peer, 2, "127.0.0.1:50052".to_string()),
         ]);
 
-        let seam_guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 1);
-        let interior_guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 2);
+        let seam_guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 1);
+        let interior_guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 2);
         // Near x=500 sub-partition seam, even though expanded octree goes from 0..1000
         assert!(sim.spawn_entity(seam_guid, (460.0, 250.0, 250.0)));
         assert!(sim.spawn_entity(interior_guid, (250.0, 250.0, 250.0)));

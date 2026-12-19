@@ -9,15 +9,15 @@
 //! 6. Player flees past leash radius -> `LeashComponent` flags leash-out.
 //! 7. Threat table is wiped, FSM transitions to `Evade`, and mob navigates back to spawn origin.
 
-use mmo_core::guid::EntityType;
-use mmo_core::{BoundingBox3D, Guid};
-use mmo_gameplay::{
+use shardspan_core::guid::EntityType;
+use shardspan_core::{BoundingBox3D, Guid};
+use shardspan_gameplay::{
     CombatPlugin, DamageEvent, FsmBrainComponent, FsmState, HealthComponent, LeashComponent,
     MonsterAiPlugin, NpcMovementPlugin, PerceptionComponent, PerceptionPlugin, SpawnTemplate,
     SpawnerComponent, SpawnerPlugin, ThreatPlugin, ThreatTableComponent, WaypointComponent,
     WaypointLoopMode,
 };
-use mmo_node::sim::TickSimulation;
+use shardspan_node::sim::TickSimulation;
 
 #[tokio::test]
 async fn test_end_to_end_npc_ai_simulation_lifecycle() {

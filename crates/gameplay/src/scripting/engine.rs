@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use mmo_core::ScriptError;
+use shardspan_core::ScriptError;
 use wasmtime::{Engine, Module};
 
 /// Core WebAssembly script engine managing the underlying runtime and compiled module cache.

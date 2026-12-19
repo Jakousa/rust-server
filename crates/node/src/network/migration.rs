@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use mmo_core::Guid;
-use mmo_schema::cluster::gateway_service_client::GatewayServiceClient;
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::{
+use shardspan_core::Guid;
+use shardspan_schema::cluster::gateway_service_client::GatewayServiceClient;
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::{
     BatchMigrateEntityRequest, BatchRouteUpdateRequest, MigrateEntityRequest, RouteUpdateRequest,
     SerializedComponent, Vector3,
 };
@@ -315,12 +315,12 @@ pub fn ingest_migrated_entity(
 /// version on the donor node cannot overwrite the recipient's authoritative state.
 /// Returns `Ok(true)` if persisted, or `Ok(false)` if rejected as stale.
 pub async fn persist_migrated_entity_snapshot(
-    repo: &mmo_storage::CharacterRepository,
-    entity: &mmo_core::Entity,
-    codecs: &mmo_core::ComponentCodecRegistry,
+    repo: &shardspan_storage::CharacterRepository,
+    entity: &shardspan_core::Entity,
+    codecs: &shardspan_core::ComponentCodecRegistry,
     topology_epoch: u64,
     version: u64,
-) -> Result<bool, mmo_storage::StorageError> {
+) -> Result<bool, shardspan_storage::StorageError> {
     let snapshot = crate::snapshotter::WriteBehindSnapshotter::capture_entity_snapshot(
         entity, codecs, version,
     );
@@ -589,7 +589,7 @@ pub async fn execute_batch_entity_migration(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::BoundingBox3D;
+    use shardspan_core::BoundingBox3D;
 
     fn test_bounds() -> BoundingBox3D {
         BoundingBox3D::new((0.0, 0.0, 0.0), (100.0, 100.0, 100.0))
@@ -785,8 +785,8 @@ mod tests {
 
     #[test]
     fn test_multi_component_plugin_migration_fidelity() {
-        use mmo_gameplay::combat::{CombatPlugin, HealthComponent, StatsComponent};
-        use mmo_gameplay::inventory::{InventoryComponent, InventoryPlugin};
+        use shardspan_gameplay::combat::{CombatPlugin, HealthComponent, StatsComponent};
+        use shardspan_gameplay::inventory::{InventoryComponent, InventoryPlugin};
 
         let mut donor = TickSimulation::new(1, test_bounds());
         donor.add_plugin(Box::new(CombatPlugin));
@@ -803,7 +803,7 @@ mod tests {
         {
             let entity = donor.entity_store.get_mut_by_guid(guid).unwrap();
             entity.rotation = 0.75;
-            let mut attrs = mmo_core::AttributeSet::new();
+            let mut attrs = shardspan_core::AttributeSet::new();
             attrs.add_attribute("energy", 42.5, 0.0, 100.0, 0.0);
             entity.components.add_component(attrs);
             let mut health = HealthComponent::new(100.0, 2.5);
@@ -826,7 +826,7 @@ mod tests {
 
         let attrs = migrated
             .components
-            .get_component::<mmo_core::AttributeSet>()
+            .get_component::<shardspan_core::AttributeSet>()
             .expect("core AttributeSet preserved");
         assert_eq!(attrs.get_current("energy"), Some(42.5));
 
@@ -855,7 +855,7 @@ mod tests {
 
     #[test]
     fn test_ingest_migrated_entity_rejects_missing_codec_without_spawning() {
-        use mmo_gameplay::combat::{CombatPlugin, HealthComponent};
+        use shardspan_gameplay::combat::{CombatPlugin, HealthComponent};
 
         let mut donor = TickSimulation::new(1, test_bounds());
         donor.add_plugin(Box::new(CombatPlugin));
@@ -914,7 +914,7 @@ mod tests {
 
     #[test]
     fn test_validate_migration_codecs_detects_missing_and_unregistered() {
-        use mmo_gameplay::combat::CombatPlugin;
+        use shardspan_gameplay::combat::CombatPlugin;
 
         let mut sim = TickSimulation::new(1, test_bounds());
         assert!(validate_migration_codecs(&sim, &[]).is_ok());
@@ -948,8 +948,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_live_migration_snapshot_epoch_prevents_stale_donor_overwrite() {
-        let db = mmo_storage::Database::connect_memory().await.unwrap();
-        let repo = mmo_storage::CharacterRepository::new(db);
+        let db = shardspan_storage::Database::connect_memory().await.unwrap();
+        let repo = shardspan_storage::CharacterRepository::new(db);
 
         let mut donor = TickSimulation::new(1, test_bounds());
         let mut recipient = TickSimulation::new(2, test_bounds());
@@ -998,7 +998,7 @@ mod tests {
         );
 
         // Delayed donor write at epoch 1 (even with version 999) must NOT overwrite recipient state
-        let delayed_donor = mmo_storage::EntitySnapshot {
+        let delayed_donor = shardspan_storage::EntitySnapshot {
             guid: guid.raw(),
             position: (10.0, 10.0, 10.0),
             rotation: 0.0,

@@ -1,4 +1,4 @@
-use mmo_plugin_voxel::{
+use shardspan_plugin_voxel::{
     decode_rle, decode_rle_raw, encode_rle, encode_rle_raw, PaletteChunk, VoxelChunkDataPacket,
     VoxelChunkRequestPacket, VoxelDeltaBatchPacket, VoxelModifyRequestPacket,
     VoxelModifyResponsePacket, CHUNK_VOXELS,

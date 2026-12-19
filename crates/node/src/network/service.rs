@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use mmo_core::guid::Guid;
-use mmo_core::Event;
-use mmo_schema::cluster::node_service_server::{NodeService, NodeServiceServer};
-use mmo_schema::cluster::{
+use shardspan_core::guid::Guid;
+use shardspan_core::Event;
+use shardspan_schema::cluster::node_service_server::{NodeService, NodeServiceServer};
+use shardspan_schema::cluster::{
     AbortContainerTransferRequest, AbortContainerTransferResponse, BatchMigrateEntityRequest,
     BatchMigrateEntityResponse, BatchRemoteAbilityRequest, BatchRemoteAbilityResponse,
     CommitContainerTransferRequest, CommitContainerTransferResponse, ForwardClientPacketRequest,
@@ -65,7 +65,7 @@ pub fn make_remote_command(
 pub struct NodeServiceImpl {
     pub sim: Arc<tokio::sync::RwLock<TickSimulation>>,
     pub ghost_store: crate::network::ghost::GhostStore,
-    pub transaction_coord: Option<Arc<mmo_storage::TransactionCoordinator>>,
+    pub transaction_coord: Option<Arc<shardspan_storage::TransactionCoordinator>>,
     /// Bounded ingress queue into the simulation; lets packet forwarding avoid the `sim` lock.
     input_tx: tokio::sync::mpsc::Sender<crate::sim::QueuedClientInput>,
 }
@@ -90,7 +90,7 @@ impl NodeServiceImpl {
         sim: Arc<tokio::sync::RwLock<TickSimulation>>,
         input_tx: tokio::sync::mpsc::Sender<crate::sim::QueuedClientInput>,
         ghost_store: crate::network::ghost::GhostStore,
-        coord: Arc<mmo_storage::TransactionCoordinator>,
+        coord: Arc<shardspan_storage::TransactionCoordinator>,
     ) -> Self {
         Self {
             sim,
@@ -106,7 +106,7 @@ impl NodeServiceImpl {
     }
 
     /// Enqueues an incoming client ACK packet into the simulation node's non-blocking channel.
-    pub async fn queue_client_ack(&self, ack: mmo_schema::client::ClientAckPacket) {
+    pub async fn queue_client_ack(&self, ack: shardspan_schema::client::ClientAckPacket) {
         let sim = self.sim.read().await;
         sim.queue_client_ack(ack);
     }
@@ -581,7 +581,7 @@ impl NodeService for NodeServiceImpl {
     ) -> Result<tonic::Response<ForwardClientPacketResponse>, tonic::Status> {
         let req = request.into_inner();
         let max_size =
-            mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE + mmo_schema::client::HEADER_SIZE;
+            shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE + shardspan_schema::client::HEADER_SIZE;
         if req.packet_data.len() > max_size {
             return Ok(tonic::Response::new(ForwardClientPacketResponse {
                 success: false,
@@ -594,7 +594,7 @@ impl NodeService for NodeServiceImpl {
         }
 
         let mut data = bytes::BytesMut::from(&req.packet_data[..]);
-        match mmo_schema::client::ClientPacket::decode_frame(&mut data) {
+        match shardspan_schema::client::ClientPacket::decode_frame(&mut data) {
             Ok(Some(packet)) => {
                 use tracing::Instrument;
                 let opcode = packet.opcode().as_str();
@@ -713,9 +713,9 @@ pub fn execute_remote_ability(
                 cast_id,
             };
         }
-        let caster_pos = mmo_core::Vec3::new(pos.x, pos.y, pos.z);
+        let caster_pos = shardspan_core::Vec3::new(pos.x, pos.y, pos.z);
         let target_pos =
-            mmo_core::Vec3::new(entity.position.0, entity.position.1, entity.position.2);
+            shardspan_core::Vec3::new(entity.position.0, entity.position.1, entity.position.2);
         let dist = caster_pos.distance(&target_pos);
         let max_allowed = max_range * 1.2;
         if max_range > 0.0 && dist > max_allowed {
@@ -769,8 +769,8 @@ pub fn execute_remote_ability(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
-    use mmo_schema::cluster::RemoteCommandRequest;
+    use shardspan_core::guid::EntityType;
+    use shardspan_schema::cluster::RemoteCommandRequest;
 
     #[test]
     fn test_extract_initiator_happy_path_exact_size() {
@@ -876,8 +876,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_draining_node_rejects_inbound_migrations() {
-        use mmo_core::BoundingBox3D;
-        use mmo_schema::cluster::node_service_server::NodeService;
+        use shardspan_core::BoundingBox3D;
+        use shardspan_schema::cluster::node_service_server::NodeService;
         use std::sync::Arc;
         use tokio::sync::RwLock;
 

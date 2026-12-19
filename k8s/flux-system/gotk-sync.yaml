@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 2m0s
-  url: https://github.com/Jakousa/rust-server.git
+  url: https://github.com/Jakousa/shardspan.git
   ref:
     branch: deploy/cloud
   ignore: |

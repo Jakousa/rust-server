@@ -5,16 +5,16 @@ use std::time::Duration;
 use tokio::sync::RwLock;
 use tonic::transport::Server;
 
-use mmo_core::BoundingBox3D;
-use mmo_schema::cluster::director_service_client::DirectorServiceClient;
-use mmo_schema::cluster::gateway_service_client::GatewayServiceClient;
-use mmo_schema::cluster::node_service_server::NodeServiceServer;
-use mmo_schema::cluster::{
+use shardspan_core::BoundingBox3D;
+use shardspan_schema::cluster::director_service_client::DirectorServiceClient;
+use shardspan_schema::cluster::gateway_service_client::GatewayServiceClient;
+use shardspan_schema::cluster::node_service_server::NodeServiceServer;
+use shardspan_schema::cluster::{
     BoundingBox, HeartbeatRequest, PartitionAssignment, RegisterNodeRequest, Vector3,
 };
-use mmo_storage::db::Database;
-use mmo_storage::repository::CharacterRepository;
-use mmo_storage::world_repo::WorldObjectRepository;
+use shardspan_storage::db::Database;
+use shardspan_storage::repository::CharacterRepository;
+use shardspan_storage::world_repo::WorldObjectRepository;
 
 use crate::network::migration::validate_migration_codecs;
 use crate::network::NodeServiceImpl;
@@ -284,7 +284,7 @@ pub async fn run_node_daemon_with_config(
         world_snapshot_worker_handle,
     } = configure_simulation_runtime(node_id, &mut tick_sim, &config).await?;
 
-    let telemetry = mmo_core::TelemetryServer::init()?;
+    let telemetry = shardspan_core::TelemetryServer::init()?;
     telemetry.spawn(admin_addr);
 
     let input_tx = tick_sim.input_sender();
@@ -417,14 +417,14 @@ pub async fn run_node_daemon_with_config(
                     .into_iter()
                     .map(|job| {
                         let packets = job.packets.into_iter().map(|p| p.encode()).collect();
-                        mmo_schema::cluster::SessionPacketBatch {
+                        shardspan_schema::cluster::SessionPacketBatch {
                             session_id: job.session_id,
                             packets,
                         }
                     })
                     .collect();
 
-                let req = mmo_schema::cluster::DeliverBroadcastJobsRequest {
+                let req = shardspan_schema::cluster::DeliverBroadcastJobsRequest {
                     jobs: session_batches,
                 };
 
@@ -456,7 +456,7 @@ pub async fn run_node_daemon_with_config(
     let tick_duration = Duration::from_millis(50);
     const MAX_CATCHUP_TICKS: usize = 3;
     let mut next_tick = tokio::time::Instant::now() + tick_duration;
-    let shutdown_fut = mmo_core::shutdown_signal();
+    let shutdown_fut = shardspan_core::shutdown_signal();
     tokio::pin!(shutdown_fut);
     let mut was_fenced = false;
 
@@ -657,7 +657,7 @@ fn parse_partitions(assignments: &[PartitionAssignment]) -> Vec<(BoundingBox3D, 
 }
 
 fn build_split_partitions(
-    split_inner: &mmo_schema::cluster::SplitReportResponse,
+    split_inner: &shardspan_schema::cluster::SplitReportResponse,
     current_bounds: &BoundingBox3D,
 ) -> Vec<(BoundingBox3D, u32, String)> {
     let parsed = parse_partitions(&split_inner.partitions);
@@ -685,7 +685,7 @@ const MAX_ENTITIES_PER_MIGRATION_RPC: usize = 500;
 
 async fn dispatch_migration_batches(
     self_node_id: u32,
-    batches: std::collections::HashMap<(u32, String), Vec<mmo_core::Guid>>,
+    batches: std::collections::HashMap<(u32, String), Vec<shardspan_core::Guid>>,
     gateway_addr: String,
     sim: &Arc<RwLock<TickSimulation>>,
     pool: &crate::network::GrpcClientPool,
@@ -836,7 +836,7 @@ async fn register_until_acknowledged(
     endpoint: &str,
     config: &DirectorHeartbeatConfig,
     reg_req: &RegisterNodeRequest,
-    telemetry: &mmo_core::TelemetryServer,
+    telemetry: &shardspan_core::TelemetryServer,
     last_ack: Option<std::time::Instant>,
 ) -> Option<std::time::Instant> {
     let node_id = config.node_id;
@@ -917,7 +917,7 @@ async fn register_until_acknowledged(
 pub async fn run_director_registration_and_heartbeat_loop(
     config: DirectorHeartbeatConfig,
     sim: Arc<RwLock<TickSimulation>>,
-    telemetry: mmo_core::TelemetryServer,
+    telemetry: shardspan_core::TelemetryServer,
     fenced_tx: tokio::sync::mpsc::Sender<String>,
 ) {
     let node_id = config.node_id;
@@ -1113,7 +1113,7 @@ pub async fn run_director_registration_and_heartbeat_loop(
                 }
 
                 for (instance_id, player_count, total_entity_count, is_idle) in active_instances {
-                    let inst_hb = mmo_schema::cluster::InstanceHeartbeatRequest {
+                    let inst_hb = shardspan_schema::cluster::InstanceHeartbeatRequest {
                         instance_id,
                         node_id: u32::from(node_id),
                         player_count,
@@ -1132,7 +1132,7 @@ pub async fn run_director_registration_and_heartbeat_loop(
                 }
 
                 if inner.should_split {
-                    let split_req = mmo_schema::cluster::SplitReportRequest {
+                    let split_req = shardspan_schema::cluster::SplitReportRequest {
                         node_id: u32::from(node_id),
                         original_bounds: build_bounds_proto(&current_bounds),
                         child_bounds: vec![],
@@ -1265,7 +1265,7 @@ mod tests {
         );
 
         let full = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
-        let fallback_resp = mmo_schema::cluster::SplitReportResponse {
+        let fallback_resp = shardspan_schema::cluster::SplitReportResponse {
             acknowledged: true,
             assigned_node_ids: vec![1, 2],
             topology_epoch: 1,
@@ -1321,16 +1321,16 @@ mod tests {
             Some(42)
         );
 
-        let obj = mmo_core::world::WorldObject::new(
-            mmo_core::Guid::from_raw(9001),
+        let obj = shardspan_core::world::WorldObject::new(
+            shardspan_core::Guid::from_raw(9001),
             10,
-            mmo_core::world::Transform3D::new(
+            shardspan_core::world::Transform3D::new(
                 (1.0, 2.0, 3.0),
                 (0.0, 0.0, 0.0, 1.0),
                 (1.0, 1.0, 1.0),
             ),
             BoundingBox3D::new((-1.0, -1.0, -1.0), (1.0, 1.0, 1.0)),
-            mmo_core::container::ContainerOwner::Character(1),
+            shardspan_core::container::ContainerOwner::Character(1),
         );
         sim.insert_world_object(obj);
         let ws = attached

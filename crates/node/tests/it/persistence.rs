@@ -5,13 +5,13 @@
 //! 2. Continuous player movement and asynchronous write-behind snapshotting
 //! 3. Simulation crash / restart recovery: restoring entity state in a fresh simulation instance
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_node::sim::TickSimulation;
-use mmo_node::snapshotter::WriteBehindSnapshotter;
-use mmo_storage::db::Database;
-use mmo_storage::models::EntitySnapshot;
-use mmo_storage::repository::CharacterRepository;
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::sim::TickSimulation;
+use shardspan_node::snapshotter::WriteBehindSnapshotter;
+use shardspan_storage::db::Database;
+use shardspan_storage::models::EntitySnapshot;
+use shardspan_storage::repository::CharacterRepository;
 use serde_json::json;
 
 #[tokio::test]

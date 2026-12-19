@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_schema::client::{
     AuthRequestPacket, ClientPacket, MovementPacket, SocialMessagePacket, Vec3,
 };
 use serde::{Deserialize, Serialize};
@@ -475,7 +475,7 @@ mod tests {
                 while let Ok(Some(pkt)) = ClientPacket::decode_frame(&mut buf) {
                     if let ClientPacket::Ping(ping) = pkt {
                         tokio::time::sleep(Duration::from_millis(12)).await;
-                        let pong = ClientPacket::Pong(mmo_schema::client::PongPacket {
+                        let pong = ClientPacket::Pong(shardspan_schema::client::PongPacket {
                             client_timestamp: ping.timestamp,
                             server_timestamp: 5000,
                         });

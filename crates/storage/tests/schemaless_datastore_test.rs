@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use mmo_core::{DynamicProperties, Entity, EntityType, Guid, PropertyValue};
-use mmo_storage::{DataDocument, DataStore};
+use shardspan_core::{DynamicProperties, Entity, EntityType, Guid, PropertyValue};
+use shardspan_storage::{DataDocument, DataStore};
 
 #[test]
 fn test_datastore_wait_free_concurrency_stress() {

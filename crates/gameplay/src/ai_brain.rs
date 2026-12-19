@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::{GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
+use shardspan_core::{GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
 
 use crate::combat::{DamageEvent, HealthComponent};
 use crate::navigation::{LeashComponent, NavAgentComponent, WaypointComponent};
@@ -321,12 +321,12 @@ impl TickSystem for FsmBrainSystem {
                             last_path_request.insert(entity_guid, (dest, 0.0));
                             let mut path_set = false;
                             if let Some(cw) = ctx.collision_world {
-                                let start_v = mmo_core::spatial::Vec3::new(
+                                let start_v = shardspan_core::spatial::Vec3::new(
                                     entity_pos.0,
                                     entity_pos.1,
                                     entity_pos.2,
                                 );
-                                let end_v = mmo_core::spatial::Vec3::new(dest.0, dest.1, dest.2);
+                                let end_v = shardspan_core::spatial::Vec3::new(dest.0, dest.1, dest.2);
                                 if let Some(waypoints) = cw.find_path(start_v, end_v) {
                                     if waypoints.len() > 1 {
                                         let tuple_waypoints: Vec<(f32, f32, f32)> = waypoints[1..]
@@ -378,7 +378,7 @@ impl GameplayPlugin for MonsterAiPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{BoundingBox3D, EntityStore, EntityType, EventQueue, Octree};
+    use shardspan_core::{BoundingBox3D, EntityStore, EntityType, EventQueue, Octree};
 
     #[test]
     fn test_fsm_brain_transitions_and_attacks() {
@@ -546,7 +546,7 @@ mod tests {
     #[test]
     fn test_npc_navigates_around_wall_obstacle() {
         use crate::navigation::NavSteeringSystem;
-        use mmo_core::collision::{AabbCollisionWorld, CollisionWorld};
+        use shardspan_core::collision::{AabbCollisionWorld, CollisionWorld};
 
         let mut store = EntityStore::new();
         let mut octree = Octree::new(BoundingBox3D::new(
@@ -646,7 +646,7 @@ mod tests {
     #[test]
     fn test_fsm_brain_threat_retargeting_preserves_aggro() {
         let mut store = EntityStore::new();
-        let mut octree = mmo_core::Octree::new(mmo_core::BoundingBox3D::new(
+        let mut octree = shardspan_core::Octree::new(shardspan_core::BoundingBox3D::new(
             (-100.0, -100.0, -100.0),
             (100.0, 100.0, 100.0),
         ));

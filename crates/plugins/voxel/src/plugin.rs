@@ -2,9 +2,9 @@
 
 use std::time::SystemTime;
 
-use mmo_core::entity::EntityStore;
-use mmo_core::guid::Guid;
-use mmo_core::plugin::{
+use shardspan_core::entity::EntityStore;
+use shardspan_core::guid::Guid;
+use shardspan_core::plugin::{
     GameplayPlugin, ModularPacketHandler, PacketHandlerError, PluginContext, TickContext,
     TickSystem,
 };
@@ -238,10 +238,10 @@ mod tests {
     use crate::chunk::PaletteChunk;
     use crate::coords::{VoxelChunkCoord, VoxelCoord};
     use crate::net::VoxelChunkDataPacket;
-    use mmo_core::entity::Entity;
-    use mmo_core::guid::EntityType;
-    use mmo_core::hook::HookDispatcher;
-    use mmo_core::plugin::{
+    use shardspan_core::entity::Entity;
+    use shardspan_core::guid::EntityType;
+    use shardspan_core::hook::HookDispatcher;
+    use shardspan_core::plugin::{
         ComponentCodecRegistry, EventQueue, ModularPacketRouter, PluginManager,
     };
 
@@ -336,7 +336,7 @@ mod tests {
 
     #[test]
     fn test_voxel_write_behind_retry_on_full_capacity() {
-        use mmo_core::{BoundingBox3D, Octree};
+        use shardspan_core::{BoundingBox3D, Octree};
 
         let world = VoxelWorld::default();
         let chunk_coord = VoxelChunkCoord::new(0, 0, 0);

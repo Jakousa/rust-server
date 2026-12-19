@@ -6,8 +6,8 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use mmo_core::guid::Guid;
-use mmo_core::octree::BoundingBox3D;
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::BoundingBox3D;
 use thiserror::Error;
 
 /// Errors that can occur within the node-side instance domain manager.

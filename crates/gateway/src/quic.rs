@@ -11,7 +11,7 @@ use quinn::VarInt;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use thiserror::Error;
 
-use mmo_schema::client::{ClientCodecError, ClientPacket};
+use shardspan_schema::client::{ClientCodecError, ClientPacket};
 
 /// Errors that can occur during QUIC transport operations.
 #[derive(Debug, Error)]
@@ -270,7 +270,7 @@ impl QuicClientSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_schema::client::{MovementPacket, PingPacket, Vec3};
+    use shardspan_schema::client::{MovementPacket, PingPacket, Vec3};
 
     #[tokio::test]
     async fn test_quic_self_signed_cert_and_endpoint_roundtrip() {

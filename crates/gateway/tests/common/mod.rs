@@ -7,13 +7,13 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mmo_core::guid::Guid;
-use mmo_core::BoundingBox3D;
-use mmo_director::NodeRegistry;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::{GatewayServer, GatewayServiceImpl, PacketDispatcher};
-use mmo_node::network::{GhostStore, NodeServiceImpl};
-use mmo_node::sim::TickSimulation;
+use shardspan_core::guid::Guid;
+use shardspan_core::BoundingBox3D;
+use shardspan_director::NodeRegistry;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::{GatewayServer, GatewayServiceImpl, PacketDispatcher};
+use shardspan_node::network::{GhostStore, NodeServiceImpl};
+use shardspan_node::sim::TickSimulation;
 
 /// Configuration for a simulation node in a test cluster.
 #[derive(Debug, Clone)]

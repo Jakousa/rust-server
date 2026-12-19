@@ -16,15 +16,15 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_gateway::auth::EdgeAuthenticator;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_gateway::auth::EdgeAuthenticator;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_schema::client::{
     AuthRequestPacket, ClientPacket, SocialMessagePacket, SocialSubscribePacket,
     SocialUnsubscribePacket,
 };
-use mmo_storage::social::MemorySocialBus;
+use shardspan_storage::social::MemorySocialBus;
 
 const TEST_SECRET: &[u8] = b"social_pubsub_integration_test_secret_123456789";
 
@@ -50,7 +50,7 @@ async fn test_social_pubsub_e2e_lifecycle_and_simulation_bypass() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(5)),
     );
@@ -84,14 +84,14 @@ async fn test_social_pubsub_e2e_lifecycle_and_simulation_bypass() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
     let bob_token = EdgeAuthenticator::create_test_jwt(
         bob_guid,
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
 
     // Connect Alice

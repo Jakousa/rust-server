@@ -11,11 +11,11 @@ use super::{GatewayError, RoutedPacket};
 use crate::backhaul::{BackhaulChannel, BackhaulError, BackhaulPool, BackhaulState};
 use crate::router::SessionRouter;
 use crate::social::GatewaySubscriptionManager;
-use mmo_core::{EntityType, Guid};
-use mmo_schema::client::{AuthResponsePacket, ClientPacket, PongPacket};
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::ForwardClientPacketRequest;
-use mmo_storage::cache::SessionCacheBackend;
+use shardspan_core::{EntityType, Guid};
+use shardspan_schema::client::{AuthResponsePacket, ClientPacket, PongPacket};
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::ForwardClientPacketRequest;
+use shardspan_storage::cache::SessionCacheBackend;
 use tracing::Instrument;
 
 /// Sinks for forwarding outgoing packets to a connected client session.
@@ -194,7 +194,7 @@ fn spawn_backhaul_worker(
                                 session_id: 0,
                                 guid: 0,
                                 packet_data: ClientPacket::Ping(
-                                    mmo_schema::client::PingPacket {
+                                    shardspan_schema::client::PingPacket {
                                         timestamp: std::time::SystemTime::now()
                                             .duration_since(std::time::UNIX_EPOCH)
                                             .unwrap_or_default()

@@ -12,15 +12,15 @@ use tokio::net::TcpListener;
 use tonic::transport::Server;
 
 use crate::common::TestClusterBuilder;
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_gateway::handover::{HandoverRateLimiter, HandoverTicket};
-use mmo_gateway::server::{GatewayServiceImpl, SessionSink};
-use mmo_gateway::SessionRouter;
-use mmo_schema::cluster::gateway_service_client::GatewayServiceClient;
-use mmo_schema::cluster::gateway_service_server::GatewayServiceServer;
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::{RevokeGatewaySessionRequest, TakeoverSessionRouteRequest};
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_gateway::handover::{HandoverRateLimiter, HandoverTicket};
+use shardspan_gateway::server::{GatewayServiceImpl, SessionSink};
+use shardspan_gateway::SessionRouter;
+use shardspan_schema::cluster::gateway_service_client::GatewayServiceClient;
+use shardspan_schema::cluster::gateway_service_server::GatewayServiceServer;
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::{RevokeGatewaySessionRequest, TakeoverSessionRouteRequest};
 
 #[tokio::test]
 async fn test_end_to_end_geo_gateway_roaming_handover_and_epoch_guard() {

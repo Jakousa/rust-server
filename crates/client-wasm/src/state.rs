@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use mmo_schema::client::{delta_flags, EntityDeltaState, EntityStatePacket};
+use shardspan_schema::client::{delta_flags, EntityDeltaState, EntityStatePacket};
 
 /// Extracts the entity type from the upper 16 bits of a GUID.
 pub fn extract_entity_type(guid: u64) -> u32 {
@@ -154,7 +154,7 @@ impl ClientEntityReplica {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_schema::client::ScalarAttributeDelta;
+    use shardspan_schema::client::ScalarAttributeDelta;
 
     #[test]
     fn test_replica_delta_application() {

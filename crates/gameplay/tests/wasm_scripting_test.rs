@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use mmo_core::guid::EntityType;
-use mmo_core::{
+use shardspan_core::guid::EntityType;
+use shardspan_core::{
     AttributeSet, BoundingBox3D, ComponentCodecRegistry, Entity, EntityStore, Event, EventQueue,
     Guid, HookDispatcher, ModularPacketRouter, Octree, PluginManager, ScriptError, ScriptValue,
 };
-use mmo_gameplay::{
+use shardspan_gameplay::{
     combat::EntityDiedEvent, HealthComponent, ScriptHotReloader, WasmRuntime, WasmScriptEngine,
     WasmScriptPlugin,
 };

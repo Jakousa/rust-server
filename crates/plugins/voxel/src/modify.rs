@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use mmo_core::guid::Guid;
+use shardspan_core::guid::Guid;
 
 use crate::chunk::PaletteChunk;
 use crate::coords::{VoxelChunkCoord, VoxelCoord, CHUNK_SIZE};
@@ -18,7 +18,7 @@ pub struct VoxelChangeEvent {
     pub new_voxel: u16,
 }
 
-impl mmo_core::plugin::DomainEvent for VoxelChangeEvent {}
+impl shardspan_core::plugin::DomainEvent for VoxelChangeEvent {}
 
 /// Result of an authoritative voxel modification attempt.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,7 +88,7 @@ impl ExcavationRateLimiter {
         self.last_excavation.remove(&entity);
     }
 
-    pub fn prune(&mut self, entities: &mmo_core::entity::EntityStore) {
+    pub fn prune(&mut self, entities: &shardspan_core::entity::EntityStore) {
         self.last_excavation
             .retain(|guid, _| entities.get_by_guid(*guid).is_some());
     }
@@ -228,7 +228,7 @@ pub fn affected_neighbor_chunks(
 mod tests {
     use super::*;
     use crate::coords::index_from_local;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     #[test]
     fn test_within_reach_succeeds() {

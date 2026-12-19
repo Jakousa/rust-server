@@ -63,7 +63,7 @@ const reproCommands = [
     id: 'soak',
     title: 'Deterministic Multi-Node Split, Migration & Failover Suite',
     note: 'Runs JWT bot swarms against GatewayServer + multi-node TickSimulation with delta compression enabled.',
-    cmd: 'cargo test -p mmo-loadtest --test cloud_soak_validation'
+    cmd: 'cargo test -p shardspan-loadtest --test cloud_soak_validation'
   },
   {
     id: 'loadtest',
@@ -148,12 +148,12 @@ async function copyCommand(item) {
       </div>
     </div>
 
-    <!-- Section 1: mmo-loadtest Swarm Benchmarks -->
+    <!-- Section 1: shardspan-loadtest Swarm Benchmarks -->
     <section class="bd-panel">
       <div class="bd-panel-head">
         <div>
           <span class="bd-eyebrow">1. Live Cloud k3s Loadtest · TCP :8080</span>
-          <h3>mmo-loadtest Swarm Throughput &amp; RTT Percentiles</h3>
+          <h3>shardspan-loadtest Swarm Throughput &amp; RTT Percentiles</h3>
         </div>
         <span class="bd-tag">{{ data.cluster_metadata.movement_profile }}</span>
       </div>

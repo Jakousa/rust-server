@@ -1,18 +1,18 @@
 //! End-to-end integration test validating the complete MMO content loop:
 //! Quests, Combat, Loot Drops, Player Bag Management, and Guild Vault Storage.
 
-use mmo_core::guid::EntityType;
-use mmo_core::{BoundingBox3D, Entity, Guid};
-use mmo_gameplay::{
+use shardspan_core::guid::EntityType;
+use shardspan_core::{BoundingBox3D, Entity, Guid};
+use shardspan_gameplay::{
     process_damage_events, CombatPlugin, DamageEvent, GuildManager, GuildMemberComponent,
     GuildPlugin, GuildRank, HealthComponent, InventoryComponent, InventoryPlugin,
     LootContainerComponent, LootEntry, LootPlugin, LootTable, QuestLogComponent, QuestObjective,
     QuestPlugin, QuestRecord, QuestStatus, StatsComponent, TradePlugin,
 };
-use mmo_node::sim::TickSimulation;
-use mmo_node::snapshotter::WriteBehindSnapshotter;
-use mmo_storage::repository::CharacterRepository;
-use mmo_storage::Database;
+use shardspan_node::sim::TickSimulation;
+use shardspan_node::snapshotter::WriteBehindSnapshotter;
+use shardspan_storage::repository::CharacterRepository;
+use shardspan_storage::Database;
 
 #[tokio::test]
 async fn test_full_mmo_content_loop_integration() {
@@ -59,7 +59,7 @@ async fn test_full_mmo_content_loop_integration() {
                 required: 1,
                 current: 0,
             }],
-            vec![mmo_gameplay::ItemStack::new(99, "Wolf Fang Trophy", 1, 0.5)],
+            vec![shardspan_gameplay::ItemStack::new(99, "Wolf Fang Trophy", 1, 0.5)],
             500, // 500 XP
         );
         quest_log.accept_quest(wolf_quest).unwrap();

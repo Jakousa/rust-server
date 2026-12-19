@@ -1,7 +1,7 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::{BoundingBox3D, EntityStore, Octree};
-use mmo_node::TickSimulation;
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::{BoundingBox3D, EntityStore, Octree};
+use shardspan_node::TickSimulation;
 
 #[derive(Debug, Clone)]
 #[allow(dead_code)]

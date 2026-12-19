@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use mmo_core::{Entity, GameplayPlugin, Guid, PluginContext};
+use shardspan_core::{Entity, GameplayPlugin, Guid, PluginContext};
 
 use crate::inventory::{InventoryComponent, ItemStack};
 
@@ -292,7 +292,7 @@ impl GameplayPlugin for GuildPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     #[test]
     fn test_guild_creation_and_vault_transactions() {

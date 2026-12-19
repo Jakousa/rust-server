@@ -16,7 +16,7 @@ cargo test -p <crate-name> --test <integration_test>
 cargo test -p <crate-name> <filter> -- --nocapture
 ```
 
-## 2. PostgreSQL Integration Tests (`mmo-storage`)
+## 2. PostgreSQL Integration Tests (`shardspan-storage`)
 
 Start local PostgreSQL via Docker Compose and run with `REQUIRE_POSTGRES_TEST=1`:
 
@@ -24,7 +24,7 @@ Start local PostgreSQL via Docker Compose and run with `REQUIRE_POSTGRES_TEST=1`
 docker compose --profile storage up -d
 TEST_POSTGRES_URL=postgres://mmo:mmo_test_password@localhost:5432/mmo_test \
   REQUIRE_POSTGRES_TEST=1 \
-  cargo test -p mmo-storage
+  cargo test -p shardspan-storage
 ```
 
 ## 3. Code Coverage Gate (CI Threshold: 85% Lines)

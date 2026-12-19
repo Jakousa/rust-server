@@ -21,16 +21,16 @@ use tokio_rustls::client::TlsStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_gateway::auth::EdgeAuthenticator;
-use mmo_gateway::quic::{generate_self_signed_cert, SkipServerVerification};
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_gateway::auth::EdgeAuthenticator;
+use shardspan_gateway::quic::{generate_self_signed_cert, SkipServerVerification};
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_schema::client::{
     delta_flags, AuthRequestPacket, ClientPacket, EntityDeltaBatchPacket, EntityDeltaState,
     InteractionPacket, InteractionType, MovementPacket, PingPacket, Vec3,
 };
-use mmo_storage::cache::{MemoryCache, SessionCacheBackend};
+use shardspan_storage::cache::{MemoryCache, SessionCacheBackend};
 
 fn build_test_server_tls_config() -> Arc<rustls::ServerConfig> {
     let _ = rustls::crypto::ring::default_provider().install_default();

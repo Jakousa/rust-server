@@ -1,9 +1,9 @@
-use mmo_gateway::{
+use shardspan_gateway::{
     collect_tls_alt_names, load_pem_certs_and_key, EdgeAuthenticator, GatewayMarketplaceService,
     GatewayServer, SessionRouter,
 };
-use mmo_storage::cache::{MemoryCache, RedisCache, SessionCacheBackend};
-use mmo_storage::{Database, MarketplaceRepository, MemorySocialBus, RedisSocialBus, SocialBus};
+use shardspan_storage::cache::{MemoryCache, RedisCache, SessionCacheBackend};
+use shardspan_storage::{Database, MarketplaceRepository, MemorySocialBus, RedisSocialBus, SocialBus};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -234,7 +234,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("------------------------------------------------------------");
 
-    let telemetry = mmo_core::TelemetryServer::init()?;
+    let telemetry = shardspan_core::TelemetryServer::init()?;
     telemetry.spawn(admin_addr);
 
     let cache: Arc<dyn SessionCacheBackend> = match redis_url {
@@ -328,7 +328,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let s_counter = Arc::clone(&active_counter);
             let s_region = region.clone();
             tokio::spawn(async move {
-                mmo_gateway::probe::run_probe_server(probe_sock, s_region, capacity, s_counter)
+                shardspan_gateway::probe::run_probe_server(probe_sock, s_region, capacity, s_counter)
                     .await;
             });
 
@@ -474,7 +474,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut ws_shutdown_tx = None;
     if let Ok(ws_addr) = ws_bind_addr.parse::<std::net::SocketAddr>() {
         let ws_res = if ws_tls_enabled {
-            match mmo_gateway::build_ws_tls_server_config() {
+            match shardspan_gateway::build_ws_tls_server_config() {
                 Ok(cfg) => server.bind_websocket_tls(ws_addr, cfg).await,
                 Err(e) => Err(e),
             }
@@ -501,7 +501,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     telemetry.mark_ready();
     println!("Edge Gateway actively listening for client connections on {listen_addr}");
 
-    let shutdown_fut = mmo_core::shutdown_signal();
+    let shutdown_fut = shardspan_core::shutdown_signal();
     tokio::pin!(shutdown_fut);
 
     loop {
@@ -603,7 +603,7 @@ mod tests {
         env.insert("GATEWAY_QUIC_ADDR", "127.0.0.1:14434");
         env.insert("GATEWAY_JWT_SECRET", "super_secret_key");
         env.insert("GATEWAY_JWT_ISSUER", "mmo-auth");
-        env.insert("GATEWAY_JWT_AUDIENCE", "mmo-gateway");
+        env.insert("GATEWAY_JWT_AUDIENCE", "shardspan-gateway");
         env.insert("GATEWAY_AUTH_REQUIRED", "true");
         env.insert("GATEWAY_SOCIAL_ENABLED", "true");
         env.insert("GATEWAY_MARKETPLACE_ENABLED", "true");
@@ -616,7 +616,7 @@ mod tests {
         assert!(cfg.auth_required);
         assert_eq!(cfg.jwt_secret.as_deref(), Some("super_secret_key"));
         assert_eq!(cfg.jwt_issuer.as_deref(), Some("mmo-auth"));
-        assert_eq!(cfg.jwt_audience.as_deref(), Some("mmo-gateway"));
+        assert_eq!(cfg.jwt_audience.as_deref(), Some("shardspan-gateway"));
         assert!(cfg.social_enabled);
         assert!(cfg.marketplace_enabled);
         assert_eq!(cfg.database_url.as_deref(), Some("sqlite::memory:"));

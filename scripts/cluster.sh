@@ -88,7 +88,7 @@ cmd_loadtest() {
     local behavior="${3:-hotspot}"
     echo "[LoadTest] Executing bot swarm against Gateway (127.0.0.1:8080)..."
     echo "[LoadTest] Configuration: bots=${bots}, duration=${duration}s, behavior=${behavior}"
-    cargo run --release -p mmo-loadtest -- \
+    cargo run --release -p shardspan-loadtest -- \
         --gateway-addr 127.0.0.1:8080 \
         --bots "${bots}" \
         --duration-secs "${duration}" \

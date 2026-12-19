@@ -1,20 +1,20 @@
 //! Pluggable Ability and Cooldown Gameplay Systems.
 //!
 //! Provides modular ability handling, cooldown tracking, resource validation,
-//! and integration with core [`mmo_core::ActionQueue`] and [`mmo_core::AttributeSet`] primitives.
+//! and integration with core [`shardspan_core::ActionQueue`] and [`shardspan_core::AttributeSet`] primitives.
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::collision::{CollisionWorld, SpatialQueryFilter};
-use mmo_core::spatial::{
+use shardspan_core::collision::{CollisionWorld, SpatialQueryFilter};
+use shardspan_core::spatial::{
     gather_cone_candidates, partition_candidates_by_node, SpatialTargetCandidate, Vec3,
 };
-use mmo_core::{
+use shardspan_core::{
     ActionQueue, AttributeSet, DomainEvent, EntityStore, EventQueue, GameplayPlugin, Guid,
     PluginContext, QueuePolicy, TimedAction,
 };
 
-pub use mmo_core::action::{
+pub use shardspan_core::action::{
     resolve_boundary_sphere_aoe, AbilityDefinition, AbilityTickSystem, ActionCooldownSystem,
     ActionDefinition, BoundaryAoeTargeting, CooldownTracker,
 };
@@ -245,8 +245,8 @@ impl GameplayPlugin for AbilityPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
-    use mmo_core::ActionInterruptFlags;
+    use shardspan_core::guid::EntityType;
+    use shardspan_core::ActionInterruptFlags;
 
     #[test]
     fn test_cooldown_tracker_gcd_and_ability_cooldown() {
@@ -362,7 +362,7 @@ mod tests {
         assert_eq!(q.current().unwrap().duration_sec, 2.0);
 
         // ActionStartedEvent should be emitted
-        let started = events.drain::<mmo_core::ActionStartedEvent>();
+        let started = events.drain::<shardspan_core::ActionStartedEvent>();
         assert_eq!(started.len(), 1);
         assert_eq!(started[0].action_id, 20);
     }
@@ -414,9 +414,9 @@ mod tests {
 
     #[test]
     fn test_ability_line_of_sight_blocking_and_success() {
-        use mmo_core::collision::AabbCollisionWorld;
-        use mmo_core::octree::BoundingBox3D;
-        use mmo_core::Entity;
+        use shardspan_core::collision::AabbCollisionWorld;
+        use shardspan_core::octree::BoundingBox3D;
+        use shardspan_core::Entity;
 
         let mut collision = AabbCollisionWorld::new();
         let wall = BoundingBox3D::new((4.0, -2.0, -2.0), (6.0, 2.0, 2.0));
@@ -477,7 +477,7 @@ mod tests {
 
     #[test]
     fn test_ability_los_nan_coordinates_rejected() {
-        use mmo_core::collision::EmptyCollisionWorld;
+        use shardspan_core::collision::EmptyCollisionWorld;
         let collision = EmptyCollisionWorld;
         let res = validate_ability_line_of_sight(
             Vec3::new(f32::NAN, 0.0, 0.0),

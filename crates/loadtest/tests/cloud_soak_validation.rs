@@ -16,23 +16,23 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use mmo_core::guid::Guid;
-use mmo_core::BoundingBox3D;
-use mmo_gateway::auth::EdgeAuthenticator;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::{GatewayServer, RoutedPacket};
-use mmo_loadtest::swarm::{SwarmConfig, SwarmManager};
-use mmo_node::network::{execute_batch_entity_migration, NodeServiceImpl};
-use mmo_node::snapshotter::WriteBehindSnapshotter;
-use mmo_node::TickSimulation;
-use mmo_schema::cluster::gateway_service_client::GatewayServiceClient;
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::{
+use shardspan_core::guid::Guid;
+use shardspan_core::BoundingBox3D;
+use shardspan_gateway::auth::EdgeAuthenticator;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::{GatewayServer, RoutedPacket};
+use shardspan_loadtest::swarm::{SwarmConfig, SwarmManager};
+use shardspan_node::network::{execute_batch_entity_migration, NodeServiceImpl};
+use shardspan_node::snapshotter::WriteBehindSnapshotter;
+use shardspan_node::TickSimulation;
+use shardspan_schema::cluster::gateway_service_client::GatewayServiceClient;
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::{
     DeliverBroadcastJobsRequest, ForwardClientPacketRequest, ReassignNodeRoutesRequest,
     SessionPacketBatch,
 };
-use mmo_storage::db::Database;
-use mmo_storage::repository::CharacterRepository;
+use shardspan_storage::db::Database;
+use shardspan_storage::repository::CharacterRepository;
 use tokio::sync::{mpsc, RwLock};
 use tokio::task::JoinHandle;
 

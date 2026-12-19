@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use dashmap::{DashMap, DashSet};
-use mmo_core::guid::Guid;
+use shardspan_core::guid::Guid;
 
 use crate::chunk::PaletteChunk;
 use crate::coords::{index_from_local, VoxelChunkCoord, VoxelCoord};
@@ -261,7 +261,7 @@ impl VoxelWorld {
     }
 
     /// Prunes rate limiter records for entities no longer active in the entity store.
-    pub fn prune_rate_limiter(&self, entities: &mmo_core::entity::EntityStore) {
+    pub fn prune_rate_limiter(&self, entities: &shardspan_core::entity::EntityStore) {
         let mut limiter = self.rate_limiter.lock().unwrap_or_else(|e| e.into_inner());
         limiter.prune(entities);
     }
@@ -281,7 +281,7 @@ impl VoxelWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     #[test]
     fn test_voxel_world_insert_and_modify() {

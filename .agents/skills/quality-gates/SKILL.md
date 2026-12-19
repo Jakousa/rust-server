@@ -45,13 +45,13 @@ cargo machete
 When modifying `crates/client-wasm` or `crates/schema`:
 
 ```bash
-cargo clippy --package mmo-client-wasm --target wasm32-unknown-unknown -- -D warnings
+cargo clippy --package shardspan-client-wasm --target wasm32-unknown-unknown -- -D warnings
 ```
 
 When modifying `crates/schema` (if `cargo-mutants` is installed):
 
 ```bash
-cargo mutants --package mmo-schema --file crates/schema/src/quantize.rs --jobs 2 -- --lib quantize
+cargo mutants --package shardspan-schema --file crates/schema/src/quantize.rs --jobs 2 -- --lib quantize
 ```
 
 ### 3. Web Frontend Gates

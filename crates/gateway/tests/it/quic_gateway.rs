@@ -15,11 +15,11 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_gateway::quic::QuicClientSession;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_gateway::quic::QuicClientSession;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_schema::client::{
     ClientPacket, EntityDespawnPacket, EntityStatePacket, InteractionPacket,
     InteractionResultPacket, InteractionType, MovementPacket, PingPacket, Vec3,
 };

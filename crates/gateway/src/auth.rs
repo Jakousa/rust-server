@@ -14,8 +14,8 @@ use jsonwebtoken::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use mmo_core::guid::Guid;
-use mmo_schema::client::auth_error_codes;
+use shardspan_core::guid::Guid;
+use shardspan_schema::client::auth_error_codes;
 
 use crate::handover::{HandoverError, HandoverRateLimiter, HandoverTicket};
 
@@ -843,7 +843,7 @@ fn auth_error_metric_reason(err: &AuthError) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     const TEST_SECRET: &[u8] = b"super_secret_edge_authentication_key_1234567890";
 
@@ -853,7 +853,7 @@ mod tests {
         let auth = EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         );
 
         let token = EdgeAuthenticator::create_test_jwt(
@@ -861,7 +861,7 @@ mod tests {
             TEST_SECRET,
             3600,
             Some("mmo-auth"),
-            Some("mmo-gateway"),
+            Some("shardspan-gateway"),
         );
 
         let result = auth
@@ -1026,7 +1026,7 @@ mod tests {
         let claims = JwtClaims {
             sub: guid.raw().to_string(),
             iss: Some("mmo-auth".to_string()),
-            aud: Some("mmo-gateway".to_string()),
+            aud: Some("shardspan-gateway".to_string()),
             exp: now + 3600,
             nbf: None,
             iat: Some(now),
@@ -1045,7 +1045,7 @@ mod tests {
 
         let ring = JwksKeyRing::new(
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         );
         ring.add_hs256_key("kid-1", secret_v1, None);
 

@@ -1,5 +1,5 @@
 [package]
-name = "mmo-fuzz"
+name = "shardspan-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2021"
@@ -12,9 +12,9 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 bytes = "1.9"
-mmo-schema = { path = "../crates/schema" }
-mmo-plugin-voxel = { path = "../crates/plugins/voxel" }
-mmo-gateway = { path = "../crates/gateway" }
+shardspan-schema = { path = "../crates/schema" }
+shardspan-plugin-voxel = { path = "../crates/plugins/voxel" }
+shardspan-gateway = { path = "../crates/gateway" }
 
 [[bin]]
 name = "schema_packet"

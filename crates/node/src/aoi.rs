@@ -8,16 +8,16 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
-use mmo_core::guid::Guid;
-use mmo_core::octree::calculate_throttled_aoi;
-use mmo_core::world::SectorCoord3D;
-use mmo_core::{AttributeId, EntityStore, Octree};
-use mmo_schema::client::{
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::calculate_throttled_aoi;
+use shardspan_core::world::SectorCoord3D;
+use shardspan_core::{AttributeId, EntityStore, Octree};
+use shardspan_schema::client::{
     delta_flags, ClientPacket, EntityDeltaBatchPacket, EntityDeltaState, EntityDespawnPacket,
     EntityStatePacket, ScalarAttributeDelta, Vec3, WorldObjectDeltaPacket,
     WorldObjectDespawnPacket, WorldObjectSpawnPacket,
 };
-use mmo_schema::quantize::is_teleport_delta;
+use shardspan_schema::quantize::is_teleport_delta;
 
 use crate::network::ghost::{GhostRecord, GhostStore};
 use crate::sector::SectorManager;
@@ -332,8 +332,8 @@ impl BaselineTracker {
 }
 
 /// Maps a container owner to its compact wire discriminant.
-fn owner_type_code(owner: &mmo_core::container::ContainerOwner) -> u8 {
-    use mmo_core::container::ContainerOwner;
+fn owner_type_code(owner: &shardspan_core::container::ContainerOwner) -> u8 {
+    use shardspan_core::container::ContainerOwner;
     match owner {
         ContainerOwner::Character(_) => 0,
         ContainerOwner::Guild(_) | ContainerOwner::Group(_) | ContainerOwner::Organization(_) => 1,
@@ -343,7 +343,7 @@ fn owner_type_code(owner: &mmo_core::container::ContainerOwner) -> u8 {
 }
 
 /// Builds a full-state spawn packet for a world object.
-pub(crate) fn build_spawn_packet(obj: &mmo_core::world::WorldObject) -> WorldObjectSpawnPacket {
+pub(crate) fn build_spawn_packet(obj: &shardspan_core::world::WorldObject) -> WorldObjectSpawnPacket {
     WorldObjectSpawnPacket {
         object_id: obj.object_id.0,
         prefab_id: obj.prefab_id,
@@ -456,7 +456,7 @@ pub fn compute_visible_sectors(center: (f32, f32, f32), radius: f32) -> HashSet<
 ///
 /// Returns `(primary_vitality, max_primary_vitality, state_flags, scalar_attributes)`.
 pub trait AoiAttributeExtractor: Send + Sync {
-    fn extract(&self, ent: &mmo_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>);
+    fn extract(&self, ent: &shardspan_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>);
 }
 
 /// Default genre-agnostic extractor reading `AttributeSet` primary vitality and dynamic properties.
@@ -464,7 +464,7 @@ pub trait AoiAttributeExtractor: Send + Sync {
 pub struct DefaultAoiAttributeExtractor;
 
 impl AoiAttributeExtractor for DefaultAoiAttributeExtractor {
-    fn extract(&self, ent: &mmo_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>) {
+    fn extract(&self, ent: &shardspan_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>) {
         extract_entity_attributes(ent)
     }
 }
@@ -473,7 +473,7 @@ impl AoiAttributeExtractor for DefaultAoiAttributeExtractor {
 ///
 /// Follows the engine's unopinionated prime directive: reads generic properties without hardcoding
 /// specific genre gameplay logic into spatial replication.
-fn extract_entity_attributes(ent: &mmo_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>) {
+fn extract_entity_attributes(ent: &shardspan_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>) {
     let mut attrs = Vec::new();
 
     // Check generic dynamic properties first
@@ -495,7 +495,7 @@ fn extract_entity_attributes(ent: &mmo_core::Entity) -> (u32, u32, u32, Vec<Scal
     }
 
     // Check core AttributeSet component
-    if let Some(attr_set) = ent.components.get_component::<mmo_core::AttributeSet>() {
+    if let Some(attr_set) = ent.components.get_component::<shardspan_core::AttributeSet>() {
         if health.is_none() {
             if let Some(val) = attr_set.get_current_by_id(AttributeId::PRIMARY_VITALITY) {
                 health = Some(val as u32);
@@ -1225,7 +1225,7 @@ impl AoiManager {
             let view_radius_sectors = if observer.effective_radius <= 0.0 {
                 0
             } else {
-                (observer.effective_radius / mmo_core::world::SECTOR_SIZE).ceil() as i32
+                (observer.effective_radius / shardspan_core::world::SECTOR_SIZE).ceil() as i32
             };
             let mut packets = Vec::new();
 
@@ -1388,7 +1388,7 @@ impl AoiManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::BoundingBox3D;
+    use shardspan_core::BoundingBox3D;
 
     fn make_guid(id: u64) -> Guid {
         Guid::from_raw(id)
@@ -1727,8 +1727,8 @@ mod tests {
 
     #[test]
     fn test_world_object_aoi_discovery_paced_streaming_and_pruning() {
-        use mmo_core::container::ContainerOwner;
-        use mmo_core::world::{Transform3D, WorldObject};
+        use shardspan_core::container::ContainerOwner;
+        use shardspan_core::world::{Transform3D, WorldObject};
 
         let mut aoi = AoiManager::new();
         let mut store = EntityStore::new();
@@ -1794,7 +1794,7 @@ mod tests {
 
         // Mutate object 1 -> increments revision
         if let Some(obj1) = sector_mgr.get_object_mut(Guid(1)) {
-            obj1.set_flag(mmo_core::world::world_object_flags::DAMAGED, true);
+            obj1.set_flag(shardspan_core::world::world_object_flags::DAMAGED, true);
         }
 
         // Tick 4: Receives delta update for object 1
@@ -2272,8 +2272,8 @@ mod tests {
 
     #[test]
     fn test_aoi_world_object_phase_culling() {
-        use mmo_core::container::ContainerOwner;
-        use mmo_core::world::{Transform3D, WorldObject};
+        use shardspan_core::container::ContainerOwner;
+        use shardspan_core::world::{Transform3D, WorldObject};
 
         let mut aoi = AoiManager::new();
         let mut store = EntityStore::new();
@@ -2412,8 +2412,8 @@ mod tests {
 
     #[test]
     fn test_observer_sector_cache_and_egress_dirty_flag() {
-        use mmo_core::container::ContainerOwner;
-        use mmo_core::world::{Transform3D, WorldObject};
+        use shardspan_core::container::ContainerOwner;
+        use shardspan_core::world::{Transform3D, WorldObject};
 
         let mut aoi = AoiManager::new();
         let mut store = EntityStore::new();
@@ -2476,8 +2476,8 @@ mod tests {
 
     #[test]
     fn test_update_observers_with_ghosts_visibility_and_deduplication() {
-        use mmo_core::guid::EntityType;
-        use mmo_core::BoundingBox3D;
+        use shardspan_core::guid::EntityType;
+        use shardspan_core::BoundingBox3D;
 
         let bounds = BoundingBox3D::new((0.0, -50.0, -50.0), (200.0, 50.0, 50.0));
         let mut store = EntityStore::new();

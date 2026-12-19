@@ -12,7 +12,7 @@ Authoritative invariants and guardrails for AI coding agents working in this rep
 
 2. **Decoupled Plugin & Leaf-Crate Architecture**:
    - ALL game-specific mechanics belong in [`crates/gameplay`](crates/gameplay) (`GameplayPlugin`) or modular extension crates under `crates/plugins/*` (e.g., [`crates/plugins/voxel`](crates/plugins/voxel)).
-   - [`crates/client-wasm`](crates/client-wasm) and [`web/`](web/) are strict leaf packages. Core server crates must never depend on `mmo-client-wasm` or WASM browser bindings.
+   - [`crates/client-wasm`](crates/client-wasm) and [`web/`](web/) are strict leaf packages. Core server crates must never depend on `shardspan-client-wasm` or WASM browser bindings.
 
 3. **Core Primitives Are Generalized Substrates**:
    - Spatial indexing uses generalized 3D AABBs, `CollisionWorld` traits, navgrids, and octree domains.
@@ -46,7 +46,7 @@ Load the relevant skill from `.agents/skills/` when performing these workflows:
 | [`code-review`](.agents/skills/code-review/SKILL.md) | Reviewing PRs, diffs, or OpenSpec architectural proposals |
 | [`rust-testing-and-debugging`](.agents/skills/rust-testing-and-debugging/SKILL.md) | Targeted tests, Postgres storage tests, `llvm-cov`, and `cargo-mutants` |
 | [`k8s-cluster-ops`](.agents/skills/k8s-cluster-ops/SKILL.md) | Local `k3d` cluster, Kustomize overlay validation, load/chaos testing |
-| [`web-and-wasm-dev`](.agents/skills/web-and-wasm-dev/SKILL.md) | `web/` Three.js client, `mmo-client-wasm`, local playtesting, Playwright E2E |
+| [`web-and-wasm-dev`](.agents/skills/web-and-wasm-dev/SKILL.md) | `web/` Three.js client, `shardspan-client-wasm`, local playtesting, Playwright E2E |
 | [`gameplay-plugin-authoring`](.agents/skills/gameplay-plugin-authoring/SKILL.md) | Adding `GameplayPlugin` modules, `module_id`s, ECS components, or `crates/plugins/*` |
 | [`wire-protocol-and-schema`](.agents/skills/wire-protocol-and-schema/SKILL.md) | Evolving `crates/schema` (`0x4D4D` framing, quantizers, `client-wasm` sync) |
 | [`openspec-propose`](.agents/skills/openspec-propose/SKILL.md) / [`openspec-pro-workflow`](.agents/skills/openspec-pro-workflow/SKILL.md) | Proposing new OpenSpec changes (and Pro architectural review) |

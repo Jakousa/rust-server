@@ -4,8 +4,8 @@
 //! `ClientPacket` binary requests (movement, ping) and decoding incoming server responses.
 
 use bytes::BytesMut;
-use mmo_core::guid::Guid;
-use mmo_schema::client::{
+use shardspan_core::guid::Guid;
+use shardspan_schema::client::{
     delta_flags, AuthRequestPacket, AuthResponsePacket, ClientAckPacket, ClientCodecError,
     ClientPacket, MovementPacket, PingPacket, Vec3,
 };
@@ -332,7 +332,7 @@ impl BotSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
     use std::time::Duration;
     use tokio::net::TcpListener;
 
@@ -348,7 +348,7 @@ mod tests {
 
             let pkt = ClientPacket::decode_frame(&mut buf).unwrap().unwrap();
             if let ClientPacket::Ping(ping) = pkt {
-                let pong = ClientPacket::Pong(mmo_schema::client::PongPacket {
+                let pong = ClientPacket::Pong(shardspan_schema::client::PongPacket {
                     client_timestamp: ping.timestamp,
                     server_timestamp: 9999,
                 });

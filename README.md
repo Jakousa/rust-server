@@ -3,18 +3,18 @@
 [![Play Live Demo](https://img.shields.io/badge/Play-Live%20Demo-10b981?style=for-the-badge&logo=webassembly&logoColor=white)](https://shardspan.com/#live-demo)
 [![Docs & Vision](https://img.shields.io/badge/Docs%20%26%20Vision-Architecture-3b82f6?style=for-the-badge&logo=rust&logoColor=white)](https://shardspan.com/)
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-88.05%25%20Egress%20Saved-f59e0b?style=for-the-badge&logo=speedtest&logoColor=white)](https://shardspan.com/benchmarks/)
-[![Community](https://img.shields.io/badge/Community-Discussions%20%26%20Issues-a855f7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Jakousa/rust-server/discussions)
+[![Community](https://img.shields.io/badge/Community-Discussions%20%26%20Issues-a855f7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Jakousa/shardspan/discussions)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-2021%20edition-orange.svg)](https://www.rust-lang.org)
-[![CI](https://github.com/Jakousa/rust-server/actions/workflows/rust.yml/badge.svg)](https://github.com/Jakousa/rust-server/actions/workflows/rust.yml)
-[![Issues](https://img.shields.io/github/issues/Jakousa/rust-server.svg)](https://github.com/Jakousa/rust-server/issues)
+[![CI](https://github.com/Jakousa/shardspan/actions/workflows/rust.yml/badge.svg)](https://github.com/Jakousa/shardspan/actions/workflows/rust.yml)
+[![Issues](https://img.shields.io/github/issues/Jakousa/shardspan.svg)](https://github.com/Jakousa/shardspan/issues)
 
 A high-performance, server-authoritative, spatially partitioned virtual world simulation engine and modular gameplay platform written in Rust.
 
 ## Dual-Game Live Showcase (Identical Core Substrate)
 
-Two completely different genres—**Medieval Village RPG** and **6DoF Voxel Asteroid Miners**—running on the exact same `mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-schema`, and `mmo-client-wasm` substrate:
+Two completely different genres—**Medieval Village RPG** and **6DoF Voxel Asteroid Miners**—running on the exact same `shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`, `shardspan-schema`, and `shardspan-client-wasm` substrate:
 
 <table>
   <tr>
@@ -23,7 +23,7 @@ Two completely different genres—**Medieval Village RPG** and **6DoF Voxel Aste
         <img src="docs/assets/village-showcase.svg" alt="Medieval Village RPG Showcase: Two-Tab Atomic Trade and Engine X-Ray Octree Overlay" width="100%" />
       </a>
       <br />
-      <strong>Game A: Medieval Village RPG</strong> (<code>mmo-village-node</code>)
+      <strong>Game A: Medieval Village RPG</strong> (<code>shardspan-village-node</code>)
       <br />
       <sub>Two-tab ACID trade (<code>TradePlugin 0x02</code>) + Engine X-Ray octree &amp; AoI overlay</sub>
     </td>
@@ -32,7 +32,7 @@ Two completely different genres—**Medieval Village RPG** and **6DoF Voxel Aste
         <img src="docs/assets/asteroid-showcase.svg" alt="6DoF Voxel Asteroid Miners Showcase: Voxel Carving, Loot-Shininess PvP, and Octree Boundaries" width="100%" />
       </a>
       <br />
-      <strong>Game B: 6DoF Voxel Asteroid Miners</strong> (<code>mmo-asteroid-node</code>)
+      <strong>Game B: 6DoF Voxel Asteroid Miners</strong> (<code>shardspan-asteroid-node</code>)
       <br />
       <sub><code>16³</code> voxel carving (<code>0x00A0</code>) + <code>state_flags</code> loot-shininess PvP + octree boundaries</sub>
     </td>
@@ -55,9 +55,9 @@ Then open **[http://localhost:3000/?game=village](http://localhost:3000/?game=vi
 
 | Studio Dimension | **This Engine (Distributed Rust MMO)** | **Building From Scratch** | **Single-Node Game Servers** |
 | :--- | :--- | :--- | :--- |
-| **Spatial Scaling & Migration** | Dynamic 3D Octree + **2PC zero-duplication live migration** across `mmo-node`s | 6–18 months of custom sharding, ghost sync, and split-brain bugs | Hard single-process CPU/entity ceiling; requires manual zone loading screens |
+| **Spatial Scaling & Migration** | Dynamic 3D Octree + **2PC zero-duplication live migration** across `shardspan-node`s | 6–18 months of custom sharding, ghost sync, and split-brain bugs | Hard single-process CPU/entity ceiling; requires manual zone loading screens |
 | **Authority & Bandwidth** | **20 Hz** fixed-step anti-cheat + `0x4D4D` LEB128 bit-packed delta (**-88.05% egress**) | Custom netcode & quantization pipelines from zero | Often unquantized JSON/protobuf or trust-client shortcuts |
-| **Browser & Restricted Networks** | **HTTP/3 WebTransport** + automatic **WebSocket (`ws`/`wss`) fallback** + `mmo-client-wasm` | Separate native & browser protocol stacks to maintain | Native-only executables or heavy third-party relay proxies |
+| **Browser & Restricted Networks** | **HTTP/3 WebTransport** + automatic **WebSocket (`ws`/`wss`) fallback** + `shardspan-client-wasm` | Separate native & browser protocol stacks to maintain | Native-only executables or heavy third-party relay proxies |
 | **Persistence & Economy** | Deadlock-free **ACID trade/escrow**, 2PC containers, write-behind PostgreSQL/SQLite | High risk of item duplication races and lock contention | Single-DB bottlenecks or eventual-consistency duping |
 | **Genre Agnosticism** | **Proven dual-game core**: Village RPG + 6DoF Voxel Miners share 100% of core crates | Coupled to first title unless heavily abstracted upfront | Usually locked to one genre's physics/camera/tick model |
 | **Resilience & GitOps** | **3.5s orphan partition failover**, `k3d` / cloud Kustomize overlays, Flux v2 GitOps | Manual cluster orchestration and ad-hoc recovery scripts | Manual process restarts with full-zone player disconnects |
@@ -79,13 +79,13 @@ flowchart TD
     end
 
     subgraph Edge["Edge Tier"]
-        GW["Edge Gateway (mmo-gateway)\n- WebTransport, QUIC, WebSocket/TLS & TCP\n- Lock-Free DashMap Session Routing\n- Decoupled Datagram & Stream Sinks"]
+        GW["Edge Gateway (shardspan-gateway)\n- WebTransport, QUIC, WebSocket/TLS & TCP\n- Lock-Free DashMap Session Routing\n- Decoupled Datagram & Stream Sinks"]
     end
 
     subgraph Cluster["Distributed Simulation Cluster"]
-        DIR["Cluster Director (mmo-director)\n- Global Octree Spatial Balancing\n- Resilient Registration & Heartbeat Aggregation\n- Autonomous Orphan Partition Failover"]
-        N1["Simulation Node 1 (mmo-node)\n- 20 Hz Authoritative Tick\n- Kinematic Anti-Cheat\n- AoI Interest Management"]
-        N2["Simulation Node 2 (mmo-node)\n- 20 Hz Authoritative Tick\n- Dynamic Entity Migration\n- Cross-Partition RPC Dispatch"]
+        DIR["Cluster Director (shardspan-director)\n- Global Octree Spatial Balancing\n- Resilient Registration & Heartbeat Aggregation\n- Autonomous Orphan Partition Failover"]
+        N1["Simulation Node 1 (shardspan-node)\n- 20 Hz Authoritative Tick\n- Kinematic Anti-Cheat\n- AoI Interest Management"]
+        N2["Simulation Node 2 (shardspan-node)\n- 20 Hz Authoritative Tick\n- Dynamic Entity Migration\n- Cross-Partition RPC Dispatch"]
     end
 
     subgraph Storage["Persistence & Coordination"]
@@ -133,7 +133,7 @@ Alongside native QUIC UDP and TCP, the Edge Gateway exposes an HTTP/3 WebTranspo
 ## Workspace Architecture
 
 ```
-rust-server/
+shardspan/
 ├── crates/
 │   ├── core/            # Generational GUIDs, dynamic ECS ComponentStore, Sparse 3D Octree, CollisionWorld, metrics
 │   ├── schema/          # Wire protocols (0x4D4D framing), LEB128 varints, bitpack codecs, gRPC cluster schemas
@@ -141,7 +141,7 @@ rust-server/
 │   ├── director/        # Global cluster orchestrator, node discovery, spatial domain balancing, orphan failover
 │   ├── gateway/         # Edge ingress proxy: HTTP/3 WebTransport, QUIC UDP, WebSocket/WSS fallback, and TCP
 │   ├── storage/         # Dual SQL engine (PostgreSQL & SQLite), 2PC containers, ACID trade/escrow, write-behind DB
-│   ├── gameplay/        # Pluggable modules & game binaries (mmo-village-node, mmo-asteroid-node, Combat, Inventory, Trade, AI)
+│   ├── gameplay/        # Pluggable modules & game binaries (shardspan-village-node, shardspan-asteroid-node, Combat, Inventory, Trade, AI)
 │   ├── plugins/
 │   │   └── voxel/       # Modular volumetric 3D voxel & deformable terrain plugin (16³ palette chunks, RLE, CSG)
 │   ├── loadtest/        # Scale & chaos test bot swarm generator (RandomWalk, HotspotClustering, CombatInteraction)
@@ -171,16 +171,16 @@ rust-server/
 
 ## Dual-Game Architecture & Playable Showcases
 
-To prove that the core engine crates (`mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-schema`, `mmo-client-wasm`) are genuinely genre-agnostic, the repository builds and deploys **two completely different MMO games** on top of the exact same distributed substrate and shared economy plugins:
+To prove that the core engine crates (`shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`, `shardspan-schema`, `shardspan-client-wasm`) are genuinely genre-agnostic, the repository builds and deploys **two completely different MMO games** on top of the exact same distributed substrate and shared economy plugins:
 
-- **Game A: Medieval Village & Barter RPG** ([`mmo-village-node`](crates/gameplay/src/bin/mmo_village_node.rs)): A grounded 2D/3D village vertical slice with patrolling villager NPCs (*Blacksmith Ilmari*, *Herbalist Aino*, *Elder Väinö*), NPC barter recipes, and atomic two-player trading (`VillagePlugin`, `module_id = 0x02`).
-- **Game B: Competitive 6DoF Voxel Asteroid Miners** ([`mmo-asteroid-node`](crates/gameplay/src/bin/mmo_asteroid_node.rs)): A zero-G 3D space mining & PvP dogfight game featuring `Newtonian6DoF` flight physics, destructible `16×16×16` volumetric voxel asteroids (`VoxelTerrainPlugin`, `module_id = 0x00A0`), real-time ship loot-shininess visuals encoded in `Entity::state_flags` (`bits 16..23`), PvP laser combat with full-loot cargo drops on kill (`CombatPlugin`), and Home Orbital Station vault banking & player trading (`AsteroidMiningPlugin`, `module_id = 0x03`).
+- **Game A: Medieval Village & Barter RPG** ([`shardspan-village-node`](crates/gameplay/src/bin/mmo_village_node.rs)): A grounded 2D/3D village vertical slice with patrolling villager NPCs (*Blacksmith Ilmari*, *Herbalist Aino*, *Elder Väinö*), NPC barter recipes, and atomic two-player trading (`VillagePlugin`, `module_id = 0x02`).
+- **Game B: Competitive 6DoF Voxel Asteroid Miners** ([`shardspan-asteroid-node`](crates/gameplay/src/bin/mmo_asteroid_node.rs)): A zero-G 3D space mining & PvP dogfight game featuring `Newtonian6DoF` flight physics, destructible `16×16×16` volumetric voxel asteroids (`VoxelTerrainPlugin`, `module_id = 0x00A0`), real-time ship loot-shininess visuals encoded in `Entity::state_flags` (`bits 16..23`), PvP laser combat with full-loot cargo drops on kill (`CombatPlugin`), and Home Orbital Station vault banking & player trading (`AsteroidMiningPlugin`, `module_id = 0x03`).
 
 ### Plugin Composition Matrix
 
-| Layer / Capability | Game A: Medieval Village & Barter RPG (`mmo-village-node`) | Game B: 6DoF Voxel Asteroid Miners (`mmo-asteroid-node`) |
+| Layer / Capability | Game A: Medieval Village & Barter RPG (`shardspan-village-node`) | Game B: 6DoF Voxel Asteroid Miners (`shardspan-asteroid-node`) |
 | :--- | :--- | :--- |
-| **Core Engine & Cluster** | **Shared**: `mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-schema`, `mmo-client-wasm` | **Shared**: `mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-schema`, `mmo-client-wasm` |
+| **Core Engine & Cluster** | **Shared**: `shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`, `shardspan-schema`, `shardspan-client-wasm` | **Shared**: `shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`, `shardspan-schema`, `shardspan-client-wasm` |
 | **Shared Economy Plugins** | **Shared**: `InventoryPlugin`, `TradePlugin` | **Shared**: `InventoryPlugin`, `TradePlugin` |
 | **Kinematics Mode** | `MotionMode::DiscreteGround` (2D XZ movement) | `MotionMode::Newtonian6DoF` (3D XYZ zero-G thrusters) |
 | **Exclusive Plugins** | `VillagePlugin` (`0x02`), `NpcMovementPlugin` | `VoxelTerrainPlugin` (`0x00A0`), `CombatPlugin`, `AsteroidMiningPlugin` (`0x03`) |
@@ -200,7 +200,7 @@ To prove that the core engine crates (`mmo-core`, `mmo-node`, `mmo-director`, `m
 ## Quickstart & Local Development
 
 ### 1. Single-Command Docker Compose Stack (Fastest Local Demo)
-Launch the full distributed showcase (`director`, `node-1` running `mmo-village-node`, `node-2` running `mmo-node`, `gateway`, and `web` Nginx frontend) from [`docker-compose.yml`](docker-compose.yml):
+Launch the full distributed showcase (`director`, `node-1` running `shardspan-village-node`, `node-2` running `shardspan-node`, `gateway`, and `web` Nginx frontend) from [`docker-compose.yml`](docker-compose.yml):
 
 ```bash
 docker compose up -d
@@ -246,16 +246,16 @@ Or launch the daemons manually in separate terminals:
 
 - **Game A (Medieval Village & Barter RPG)** — open [http://localhost:3000/?game=village](http://localhost:3000/?game=village) (default):
   ```bash
-  cargo run -p mmo-director
-  cargo run --bin mmo-village-node
-  cargo run -p mmo-gateway
+  cargo run -p shardspan-director
+  cargo run --bin shardspan-village-node
+  cargo run -p shardspan-gateway
   ```
 
 - **Game B (Competitive 6DoF Voxel Asteroid Miners)** — open [http://localhost:3000/?game=asteroid](http://localhost:3000/?game=asteroid) (or launch Vite with `VITE_GAME_MODE=asteroid npm --prefix web run dev`):
   ```bash
-  cargo run -p mmo-director
-  cargo run --bin mmo-asteroid-node
-  cargo run -p mmo-gateway
+  cargo run -p shardspan-director
+  cargo run --bin shardspan-asteroid-node
+  cargo run -p shardspan-gateway
   ```
 
 ### 3. Local Kubernetes Cluster (`k3d`) & Dual-Game Overlays
@@ -281,7 +281,7 @@ Cluster lifecycle, image builds, load testing, and chaos failover are automated 
 Local `k3d` forwards ports `4433/udp` (WebTransport), `8080/tcp+udp` (TCP/QUIC), `9091` (Gateway admin & `/cert-hash`), `50051` (Director), `9090` (Prometheus), and `3000` (Grafana, `admin`/`admin`).
 
 #### Deploying Both Games Side-by-Side (`game-village` & `game-asteroid`)
-The unified `mmo-server` ([`Dockerfile`](Dockerfile)) bundles both `mmo-village-node` and `mmo-asteroid-node` alongside the genre-agnostic `mmo-director` and `mmo-gateway` binaries. Two isolated Kustomize overlays run both games concurrently in separate namespaces (`mmo-village` and `mmo-asteroid`) using identical infrastructure components:
+The unified `mmo-server` ([`Dockerfile`](Dockerfile)) bundles both `shardspan-village-node` and `shardspan-asteroid-node` alongside the genre-agnostic `shardspan-director` and `shardspan-gateway` binaries. Two isolated Kustomize overlays run both games concurrently in separate namespaces (`mmo-village` and `mmo-asteroid`) using identical infrastructure components:
 
 ```bash
 # Render & inspect both dual-game Kustomize overlays
@@ -297,7 +297,7 @@ kubectl get pods,svc,statefulset -n mmo-village
 kubectl get pods,svc,statefulset -n mmo-asteroid
 ```
 
-Each overlay configures `mmo-node`'s StatefulSet command (`exec mmo-village-node` vs. `exec mmo-asteroid-node`), scopes `DATABASE_URL` to its namespace-local `postgres` service, and serves `mmo-web` in the matching game mode (`?game=village` vs. `?game=asteroid`). For local port-forwarding when running both overlays on a single node, forward each stack's `mmo-web` service to distinct local ports (e.g., `kubectl port-forward -n mmo-village svc/mmo-web 3001:3000` and `kubectl port-forward -n mmo-asteroid svc/mmo-web 3002:3000`).
+Each overlay configures `shardspan-node`'s StatefulSet command (`exec shardspan-village-node` vs. `exec shardspan-asteroid-node`), scopes `DATABASE_URL` to its namespace-local `postgres` service, and serves `mmo-web` in the matching game mode (`?game=village` vs. `?game=asteroid`). For local port-forwarding when running both overlays on a single node, forward each stack's `mmo-web` service to distinct local ports (e.g., `kubectl port-forward -n mmo-village svc/mmo-web 3001:3000` and `kubectl port-forward -n mmo-asteroid svc/mmo-web 3002:3000`).
 
 ### 4. Cloud PoC Deployment & GitOps
 For public cloud VM sizing, firewall rules (`UDP 4433` WebTransport, `TCP 8443` WebSocket fallback, `TCP 8080` TCP ingress, `TCP 80/443/3000` web + `/cert-hash`), kernel UDP buffer tuning, `k8s/overlays/cloud/`, and Flux v2 GitOps (`k8s/flux-system/`), see:

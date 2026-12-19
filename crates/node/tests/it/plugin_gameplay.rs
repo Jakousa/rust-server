@@ -1,16 +1,16 @@
 //! End-to-end integration test verifying plugin loading, encumbered movement veto,
 //! combat damage & batch regen, atomic trading, and dynamic snapshot persistence recovery.
 
-use mmo_core::guid::EntityType;
-use mmo_core::{BoundingBox3D, Guid};
-use mmo_gameplay::{
+use shardspan_core::guid::EntityType;
+use shardspan_core::{BoundingBox3D, Guid};
+use shardspan_gameplay::{
     process_damage_events, CombatPlugin, DamageEvent, HealthComponent, InventoryComponent,
     InventoryPlugin, ItemStack, StatsComponent, TradePlugin,
 };
-use mmo_node::sim::TickSimulation;
-use mmo_node::snapshotter::WriteBehindSnapshotter;
-use mmo_storage::repository::CharacterRepository;
-use mmo_storage::Database;
+use shardspan_node::sim::TickSimulation;
+use shardspan_node::snapshotter::WriteBehindSnapshotter;
+use shardspan_storage::repository::CharacterRepository;
+use shardspan_storage::Database;
 
 #[tokio::test]
 async fn test_end_to_end_gameplay_plugins_lifecycle_and_persistence() {
@@ -128,7 +128,7 @@ async fn test_end_to_end_gameplay_plugins_lifecycle_and_persistence() {
 
     // Create a fresh entity without pre-attached components
     let mut restored_player =
-        mmo_core::Entity::new(Guid(loaded_snapshot.guid), loaded_snapshot.position);
+        shardspan_core::Entity::new(Guid(loaded_snapshot.guid), loaded_snapshot.position);
 
     let restored_count = WriteBehindSnapshotter::restore_entity_components(
         &mut restored_player,

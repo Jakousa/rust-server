@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::{EntityDespawnEvent, GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
+use shardspan_core::{EntityDespawnEvent, GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
 
 use crate::combat::{DamageEvent, EntityDiedEvent, HealthComponent};
 use crate::navigation::LeashComponent;
@@ -248,7 +248,7 @@ impl GameplayPlugin for ThreatPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{BoundingBox3D, EntityStore, EntityType, EventQueue, Octree};
+    use shardspan_core::{BoundingBox3D, EntityStore, EntityType, EventQueue, Octree};
 
     #[test]
     fn test_threat_table_accumulation_and_target_switching() {
@@ -358,9 +358,9 @@ mod tests {
     #[test]
     fn test_nan_and_negative_threat_safety() {
         let mut table = ThreatTableComponent::new(2, 1.1);
-        let g1 = Guid::new(mmo_core::EntityType::Player, 1, 100);
-        let g2 = Guid::new(mmo_core::EntityType::Player, 1, 101);
-        let g3 = Guid::new(mmo_core::EntityType::Player, 1, 102);
+        let g1 = Guid::new(shardspan_core::EntityType::Player, 1, 100);
+        let g2 = Guid::new(shardspan_core::EntityType::Player, 1, 101);
+        let g3 = Guid::new(shardspan_core::EntityType::Player, 1, 102);
 
         // NaN and negative/zero should be ignored and never panic
         table.add_threat(g1, f32::NAN);
@@ -391,9 +391,9 @@ mod tests {
         ));
         let mut events = EventQueue::new();
 
-        let monster = Guid::new(mmo_core::EntityType::Npc, 1, 1);
-        let player_a = Guid::new(mmo_core::EntityType::Player, 1, 2);
-        let player_b = Guid::new(mmo_core::EntityType::Player, 1, 3);
+        let monster = Guid::new(shardspan_core::EntityType::Npc, 1, 1);
+        let player_a = Guid::new(shardspan_core::EntityType::Player, 1, 2);
+        let player_b = Guid::new(shardspan_core::EntityType::Player, 1, 3);
 
         let m_key = store.spawn(monster, (0.0, 0.0, 0.0));
         store

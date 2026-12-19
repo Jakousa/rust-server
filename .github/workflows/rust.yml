@@ -114,11 +114,11 @@ jobs:
       - name: Check Architectural Boundaries
         run: python3 scripts/check-architecture-boundaries.py
 
-      - name: Check WASM Target (mmo-client-wasm)
-        run: cargo clippy --package mmo-client-wasm --target wasm32-unknown-unknown -- -D warnings
+      - name: Check WASM Target (shardspan-client-wasm)
+        run: cargo clippy --package shardspan-client-wasm --target wasm32-unknown-unknown -- -D warnings
 
-      - name: Check Benchmark Compilation (mmo-node)
-        run: cargo bench --package mmo-node --no-run
+      - name: Check Benchmark Compilation (shardspan-node)
+        run: cargo bench --package shardspan-node --no-run
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -259,7 +259,7 @@ jobs:
           tool: cargo-mutants
 
       - name: Mutation Testing Gate (cargo-mutants)
-        run: cargo mutants --package mmo-schema --file crates/schema/src/quantize.rs --jobs 2 -- --lib quantize
+        run: cargo mutants --package shardspan-schema --file crates/schema/src/quantize.rs --jobs 2 -- --lib quantize
 
       - name: Upload Mutation Testing Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -298,7 +298,7 @@ jobs:
       - name: Run Miri on isolated scripting pointer layer
         env:
           RUSTFLAGS: ""
-        run: cargo +nightly miri test --package mmo-gameplay --lib scripting::scoped_ptr
+        run: cargo +nightly miri test --package shardspan-gameplay --lib scripting::scoped_ptr
 
   bench:
     name: Criterion Benchmarks
@@ -327,8 +327,8 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
-      - name: Run Criterion Benchmarks (mmo-node)
-        run: cargo bench --package mmo-node -- --warm-up-time 1 --measurement-time 2
+      - name: Run Criterion Benchmarks (shardspan-node)
+        run: cargo bench --package shardspan-node -- --warm-up-time 1 --measurement-time 2
 
   k8s:
     name: Validate Kubernetes Manifests
@@ -456,8 +456,8 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium
 
-      - name: Build Server Binaries (mmo-director, mmo-gateway, mmo-village-node)
-        run: cargo build -p mmo-director -p mmo-gateway -p mmo-gameplay --bins
+      - name: Build Server Binaries (shardspan-director, shardspan-gateway, shardspan-village-node)
+        run: cargo build -p shardspan-director -p shardspan-gateway -p shardspan-gameplay --bins
 
       - name: Run Live Full-Stack Playwright E2E
         run: |
@@ -474,7 +474,7 @@ jobs:
           LISTEN_ADDR="127.0.0.1:50051" \
           ADMIN_ADDR="127.0.0.1:9191" \
           GATEWAY_GRPC_ADDR="http://127.0.0.1:50050" \
-            ./target/debug/mmo-director &
+            ./target/debug/shardspan-director &
           PIDS+=("$!")
 
           NODE_ID="1" \
@@ -482,7 +482,7 @@ jobs:
           ADMIN_ADDR="127.0.0.1:9192" \
           DIRECTOR_ADDR="http://127.0.0.1:50051" \
           GATEWAY_GRPC_ADDR="http://127.0.0.1:50050" \
-            ./target/debug/mmo-village-node &
+            ./target/debug/shardspan-village-node &
           PIDS+=("$!")
 
           GATEWAY_ID="gw-village-e2e" \
@@ -494,7 +494,7 @@ jobs:
           ADMIN_ADDR="0.0.0.0:9091" \
           DIRECTOR_ADDR="http://127.0.0.1:50051" \
           DEFAULT_NODE_ADDR="127.0.0.1:50052" \
-            ./target/debug/mmo-gateway &
+            ./target/debug/shardspan-gateway &
           PIDS+=("$!")
 
           GATEWAY=local npm --prefix web run preview -- --host 127.0.0.1 --port 4173 --strictPort &

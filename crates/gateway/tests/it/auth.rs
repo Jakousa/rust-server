@@ -17,12 +17,12 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_gateway::auth::{EdgeAuthenticator, JwtClaims};
-use mmo_gateway::quic::QuicClientSession;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_gateway::auth::{EdgeAuthenticator, JwtClaims};
+use shardspan_gateway::quic::QuicClientSession;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_schema::client::{
     auth_error_codes, AuthRequestPacket, ClientPacket, MovementPacket, PingPacket, Vec3,
 };
 
@@ -37,7 +37,7 @@ async fn test_edge_auth_quic_full_lifecycle() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -74,7 +74,7 @@ async fn test_edge_auth_quic_full_lifecycle() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
 
     let mut client = QuicClientSession::connect(local_addr, "localhost")
@@ -157,7 +157,7 @@ async fn test_edge_auth_anti_spoofing() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -195,7 +195,7 @@ async fn test_edge_auth_anti_spoofing() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
 
     let mut client = QuicClientSession::connect(local_addr, "localhost")
@@ -268,7 +268,7 @@ async fn test_edge_auth_token_rejections() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -309,7 +309,7 @@ async fn test_edge_auth_token_rejections() {
         let claims = JwtClaims {
             sub: player_guid.raw().to_string(),
             iss: Some("mmo-auth".to_string()),
-            aud: Some("mmo-gateway".to_string()),
+            aud: Some("shardspan-gateway".to_string()),
             exp: now - 100, // expired
             nbf: None,
             iat: Some(now - 200),
@@ -357,7 +357,7 @@ async fn test_edge_auth_token_rejections() {
             TEST_SECRET,
             3600,
             Some("mmo-auth"),
-            Some("mmo-gateway"),
+            Some("shardspan-gateway"),
         );
         let tampered_jwt = format!("{}tampered", valid_jwt);
 
@@ -395,7 +395,7 @@ async fn test_edge_auth_token_rejections() {
             .as_secs();
         let header = r#"{"alg":"none","typ":"JWT"}"#;
         let claims = format!(
-            r#"{{"sub":"{}","iss":"mmo-auth","aud":"mmo-gateway","exp":{}}}"#,
+            r#"{{"sub":"{}","iss":"mmo-auth","aud":"shardspan-gateway","exp":{}}}"#,
             player_guid.raw(),
             now + 3600
         );
@@ -438,7 +438,7 @@ async fn test_edge_auth_timeout_drops_idle_client() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_millis(150)),
     );
@@ -505,7 +505,7 @@ async fn test_edge_auth_tcp_handshake() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -536,7 +536,7 @@ async fn test_edge_auth_tcp_handshake() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
 
     let mut stream = TcpStream::connect(local_addr).await.expect("connect tcp");
@@ -608,7 +608,7 @@ async fn test_edge_auth_webtransport_lifecycle() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -648,7 +648,7 @@ async fn test_edge_auth_webtransport_lifecycle() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
 
     let move_pkt = ClientPacket::Movement(MovementPacket {
@@ -728,7 +728,7 @@ async fn test_tcp_pre_auth_buffer_overflow_dropped() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -781,7 +781,7 @@ async fn test_quic_multi_stream_auth_bypass_and_post_auth_sinks() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -825,7 +825,7 @@ async fn test_quic_multi_stream_auth_bypass_and_post_auth_sinks() {
 
     // 1. Pre-auth connection must NOT be registered in session_sinks and must NOT receive broadcasts.
     assert_eq!(server.active_sink_count().unwrap(), 0);
-    let broadcast_pkt = ClientPacket::Pong(mmo_schema::client::PongPacket {
+    let broadcast_pkt = ClientPacket::Pong(shardspan_schema::client::PongPacket {
         client_timestamp: 111,
         server_timestamp: 222,
     });
@@ -881,7 +881,7 @@ async fn test_quic_multi_stream_auth_bypass_and_post_auth_sinks() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
     client
         .send_packet_stream(&ClientPacket::AuthRequest(AuthRequestPacket {
@@ -916,7 +916,7 @@ async fn test_webtransport_multi_stream_auth_bypass_and_post_auth_sinks() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(3)),
     );
@@ -957,7 +957,7 @@ async fn test_webtransport_multi_stream_auth_bypass_and_post_auth_sinks() {
 
     // 1. Pre-auth WebTransport session must NOT be in session_sinks
     assert_eq!(server.active_sink_count().unwrap(), 0);
-    let broadcast_pkt = ClientPacket::Pong(mmo_schema::client::PongPacket {
+    let broadcast_pkt = ClientPacket::Pong(shardspan_schema::client::PongPacket {
         client_timestamp: 123,
         server_timestamp: 456,
     });
@@ -998,7 +998,7 @@ async fn test_webtransport_multi_stream_auth_bypass_and_post_auth_sinks() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
     auth_send
         .write_all(

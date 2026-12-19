@@ -6,12 +6,12 @@ use std::time::Duration;
 use tokio::sync::{watch, Notify};
 use tokio::time::sleep;
 
-use mmo_core::container::ContainerOwner;
-use mmo_core::guid::Guid;
-use mmo_core::octree::BoundingBox3D;
-use mmo_core::world::{ObjectHealth, Transform3D, WorldObject};
-use mmo_storage::models::WorldObjectRecord;
-use mmo_storage::world_repo::WorldObjectRepository;
+use shardspan_core::container::ContainerOwner;
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::BoundingBox3D;
+use shardspan_core::world::{ObjectHealth, Transform3D, WorldObject};
+use shardspan_storage::models::WorldObjectRecord;
+use shardspan_storage::world_repo::WorldObjectRepository;
 
 /// Converts a domain `WorldObject` into a persistence `WorldObjectRecord`.
 pub fn world_object_to_record(world_id: u64, obj: &WorldObject) -> WorldObjectRecord {
@@ -261,7 +261,7 @@ impl WorldObjectWriteBehindSnapshotter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_storage::db::Database;
+    use shardspan_storage::db::Database;
 
     fn make_test_object(id: u64, pos: (f32, f32, f32), rev: u64) -> WorldObject {
         let mut obj = WorldObject::new(

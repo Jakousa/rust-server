@@ -1,19 +1,20 @@
 [package]
-name = "mmo-node"
+name = "shardspan-node"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
-mmo-core = { path = "../core" }
-mmo-schema = { path = "../schema" }
+shardspan-core = { path = "../core" }
+shardspan-schema = { path = "../schema" }
 tokio.workspace = true
 tonic.workspace = true
-mmo-storage = { path = "../storage" }
+shardspan-storage = { path = "../storage" }
 serde.workspace = true
 serde_json.workspace = true
 metrics.workspace = true
@@ -24,10 +25,10 @@ dashmap.workspace = true
 
 
 [dev-dependencies]
-mmo-gameplay = { path = "../gameplay" }
+shardspan-gameplay = { path = "../gameplay" }
 criterion = { version = "0.5", default-features = false }
-mmo-gateway = { path = "../gateway" }
-mmo-director = { path = "../director" }
+shardspan-gateway = { path = "../gateway" }
+shardspan-director = { path = "../director" }
 bytes.workspace = true
 dashmap.workspace = true
 proptest.workspace = true
@@ -36,7 +37,7 @@ tokio-stream = { version = "0.1", features = ["net"] }
 
 
 [[bin]]
-name = "mmo-replay"
+name = "shardspan-replay"
 path = "src/bin/mmo_replay.rs"
 
 [[test]]

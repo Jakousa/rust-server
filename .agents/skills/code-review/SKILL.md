@@ -11,7 +11,7 @@ Evaluate diffs, PRs, and architectural proposals against these five pillars:
 
 ## 1. Genre-Agnostic Core & Leaf-Crate Boundaries
 
-- Verify `crates/core` (`mmo-core`), `crates/node` (`mmo-node`), `crates/schema` (`mmo-schema`), `crates/storage` (`mmo-storage`), `crates/gateway` (`mmo-gateway`), and `crates/director` (`mmo-director`) contain **zero** game-specific rules (no RPG stats, space flight, or voxel block arrays).
+- Verify `crates/core` (`shardspan-core`), `crates/node` (`shardspan-node`), `crates/schema` (`shardspan-schema`), `crates/storage` (`shardspan-storage`), `crates/gateway` (`shardspan-gateway`), and `crates/director` (`shardspan-director`) contain **zero** game-specific rules (no RPG stats, space flight, or voxel block arrays).
 - Verify game mechanics live in `crates/gameplay` (`GameplayPlugin`) or `crates/plugins/*`.
 - Verify `crates/client-wasm` and `web/` remain strict leaf packages with zero reverse dependencies from server crates.
 

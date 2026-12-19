@@ -1,5 +1,5 @@
-use mmo_client_wasm::WasmClientWorld;
-use mmo_schema::client::{ClientPacket, PROTOCOL_VERSION};
+use shardspan_client_wasm::WasmClientWorld;
+use shardspan_schema::client::{ClientPacket, PROTOCOL_VERSION};
 use serde::Deserialize;
 use serde_json::Value;
 

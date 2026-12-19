@@ -1,6 +1,6 @@
 # Deterministic Incident Replay
 
-Debugging cross-node race conditions, anti-cheat false positives, or economy exploits in production is difficult without deterministic reproduction. `mmo-node` provides event-sourced 20 Hz tick recording and a headless `mmo-replay` CLI binary to reproduce recorded windows tick-by-tick and verify canonical state-hash parity.
+Debugging cross-node race conditions, anti-cheat false positives, or economy exploits in production is difficult without deterministic reproduction. `shardspan-node` provides event-sourced 20 Hz tick recording and a headless `shardspan-replay` CLI binary to reproduce recorded windows tick-by-tick and verify canonical state-hash parity.
 
 ---
 
@@ -26,8 +26,8 @@ When `tick_recorder` is `None`, `TickSimulation::step` performs zero extra heap 
 Retains the most recent `N` ticks in a bounded `VecDeque<TickRecord>` with constant-time eviction. Useful for always-on production flight recording that can be flushed to disk on panic, anomaly detection, or admin trigger:
 
 ```rust
-use mmo_core::BoundingBox3D;
-use mmo_node::{RollingRingRecorder, TickSimulation};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::{RollingRingRecorder, TickSimulation};
 
 let bounds = BoundingBox3D::new((-1000.0, -1000.0, -1000.0), (1000.0, 1000.0, 1000.0));
 let mut sim = TickSimulation::new(1, bounds);
@@ -41,8 +41,8 @@ sim.set_tick_recorder(Some(Box::new(recorder)));
 Streams one compact JSON `TickRecord` per line to disk for incident capture or soak-test auditing:
 
 ```rust
-use mmo_core::BoundingBox3D;
-use mmo_node::{FileTickSink, TickSimulation};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::{FileTickSink, TickSimulation};
 
 let bounds = BoundingBox3D::new((-1000.0, -1000.0, -1000.0), (1000.0, 1000.0, 1000.0));
 let mut sim = TickSimulation::new(1, bounds);
@@ -53,30 +53,30 @@ sim.set_tick_recorder(Some(Box::new(sink)));
 
 ---
 
-## 3. Headless Replay with `mmo-replay`
+## 3. Headless Replay with `shardspan-replay`
 
-Use the `mmo-replay` binary in `crates/node` to replay any recorded JSONL window locally and assert bit-exact `state_hash` determinism:
+Use the `shardspan-replay` binary in `crates/node` to replay any recorded JSONL window locally and assert bit-exact `state_hash` determinism:
 
 ```bash
-cargo run --package mmo-node --bin mmo-replay -- incident-node1.jsonl \
+cargo run --package shardspan-node --bin shardspan-replay -- incident-node1.jsonl \
   --node-id 1 \
   --bounds -1000,-1000,-1000,1000,1000,1000 \
   --verbose
 ```
 
-On success, `mmo-replay` prints:
+On success, `shardspan-replay` prints:
 
 ```text
 REPLAY OK: replayed 120 ticks (1..=120), final_state_hash=0x...
 ```
 
-If any tick diverges from its recorded `state_hash` (e.g., due to non-deterministic logic, floating-point drift, or a tampered log), `mmo-replay` aborts immediately with a diagnostic showing the exact tick, expected hash, and actual hash, and exits with a non-zero status code.
+If any tick diverges from its recorded `state_hash` (e.g., due to non-deterministic logic, floating-point drift, or a tampered log), `shardspan-replay` aborts immediately with a diagnostic showing the exact tick, expected hash, and actual hash, and exits with a non-zero status code.
 
 ---
 
 ## 4. Incident Triage Workflow
 
 1. **Capture**: Export the `RollingRingRecorder` buffer (`write_jsonl`) or collect the `FileTickSink` JSONL artifact from the affected node.
-2. **Verify locally**: Run `mmo-replay <artifact.jsonl> --verbose` to confirm deterministic reproduction.
+2. **Verify locally**: Run `shardspan-replay <artifact.jsonl> --verbose` to confirm deterministic reproduction.
 3. **Add regression test**: Minimize the JSONL window or encode the reproducing `ClientPacket` + `BoundaryEvent` sequence into a `ReplayEngine` unit test in `crates/node/src/replay.rs`.
-4. **Fix & re-verify**: Apply the engine fix and run `cargo test --package mmo-node` to ensure the regression test passes and state hashes remain deterministic.
+4. **Fix & re-verify**: Apply the engine fix and run `cargo test --package shardspan-node` to ensure the regression test passes and state hashes remain deterministic.

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use mmo_core::BoundingBox3D;
+use shardspan_core::BoundingBox3D;
 use thiserror::Error;
 
 use crate::registry::NodeRegistry;

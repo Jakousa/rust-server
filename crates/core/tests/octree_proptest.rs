@@ -1,5 +1,5 @@
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::octree::{BoundingBox3D, Octree};
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::octree::{BoundingBox3D, Octree};
 use proptest::prelude::*;
 use std::collections::HashSet;
 

@@ -1,5 +1,5 @@
 {
-  "name": "rust-server",
+  "name": "shardspan",
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
   "workspaceFolder": "/workspace",

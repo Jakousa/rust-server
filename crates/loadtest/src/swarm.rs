@@ -3,8 +3,8 @@ use crate::session::{observe_server_tick, BotSession, SessionError};
 use crate::trajectory::{BehaviorProfile, TrajectoryController, WorldBounds};
 use bytes::BytesMut;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
-use mmo_core::guid::{EntityType, Guid};
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_schema::client::{
     ClientAckPacket, ClientPacket, InteractionPacket, InteractionType, MovementPacket, PingPacket,
     Vec3,
 };
@@ -407,10 +407,10 @@ impl SwarmManager {
 mod tests {
     use super::*;
     use bytes::BytesMut;
-    use mmo_gateway::auth::EdgeAuthenticator;
-    use mmo_gateway::router::SessionRouter;
-    use mmo_gateway::server::GatewayServer;
-    use mmo_schema::client::{AuthResponsePacket, ClientPacket, EntityDeltaBatchPacket};
+    use shardspan_gateway::auth::EdgeAuthenticator;
+    use shardspan_gateway::router::SessionRouter;
+    use shardspan_gateway::server::GatewayServer;
+    use shardspan_schema::client::{AuthResponsePacket, ClientPacket, EntityDeltaBatchPacket};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
@@ -474,7 +474,7 @@ mod tests {
                                     }
                                     ClientPacket::Ping(ping) => {
                                         let pong =
-                                            ClientPacket::Pong(mmo_schema::client::PongPacket {
+                                            ClientPacket::Pong(shardspan_schema::client::PongPacket {
                                                 client_timestamp: ping.timestamp,
                                                 server_timestamp: 1000,
                                             });
@@ -655,7 +655,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_swarm_manager_records_extended_telemetry_and_handover() {
-        use mmo_schema::client::EntityDeltaState;
+        use shardspan_schema::client::EntityDeltaState;
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let gateway_addr = listener.local_addr().unwrap().to_string();

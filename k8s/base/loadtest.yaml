@@ -25,7 +25,7 @@ spec:
         - name: loadtest
           image: mmo-server:local
           imagePullPolicy: IfNotPresent
-          command: ["mmo-loadtest"]
+          command: ["shardspan-loadtest"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

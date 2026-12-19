@@ -109,16 +109,16 @@ jobs:
             <h1>Shardspan Rustdoc API Reference</h1>
             <p class="subtitle">Generated workspace API documentation for all server, schema, gameplay, plugin, and WASM crates.</p>
             <div class="grid">
-              <a class="card" href="./mmo_core/index.html"><strong>mmo_core</strong><span>GUIDs, ECS ComponentStore, SparseOctree, EventQueue, HookDispatcher</span></a>
-              <a class="card" href="./mmo_schema/index.html"><strong>mmo_schema</strong><span>0x4D4D wire codecs, LEB128 varints, quantizers, gRPC schemas</span></a>
-              <a class="card" href="./mmo_node/index.html"><strong>mmo_node</strong><span>20 Hz TickSimulation, kinematics anti-cheat, AoI, 2PC migration</span></a>
-              <a class="card" href="./mmo_gateway/index.html"><strong>mmo_gateway</strong><span>HTTP/3 WebTransport, WSS fallback, QUIC/TCP, DashMap routing</span></a>
-              <a class="card" href="./mmo_director/index.html"><strong>mmo_director</strong><span>Global octree balancing, heartbeats, 3.5s orphan recovery</span></a>
-              <a class="card" href="./mmo_storage/index.html"><strong>mmo_storage</strong><span>PostgreSQL/SQLite persistence, 2PC containers, ACID trades</span></a>
-              <a class="card" href="./mmo_gameplay/index.html"><strong>mmo_gameplay</strong><span>VillagePlugin, AsteroidMiningPlugin, InventoryPlugin, TradePlugin, CombatPlugin</span></a>
-              <a class="card" href="./mmo_plugin_voxel/index.html"><strong>mmo_plugin_voxel</strong><span>VoxelTerrainPlugin, 16x16x16 PaletteChunk RLE terrain</span></a>
-              <a class="card" href="./mmo_client_wasm/index.html"><strong>mmo_client_wasm</strong><span>Browser WASM prediction, interpolation, and delta decoding</span></a>
-              <a class="card" href="./mmo_loadtest/index.html"><strong>mmo_loadtest</strong><span>BotSwarm load &amp; chaos validation harness</span></a>
+              <a class="card" href="./shardspan_core/index.html"><strong>shardspan_core</strong><span>GUIDs, ECS ComponentStore, SparseOctree, EventQueue, HookDispatcher</span></a>
+              <a class="card" href="./shardspan_schema/index.html"><strong>shardspan_schema</strong><span>0x4D4D wire codecs, LEB128 varints, quantizers, gRPC schemas</span></a>
+              <a class="card" href="./shardspan_node/index.html"><strong>shardspan_node</strong><span>20 Hz TickSimulation, kinematics anti-cheat, AoI, 2PC migration</span></a>
+              <a class="card" href="./shardspan_gateway/index.html"><strong>shardspan_gateway</strong><span>HTTP/3 WebTransport, WSS fallback, QUIC/TCP, DashMap routing</span></a>
+              <a class="card" href="./shardspan_director/index.html"><strong>shardspan_director</strong><span>Global octree balancing, heartbeats, 3.5s orphan recovery</span></a>
+              <a class="card" href="./shardspan_storage/index.html"><strong>shardspan_storage</strong><span>PostgreSQL/SQLite persistence, 2PC containers, ACID trades</span></a>
+              <a class="card" href="./shardspan_gameplay/index.html"><strong>shardspan_gameplay</strong><span>VillagePlugin, AsteroidMiningPlugin, InventoryPlugin, TradePlugin, CombatPlugin</span></a>
+              <a class="card" href="./shardspan_plugin_voxel/index.html"><strong>shardspan_plugin_voxel</strong><span>VoxelTerrainPlugin, 16x16x16 PaletteChunk RLE terrain</span></a>
+              <a class="card" href="./shardspan_client_wasm/index.html"><strong>shardspan_client_wasm</strong><span>Browser WASM prediction, interpolation, and delta decoding</span></a>
+              <a class="card" href="./shardspan_loadtest/index.html"><strong>shardspan_loadtest</strong><span>BotSwarm load &amp; chaos validation harness</span></a>
             </div>
           </body>
           </html>

@@ -1,8 +1,8 @@
 use bytes::Bytes;
 use dashmap::DashMap;
-use mmo_core::guid::Guid;
-pub use mmo_schema::cluster::gateway_service_server::{GatewayService, GatewayServiceServer};
-pub use mmo_schema::cluster::{
+use shardspan_core::guid::Guid;
+pub use shardspan_schema::cluster::gateway_service_server::{GatewayService, GatewayServiceServer};
+pub use shardspan_schema::cluster::{
     BatchRouteUpdateRequest, BatchRouteUpdateResponse, DeliverBroadcastJobsRequest,
     DeliverBroadcastJobsResponse, MultiGatewayRouteBroadcastRequest,
     MultiGatewayRouteBroadcastResponse, ReassignNodeRoutesRequest, ReassignNodeRoutesResponse,

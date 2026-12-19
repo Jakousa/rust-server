@@ -23,8 +23,8 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
-use mmo_schema::client::{ClientCodecError, ClientPacket, MAX_PACKET_PAYLOAD_SIZE};
-use mmo_storage::cache::SessionCacheBackend;
+use shardspan_schema::client::{ClientCodecError, ClientPacket, MAX_PACKET_PAYLOAD_SIZE};
+use shardspan_storage::cache::SessionCacheBackend;
 
 use crate::router::SessionRouter;
 use crate::server::{PacketDispatcher, RoutedPacket, SessionDropGuard, SessionSink};
@@ -483,8 +483,8 @@ impl WebSocketServer {
         } else {
             if let Some(ref target_node) = default_node_address {
                 // Auto-register default player route in PoC / unauthenticated mode.
-                let default_guid = mmo_core::Guid::new(
-                    mmo_core::EntityType::Player,
+                let default_guid = shardspan_core::Guid::new(
+                    shardspan_core::EntityType::Player,
                     1,
                     (session_id & 0xFFFF_FFFF) as u32,
                 );

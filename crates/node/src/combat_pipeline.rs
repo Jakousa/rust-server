@@ -1,9 +1,9 @@
 //! Unified combat effect and damage mitigation pipeline for local and remote abilities.
 
-pub use mmo_core::combat::{CombatEffectOutcome, CombatResolver};
-use mmo_core::entity::state_flags;
-use mmo_core::plugin::EntityIncapacitatedEvent;
-use mmo_core::{
+pub use shardspan_core::combat::{CombatEffectOutcome, CombatResolver};
+use shardspan_core::entity::state_flags;
+use shardspan_core::plugin::EntityIncapacitatedEvent;
+use shardspan_core::{
     ActionQueue, AttributeId, AttributeSet, Entity, EntityDamagedEvent, EventQueue, Guid,
     InterruptReason,
 };
@@ -185,7 +185,7 @@ pub fn apply_combat_effect(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{
+    use shardspan_core::{
         ActionInterruptFlags, ActionQueue, AttributeSet, EntityType, QueuePolicy, TimedAction,
     };
 

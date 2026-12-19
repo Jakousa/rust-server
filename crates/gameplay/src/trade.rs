@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::{DomainEvent, EntityStore, GameplayPlugin, Guid, PluginContext};
+use shardspan_core::{DomainEvent, EntityStore, GameplayPlugin, Guid, PluginContext};
 
 use crate::inventory::{InventoryComponent, ItemStack};
 
@@ -400,7 +400,7 @@ impl GameplayPlugin for TradePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::EntityType;
+    use shardspan_core::EntityType;
 
     #[test]
     fn test_atomic_trade_lifecycle_and_swap() {

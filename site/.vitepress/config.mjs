@@ -55,7 +55,7 @@ export default defineConfig({
       ]
     },
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/Jakousa/rust-server' }
+      { icon: 'github', link: 'https://github.com/Jakousa/shardspan' }
     ],
     footer: {
       message: 'Open source under the MIT License. Built for studios, CTOs, and systems engineers.',

@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use mmo_core::entity::{Entity, EntityStore};
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::hook::HookDispatcher;
-use mmo_core::plugin::{ComponentCodecRegistry, EventQueue, ModularPacketRouter, PluginManager};
-use mmo_plugin_voxel::{
+use shardspan_core::entity::{Entity, EntityStore};
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::hook::HookDispatcher;
+use shardspan_core::plugin::{ComponentCodecRegistry, EventQueue, ModularPacketRouter, PluginManager};
+use shardspan_plugin_voxel::{
     decode_rle, index_from_local, ExcavationConfig, PaletteChunk, VoxelChunkCoord,
     VoxelChunkDataPacket, VoxelChunkRequestPacket, VoxelCoord, VoxelModifyRequestPacket,
     VoxelModifyResponsePacket, VoxelTerrainPlugin, VoxelWorld, VoxelWriteBehindService,
@@ -138,7 +138,7 @@ fn test_multi_chunk_deformation_boundary_propagation() {
     );
     assert!(matches!(
         res,
-        mmo_plugin_voxel::VoxelModifyResult::Success { .. }
+        shardspan_plugin_voxel::VoxelModifyResult::Success { .. }
     ));
 
     // Boundary block at x=15 was modified, which flags both c0 and c1 as dirty!
@@ -177,9 +177,9 @@ fn test_high_throughput_excavation_and_persistence_stress() {
 
 #[test]
 fn test_voxel_tick_system_persistence_events_and_pruning() {
-    use mmo_core::plugin::TickContext;
-    use mmo_core::{BoundingBox3D, Octree};
-    use mmo_plugin_voxel::VoxelChangeEvent;
+    use shardspan_core::plugin::TickContext;
+    use shardspan_core::{BoundingBox3D, Octree};
+    use shardspan_plugin_voxel::VoxelChangeEvent;
 
     let world = VoxelWorld::default();
     let write_behind = VoxelWriteBehindService::new(100);
@@ -232,7 +232,7 @@ fn test_voxel_tick_system_persistence_events_and_pruning() {
     );
     assert!(matches!(
         res,
-        mmo_plugin_voxel::VoxelModifyResult::Success { .. }
+        shardspan_plugin_voxel::VoxelModifyResult::Success { .. }
     ));
     assert_eq!(world.rate_limiter_len(), 1);
 

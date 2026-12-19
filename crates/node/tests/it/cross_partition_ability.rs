@@ -10,15 +10,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::{ActionInterruptFlags, AttributeSet, BoundingBox3D, Vec3};
-use mmo_gameplay::ability::{AbilityDefinition, CooldownTracker};
-use mmo_gameplay::combat::HealthComponent;
-use mmo_node::ability_dispatcher::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::{ActionInterruptFlags, AttributeSet, BoundingBox3D, Vec3};
+use shardspan_gameplay::ability::{AbilityDefinition, CooldownTracker};
+use shardspan_gameplay::combat::HealthComponent;
+use shardspan_node::ability_dispatcher::{
     cast_boundary_sphere_aoe, cast_cross_partition_ability, CastOutcome, CrossNodeDispatcher,
 };
-use mmo_node::network::{GhostRecord, NodeServiceImpl};
-use mmo_node::TickSimulation;
+use shardspan_node::network::{GhostRecord, NodeServiceImpl};
+use shardspan_node::TickSimulation;
 use tokio_stream::wrappers::TcpListenerStream;
 use tonic::transport::Server;
 

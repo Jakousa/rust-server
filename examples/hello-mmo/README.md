@@ -1,6 +1,6 @@
 # `hello-mmo` — Minimal `GameplayPlugin` Starter
 
-A standalone starter crate demonstrating how to build a decoupled MMO gameplay module on top of `mmo-core`, `mmo-node`, and `mmo-schema` without modifying any core engine crates.
+A standalone starter crate demonstrating how to build a decoupled MMO gameplay module on top of `shardspan-core`, `shardspan-node`, and `shardspan-schema` without modifying any core engine crates.
 
 ## What's Inside
 
@@ -19,7 +19,7 @@ cargo fmt --manifest-path examples/hello-mmo/Cargo.toml -- --check
 
 ## Run the Simulation Node
 
-Start `mmo-director` and `mmo-gateway` from the workspace, then boot this example node:
+Start `shardspan-director` and `shardspan-gateway` from the workspace, then boot this example node:
 
 ```bash
 NODE_ID=1 LISTEN_ADDR=127.0.0.1:50052 DIRECTOR_ADDR=http://127.0.0.1:50051 \

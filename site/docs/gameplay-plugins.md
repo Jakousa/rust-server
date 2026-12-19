@@ -1,12 +1,12 @@
 # Gameplay Plugin Authoring
 
-All game-specific, genre-specific, and design-specific mechanics **must** live in [`crates/gameplay`](https://github.com/Jakousa/rust-server/tree/main/crates/gameplay) (`mmo-gameplay`) or modular extension crates under `crates/plugins/*` (such as [`crates/plugins/voxel`](https://github.com/Jakousa/rust-server/tree/main/crates/plugins/voxel)) — never in `mmo-core`, `mmo-node`, `mmo-schema`, `mmo-storage`, `mmo-gateway`, or `mmo-director`.
+All game-specific, genre-specific, and design-specific mechanics **must** live in [`crates/gameplay`](https://github.com/Jakousa/shardspan/tree/main/crates/gameplay) (`shardspan-gameplay`) or modular extension crates under `crates/plugins/*` (such as [`crates/plugins/voxel`](https://github.com/Jakousa/shardspan/tree/main/crates/plugins/voxel)) — never in `shardspan-core`, `shardspan-node`, `shardspan-schema`, `shardspan-storage`, `shardspan-gateway`, or `shardspan-director`.
 
 ---
 
 ## 1. Core Extension Points (`crates/core/src/plugin.rs`)
 
-Implement [`GameplayPlugin`](https://github.com/Jakousa/rust-server/blob/main/crates/core/src/plugin.rs) and register capabilities through `PluginContext`:
+Implement [`GameplayPlugin`](https://github.com/Jakousa/shardspan/blob/main/crates/core/src/plugin.rs) and register capabilities through `PluginContext`:
 
 - **`ComponentCodecRegistry`**: Dynamic JSON & binary MessagePack serialization for attached ECS components.
 - **`EventQueue`**: Deferred type-erased events drained at tick boundaries (prevents borrow conflicts and re-entrancy).
@@ -33,8 +33,8 @@ Check existing `module_id` assignments before claiming a new one to avoid collis
 ## 3. Packaging & Binary Wiring
 
 1. Place shared or game-mode plugins in `crates/gameplay` (or a dedicated crate under `crates/plugins/<name>` for heavy/optional subsystems).
-2. Wire the plugin into the target game node binary (e.g., `mmo-village-node`, `mmo-asteroid-node` in `crates/gameplay/src/bin/`).
-3. If client visuals or HUD interactions are required, add a matching cartridge in `web/` without adding any server-side dependency on `mmo-client-wasm`.
+2. Wire the plugin into the target game node binary (e.g., `shardspan-village-node`, `shardspan-asteroid-node` in `crates/gameplay/src/bin/`).
+3. If client visuals or HUD interactions are required, add a matching cartridge in `web/` without adding any server-side dependency on `shardspan-client-wasm`.
 
 ---
 
@@ -46,4 +46,4 @@ Before opening a PR, run the workspace quality gates and verify zero genre-speci
 ./.agents/skills/quality-gates/scripts/check.sh
 ```
 
-See also the [Cluster Architecture](/docs/architecture) dual-game plugin composition matrix and the <a href="/api/index.html">Rustdoc API Reference</a> for `mmo_core` and `mmo_gameplay`.
+See also the [Cluster Architecture](/docs/architecture) dual-game plugin composition matrix and the <a href="/api/index.html">Rustdoc API Reference</a> for `shardspan_core` and `shardspan_gameplay`.

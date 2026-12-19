@@ -7,8 +7,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
-use mmo_core::script::ScriptReloadable;
-use mmo_core::ScriptError;
+use shardspan_core::script::ScriptReloadable;
+use shardspan_core::ScriptError;
 
 use super::engine::WasmScriptEngine;
 use super::runtime::WasmRuntime;
@@ -360,7 +360,7 @@ impl ScriptReloadable for ScriptHotReloader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::ScriptValue;
+    use shardspan_core::ScriptValue;
 
     #[test]
     fn test_hot_swap_module() {

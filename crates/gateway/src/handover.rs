@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
-use mmo_core::guid::Guid;
+use shardspan_core::guid::Guid;
 
 /// Errors that can occur during session handover processing.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn test_handover_ticket_creation_and_verification() {
         let secret = b"cluster_shared_secret_key_12345";
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 42);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 42);
         let ticket = HandoverTicket::create(guid, 100, 1, "gw-us-1", secret, 5000);
 
         assert!(ticket.verify(secret).is_ok());
@@ -336,7 +336,7 @@ mod tests {
     #[test]
     fn test_handover_ticket_tampered_signature() {
         let secret = b"cluster_shared_secret_key_12345";
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 42);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 42);
         let mut ticket = HandoverTicket::create(guid, 100, 1, "gw-us-1", secret, 5000);
 
         ticket.signature[0] ^= 0xFF;
@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn test_handover_ticket_expired() {
         let secret = b"cluster_shared_secret_key_12345";
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 42);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 42);
         let mut ticket = HandoverTicket::create(guid, 100, 1, "gw-us-1", secret, 5000);
 
         // Fast forward expiration timestamp into the past
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn test_handover_ticket_bytes_roundtrip() {
         let secret = b"cluster_shared_secret_key_12345";
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 42);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 42);
         let ticket = HandoverTicket::create(guid, 100, 1, "gw-eu-1", secret, 5000);
 
         let bytes = ticket.to_bytes();
@@ -371,7 +371,7 @@ mod tests {
     #[test]
     fn test_handover_rate_limiter_burst_and_refill() {
         let limiter = HandoverRateLimiter::new();
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 99);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 99);
         let t0 = Instant::now();
 
         // Strict single-use burst capacity allows 1 operation immediately
@@ -393,8 +393,8 @@ mod tests {
     fn test_handover_ticket_single_use_and_rate_limiter_pruning() {
         let secret = b"cluster_shared_secret_key_12345";
         let limiter = HandoverRateLimiter::new();
-        let guid1 = Guid::new(mmo_core::guid::EntityType::Player, 1, 101);
-        let guid2 = Guid::new(mmo_core::guid::EntityType::Player, 1, 102);
+        let guid1 = Guid::new(shardspan_core::guid::EntityType::Player, 1, 101);
+        let guid2 = Guid::new(shardspan_core::guid::EntityType::Player, 1, 102);
 
         let ticket1 = HandoverTicket::create(guid1, 1001, 1, "gw-us-1", secret, 5_000);
         assert!(limiter.verify_and_consume(&ticket1, secret).is_ok());

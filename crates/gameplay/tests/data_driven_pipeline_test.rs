@@ -3,14 +3,14 @@
 
 use std::fs;
 
-use mmo_core::{
+use shardspan_core::{
     BoundingBox3D, EntityStore, EntityType, EventQueue, Guid, Octree, TickContext, TickSystem,
 };
-use mmo_gameplay::{
+use shardspan_gameplay::{
     process_damage_events, DamageEvent, HealthComponent, SpawnTemplate, SpawnerComponent,
     SpawnerSystem, StatsComponent,
 };
-use mmo_storage::DataStore;
+use shardspan_storage::DataStore;
 
 #[test]
 fn test_data_driven_content_pipeline_and_hot_reload() {

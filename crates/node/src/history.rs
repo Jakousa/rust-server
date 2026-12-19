@@ -9,8 +9,8 @@ use std::error::Error;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 use std::time::{Duration, Instant};
 
-use mmo_core::guid::Guid;
-use mmo_core::octree::BoundingBox3D;
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::BoundingBox3D;
 
 /// Spatial and kinematic snapshot of an active entity at a single simulation tick.
 #[derive(Debug, Clone, PartialEq)]
@@ -685,7 +685,7 @@ fn raycast_interpolated_scene(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     fn make_test_record(guid_seq: u32, pos: (f32, f32, f32)) -> HistoricalEntityRecord {
         let half = 0.5f32;

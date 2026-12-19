@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use mmo_core::{GameplayPlugin, PluginContext};
+use shardspan_core::{GameplayPlugin, PluginContext};
 
 use crate::inventory::{InventoryComponent, ItemStack};
 

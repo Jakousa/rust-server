@@ -9,7 +9,7 @@ We take the security and integrity of the Distributed Rust MMO Platform seriousl
 Please **do not** report security vulnerabilities through public GitHub issues or public discussions.
 
 Instead, please report security issues privately by:
-- Using [GitHub Private Vulnerability Reporting](https://github.com/Jakousa/rust-server/security/advisories/new) on the repository, OR
+- Using [GitHub Private Vulnerability Reporting](https://github.com/Jakousa/shardspan/security/advisories/new) on the repository, OR
 - Contacting the maintainer directly via email: `jami.kousa@gmail.com`
 
 Please include:
@@ -24,6 +24,6 @@ Security reports concerning the following areas are especially appreciated:
 - Network ingress and edge authentication bypasses (QUIC / WebTransport / JWT).
 - Distributed state desynchronization, transaction race conditions, or inventory duplication bugs.
 - Kinematic anti-cheat evasion or remote crash vulnerabilities in simulation nodes.
-- Memory corruption or panic DOS vulnerabilities in binary codecs (`mmo-schema`).
+- Memory corruption or panic DOS vulnerabilities in binary codecs (`shardspan-schema`).
 
 Thank you for helping keep the platform safe and reliable for everyone!

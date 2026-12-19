@@ -1,6 +1,6 @@
 //! Concurrent stress and deadlock-freedom verification for distributed containers.
 
-use mmo_storage::{
+use shardspan_storage::{
     ContainerRecordBuilder, ContainerRepository, Database, ItemRecordBuilder, StorageError,
     TransactionCoordinator,
 };
@@ -40,7 +40,7 @@ async fn test_concurrent_reverse_transfers_deadlock_freedom() {
         .await
         .unwrap();
 
-    let char_repo = mmo_storage::CharacterRepository::new(db.clone());
+    let char_repo = shardspan_storage::CharacterRepository::new(db.clone());
 
     // Populate C1 with 20 items in slots 0..20
     for i in 0..20 {
@@ -184,7 +184,7 @@ async fn test_abort_transfer_atomicity_and_audit_record() {
 
     let db = Database::connect_memory().await.unwrap();
     let container_repo = ContainerRepository::new(db.clone());
-    let char_repo = mmo_storage::CharacterRepository::new(db.clone());
+    let char_repo = shardspan_storage::CharacterRepository::new(db.clone());
     let coord = TransactionCoordinator::new(db.clone());
 
     // Aborting a non-existent tx_id should safely return Ok(false)
@@ -216,7 +216,7 @@ async fn test_abort_transfer_atomicity_and_audit_record() {
         .await
         .unwrap();
 
-    let item = mmo_storage::ItemRecord {
+    let item = shardspan_storage::ItemRecord {
         item_instance_id: "sword-1101".to_string(),
         character_guid: 1001,
         container_id: c1_id,
@@ -265,9 +265,9 @@ async fn test_abort_transfer_atomicity_and_audit_record() {
 async fn test_escrow_and_trade_duplicate_items_and_distinct_containers() {
     let db = Database::connect_memory().await.unwrap();
     let container_repo = ContainerRepository::new(db.clone());
-    let char_repo = mmo_storage::CharacterRepository::new(db.clone());
-    let escrow_coord = mmo_storage::EscrowCoordinator::new(db.clone());
-    let market_repo = mmo_storage::MarketplaceRepository::new(db.clone());
+    let char_repo = shardspan_storage::CharacterRepository::new(db.clone());
+    let escrow_coord = shardspan_storage::EscrowCoordinator::new(db.clone());
+    let market_repo = shardspan_storage::MarketplaceRepository::new(db.clone());
 
     let c_dep = 2001;
     let c_esc = 2002;
@@ -294,7 +294,7 @@ async fn test_escrow_and_trade_duplicate_items_and_distinct_containers() {
         .await
         .unwrap();
 
-    let item = mmo_storage::ItemRecord {
+    let item = shardspan_storage::ItemRecord {
         item_instance_id: "gem-1".to_string(),
         character_guid: 1001,
         container_id: c_dep,

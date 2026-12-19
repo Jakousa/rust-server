@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use bytes::BytesMut;
-use mmo_schema::client::{
+use shardspan_schema::client::{
     ClientCodecError, ClientPacket, Opcode, HEADER_SIZE, PACKET_MAGIC, PROTOCOL_VERSION,
 };
 use serde::Deserialize;

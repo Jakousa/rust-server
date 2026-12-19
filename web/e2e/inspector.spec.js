@@ -177,14 +177,14 @@ async function assertModalFitsViewport(page, modalSelector, windowSelector) {
   expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.vh);
 }
 
-test.describe("OpenSpec MMO Web Inspector E2E", () => {
+test.describe("Shardspan Web Inspector E2E", () => {
   test("boots WebGL scene and renders non-overlapping HUD panels without page errors", async ({
     page,
   }) => {
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveTitle(/OpenSpec MMO/);
+    await expect(page).toHaveTitle(/Shardspan/);
     await page.click("#btn-close-welcome");
     await page.waitForTimeout(300);
 

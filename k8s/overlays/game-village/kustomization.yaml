@@ -45,8 +45,8 @@ patches:
                       echo "Applying startup delay of ${STARTUP_DELAY_SECS}s..."
                       sleep "${STARTUP_DELAY_SECS}"
                     fi
-                    echo "Starting village simulation node (mmo-village-node)..."
-                    exec mmo-village-node
+                    echo "Starting village simulation node (shardspan-village-node)..."
+                    exec shardspan-village-node
                 env:
                   - name: DATABASE_URL
                     value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.mmo-village.svc.cluster.local:5432/$(POSTGRES_DB)"

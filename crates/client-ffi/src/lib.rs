@@ -1,27 +1,27 @@
-//! C-ABI FFI client SDK for OpenSpec MMO.
+//! C-ABI FFI client SDK for Shardspan.
 //!
-//! Exposes a minimal, null-safe `extern "C"` interface backed by `mmo-schema`
+//! Exposes a minimal, null-safe `extern "C"` interface backed by `shardspan-schema`
 //! so native game engines (Godot, Unity, Unreal, C/C++) can decode `0x4D4D`
 //! server packets and encode movement frames without duplicating wire codecs.
 
 use std::collections::HashMap;
 use std::slice;
 
-use mmo_schema::client::{delta_flags, ClientPacket, MovementPacket, Vec3};
+use shardspan_schema::client::{delta_flags, ClientPacket, MovementPacket, Vec3};
 
 /// 3D position vector with C-compatible layout.
 #[repr(C)]
 #[derive(Debug, Copy, Clone, PartialEq)]
-pub struct MmoVec3 {
+pub struct ShardspanVec3 {
     pub x: f32,
     pub y: f32,
     pub z: f32,
 }
 
-/// Status codes returned by `mmo-client-ffi` C-ABI functions.
+/// Status codes returned by `shardspan-client-ffi` C-ABI functions.
 #[repr(C)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
-pub enum MmoClientStatus {
+pub enum ShardspanClientStatus {
     /// Operation completed successfully.
     Ok = 0,
     /// A required pointer argument was `NULL`.
@@ -36,20 +36,20 @@ pub enum MmoClientStatus {
 
 /// Opaque client state handle tracking replicated entity positions.
 #[derive(Debug, Default)]
-pub struct MmoClient {
-    entities: HashMap<u64, MmoVec3>,
+pub struct ShardspanClient {
+    entities: HashMap<u64, ShardspanVec3>,
     latest_server_tick: u64,
     received_packets: u64,
 }
 
-impl MmoClient {
+impl ShardspanClient {
     fn apply_packet(&mut self, packet: ClientPacket) {
         self.received_packets += 1;
         match packet {
             ClientPacket::EntityState(pkt) => {
                 self.entities.insert(
                     pkt.entity_id,
-                    MmoVec3 {
+                    ShardspanVec3 {
                         x: pkt.position.x,
                         y: pkt.position.y,
                         z: pkt.position.z,
@@ -65,7 +65,7 @@ impl MmoClient {
                     self.entities.remove(&despawn_id);
                 }
                 for delta in batch.deltas {
-                    let pos = self.entities.entry(delta.entity_id).or_insert(MmoVec3 {
+                    let pos = self.entities.entry(delta.entity_id).or_insert(ShardspanVec3 {
                         x: 0.0,
                         y: 0.0,
                         z: 0.0,
@@ -90,7 +90,7 @@ impl MmoClient {
             ClientPacket::MovementCorrection(corr) => {
                 self.entities.insert(
                     corr.entity_id,
-                    MmoVec3 {
+                    ShardspanVec3 {
                         x: corr.corrected_position.x,
                         y: corr.corrected_position.y,
                         z: corr.corrected_position.z,
@@ -102,23 +102,23 @@ impl MmoClient {
     }
 }
 
-/// Allocates and returns a new opaque `MmoClient` handle.
+/// Allocates and returns a new opaque `ShardspanClient` handle.
 ///
-/// The caller owns the returned pointer and must release it with [`mmo_client_free`].
+/// The caller owns the returned pointer and must release it with [`shardspan_client_free`].
 #[no_mangle]
-pub extern "C" fn mmo_client_new() -> *mut MmoClient {
-    Box::into_raw(Box::new(MmoClient::default()))
+pub extern "C" fn shardspan_client_new() -> *mut ShardspanClient {
+    Box::into_raw(Box::new(ShardspanClient::default()))
 }
 
-/// Frees a `MmoClient` handle previously returned by [`mmo_client_new`].
+/// Frees a `ShardspanClient` handle previously returned by [`shardspan_client_new`].
 ///
 /// Passing `NULL` is a safe no-op.
 ///
 /// # Safety
-/// `client` must be either `NULL` or a valid pointer returned by [`mmo_client_new`]
+/// `client` must be either `NULL` or a valid pointer returned by [`shardspan_client_new`]
 /// that has not already been freed.
 #[no_mangle]
-pub unsafe extern "C" fn mmo_client_free(client: *mut MmoClient) {
+pub unsafe extern "C" fn shardspan_client_free(client: *mut ShardspanClient) {
     if !client.is_null() {
         drop(unsafe { Box::from_raw(client) });
     }
@@ -127,38 +127,38 @@ pub unsafe extern "C" fn mmo_client_free(client: *mut MmoClient) {
 /// Decodes a single `0x4D4D` framed `ClientPacket` and updates client state.
 ///
 /// # Safety
-/// - `client` must be a valid non-null pointer to an `MmoClient`.
+/// - `client` must be a valid non-null pointer to an `ShardspanClient`.
 /// - `data` must point to at least `len` readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn mmo_client_process_packet(
-    client: *mut MmoClient,
+pub unsafe extern "C" fn shardspan_client_process_packet(
+    client: *mut ShardspanClient,
     data: *const u8,
     len: usize,
-) -> MmoClientStatus {
+) -> ShardspanClientStatus {
     if client.is_null() || data.is_null() {
-        return MmoClientStatus::ErrNullPointer;
+        return ShardspanClientStatus::ErrNullPointer;
     }
 
     let bytes = unsafe { slice::from_raw_parts(data, len) };
     let Ok(packet) = ClientPacket::decode(bytes) else {
-        return MmoClientStatus::ErrInvalidPacket;
+        return ShardspanClientStatus::ErrInvalidPacket;
     };
 
     let client_ref = unsafe { &mut *client };
     client_ref.apply_packet(packet);
-    MmoClientStatus::Ok
+    ShardspanClientStatus::Ok
 }
 
 /// Encodes a `ClientPacket::Movement` frame into `out_buf`.
 ///
 /// Always writes the required byte count into `*out_len` when `out_len` is non-null.
-/// Returns [`MmoClientStatus::ErrBufferTooSmall`] if `out_cap < *out_len`.
+/// Returns [`ShardspanClientStatus::ErrBufferTooSmall`] if `out_cap < *out_len`.
 ///
 /// # Safety
 /// - `out_buf` must be writable for `out_cap` bytes (or non-null when querying).
 /// - `out_len` must be a valid non-null pointer to a `usize`.
 #[no_mangle]
-pub unsafe extern "C" fn mmo_client_encode_movement(
+pub unsafe extern "C" fn shardspan_client_encode_movement(
     entity_id: u64,
     x: f32,
     y: f32,
@@ -168,9 +168,9 @@ pub unsafe extern "C" fn mmo_client_encode_movement(
     out_buf: *mut u8,
     out_cap: usize,
     out_len: *mut usize,
-) -> MmoClientStatus {
+) -> ShardspanClientStatus {
     if out_buf.is_null() || out_len.is_null() {
-        return MmoClientStatus::ErrNullPointer;
+        return ShardspanClientStatus::ErrNullPointer;
     }
 
     let pkt = ClientPacket::Movement(MovementPacket {
@@ -193,20 +193,20 @@ pub unsafe extern "C" fn mmo_client_encode_movement(
     }
 
     if out_cap < encoded.len() {
-        return MmoClientStatus::ErrBufferTooSmall;
+        return ShardspanClientStatus::ErrBufferTooSmall;
     }
 
     let dst = unsafe { slice::from_raw_parts_mut(out_buf, out_cap) };
     dst[..encoded.len()].copy_from_slice(&encoded);
-    MmoClientStatus::Ok
+    ShardspanClientStatus::Ok
 }
 
 /// Returns the number of tracked entities, or `0` if `client` is `NULL`.
 ///
 /// # Safety
-/// `client` must be either `NULL` or a valid pointer to an `MmoClient`.
+/// `client` must be either `NULL` or a valid pointer to an `ShardspanClient`.
 #[no_mangle]
-pub unsafe extern "C" fn mmo_client_entity_count(client: *const MmoClient) -> usize {
+pub unsafe extern "C" fn shardspan_client_entity_count(client: *const ShardspanClient) -> usize {
     if client.is_null() {
         return 0;
     }
@@ -216,16 +216,16 @@ pub unsafe extern "C" fn mmo_client_entity_count(client: *const MmoClient) -> us
 /// Copies the tracked position for `entity_id` into `*out_pos`.
 ///
 /// # Safety
-/// - `client` must be a valid non-null pointer to an `MmoClient`.
-/// - `out_pos` must be a valid non-null pointer to an `MmoVec3`.
+/// - `client` must be a valid non-null pointer to an `ShardspanClient`.
+/// - `out_pos` must be a valid non-null pointer to an `ShardspanVec3`.
 #[no_mangle]
-pub unsafe extern "C" fn mmo_client_get_entity_position(
-    client: *const MmoClient,
+pub unsafe extern "C" fn shardspan_client_get_entity_position(
+    client: *const ShardspanClient,
     entity_id: u64,
-    out_pos: *mut MmoVec3,
-) -> MmoClientStatus {
+    out_pos: *mut ShardspanVec3,
+) -> ShardspanClientStatus {
     if client.is_null() || out_pos.is_null() {
-        return MmoClientStatus::ErrNullPointer;
+        return ShardspanClientStatus::ErrNullPointer;
     }
 
     let client_ref = unsafe { &*client };
@@ -234,9 +234,9 @@ pub unsafe extern "C" fn mmo_client_get_entity_position(
             unsafe {
                 *out_pos = pos;
             }
-            MmoClientStatus::Ok
+            ShardspanClientStatus::Ok
         }
-        None => MmoClientStatus::ErrEntityNotFound,
+        None => ShardspanClientStatus::ErrEntityNotFound,
     }
 }
 
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn mmo_client_get_entity_position(
 mod tests {
     use std::ptr;
 
-    use mmo_schema::client::{
+    use shardspan_schema::client::{
         EntityDeltaBatchPacket, EntityDeltaState, EntityDespawnPacket, EntityStatePacket,
         MovementCorrectionPacket, PingPacket,
     };
@@ -254,47 +254,47 @@ mod tests {
     #[test]
     fn lifecycle_and_null_safety() {
         unsafe {
-            mmo_client_free(ptr::null_mut());
-            assert_eq!(mmo_client_entity_count(ptr::null()), 0);
+            shardspan_client_free(ptr::null_mut());
+            assert_eq!(shardspan_client_entity_count(ptr::null()), 0);
             assert_eq!(
-                mmo_client_process_packet(ptr::null_mut(), [0u8; 4].as_ptr(), 4),
-                MmoClientStatus::ErrNullPointer
+                shardspan_client_process_packet(ptr::null_mut(), [0u8; 4].as_ptr(), 4),
+                ShardspanClientStatus::ErrNullPointer
             );
 
-            let client = mmo_client_new();
+            let client = shardspan_client_new();
             assert!(!client.is_null());
-            assert_eq!(mmo_client_entity_count(client), 0);
+            assert_eq!(shardspan_client_entity_count(client), 0);
 
             assert_eq!(
-                mmo_client_process_packet(client, ptr::null(), 0),
-                MmoClientStatus::ErrNullPointer
+                shardspan_client_process_packet(client, ptr::null(), 0),
+                ShardspanClientStatus::ErrNullPointer
             );
 
-            let mut pos = MmoVec3 {
+            let mut pos = ShardspanVec3 {
                 x: 0.0,
                 y: 0.0,
                 z: 0.0,
             };
             assert_eq!(
-                mmo_client_get_entity_position(ptr::null(), 1, &mut pos),
-                MmoClientStatus::ErrNullPointer
+                shardspan_client_get_entity_position(ptr::null(), 1, &mut pos),
+                ShardspanClientStatus::ErrNullPointer
             );
             assert_eq!(
-                mmo_client_get_entity_position(client, 1, ptr::null_mut()),
-                MmoClientStatus::ErrNullPointer
+                shardspan_client_get_entity_position(client, 1, ptr::null_mut()),
+                ShardspanClientStatus::ErrNullPointer
             );
             assert_eq!(
-                mmo_client_get_entity_position(client, 1, &mut pos),
-                MmoClientStatus::ErrEntityNotFound
+                shardspan_client_get_entity_position(client, 1, &mut pos),
+                ShardspanClientStatus::ErrEntityNotFound
             );
 
-            mmo_client_free(client);
+            shardspan_client_free(client);
         }
     }
 
     #[test]
     fn process_entity_state_correction_and_despawn() {
-        let client = mmo_client_new();
+        let client = shardspan_client_new();
         let state_pkt = ClientPacket::EntityState(EntityStatePacket {
             entity_id: 42,
             position: Vec3 {
@@ -318,23 +318,23 @@ mod tests {
 
         unsafe {
             assert_eq!(
-                mmo_client_process_packet(client, state_pkt.as_ptr(), state_pkt.len()),
-                MmoClientStatus::Ok
+                shardspan_client_process_packet(client, state_pkt.as_ptr(), state_pkt.len()),
+                ShardspanClientStatus::Ok
             );
-            assert_eq!(mmo_client_entity_count(client), 1);
+            assert_eq!(shardspan_client_entity_count(client), 1);
 
-            let mut pos = MmoVec3 {
+            let mut pos = ShardspanVec3 {
                 x: 0.0,
                 y: 0.0,
                 z: 0.0,
             };
             assert_eq!(
-                mmo_client_get_entity_position(client, 42, &mut pos),
-                MmoClientStatus::Ok
+                shardspan_client_get_entity_position(client, 42, &mut pos),
+                ShardspanClientStatus::Ok
             );
             assert_eq!(
                 pos,
-                MmoVec3 {
+                ShardspanVec3 {
                     x: 1.5,
                     y: 2.5,
                     z: -3.5
@@ -358,16 +358,16 @@ mod tests {
             })
             .encode();
             assert_eq!(
-                mmo_client_process_packet(client, corr_pkt.as_ptr(), corr_pkt.len()),
-                MmoClientStatus::Ok
+                shardspan_client_process_packet(client, corr_pkt.as_ptr(), corr_pkt.len()),
+                ShardspanClientStatus::Ok
             );
             assert_eq!(
-                mmo_client_get_entity_position(client, 42, &mut pos),
-                MmoClientStatus::Ok
+                shardspan_client_get_entity_position(client, 42, &mut pos),
+                ShardspanClientStatus::Ok
             );
             assert_eq!(
                 pos,
-                MmoVec3 {
+                ShardspanVec3 {
                     x: 9.0,
                     y: 8.0,
                     z: 7.0
@@ -377,22 +377,22 @@ mod tests {
             let despawn_pkt =
                 ClientPacket::EntityDespawn(EntityDespawnPacket { entity_id: 42 }).encode();
             assert_eq!(
-                mmo_client_process_packet(client, despawn_pkt.as_ptr(), despawn_pkt.len()),
-                MmoClientStatus::Ok
+                shardspan_client_process_packet(client, despawn_pkt.as_ptr(), despawn_pkt.len()),
+                ShardspanClientStatus::Ok
             );
-            assert_eq!(mmo_client_entity_count(client), 0);
+            assert_eq!(shardspan_client_entity_count(client), 0);
             assert_eq!(
-                mmo_client_get_entity_position(client, 42, &mut pos),
-                MmoClientStatus::ErrEntityNotFound
+                shardspan_client_get_entity_position(client, 42, &mut pos),
+                ShardspanClientStatus::ErrEntityNotFound
             );
 
-            mmo_client_free(client);
+            shardspan_client_free(client);
         }
     }
 
     #[test]
     fn process_delta_batch_keyframe_partial_and_invalid() {
-        let client = mmo_client_new();
+        let client = shardspan_client_new();
 
         let keyframe_batch = ClientPacket::EntityDeltaBatch(EntityDeltaBatchPacket {
             server_tick: 100,
@@ -427,36 +427,36 @@ mod tests {
 
         unsafe {
             assert_eq!(
-                mmo_client_process_packet(client, bad_bytes.as_ptr(), bad_bytes.len()),
-                MmoClientStatus::ErrInvalidPacket
+                shardspan_client_process_packet(client, bad_bytes.as_ptr(), bad_bytes.len()),
+                ShardspanClientStatus::ErrInvalidPacket
             );
             assert_eq!(
-                mmo_client_process_packet(client, ping_pkt.as_ptr(), ping_pkt.len()),
-                MmoClientStatus::Ok
+                shardspan_client_process_packet(client, ping_pkt.as_ptr(), ping_pkt.len()),
+                ShardspanClientStatus::Ok
             );
             assert_eq!(
-                mmo_client_process_packet(client, keyframe_batch.as_ptr(), keyframe_batch.len()),
-                MmoClientStatus::Ok
+                shardspan_client_process_packet(client, keyframe_batch.as_ptr(), keyframe_batch.len()),
+                ShardspanClientStatus::Ok
             );
             assert_eq!(
-                mmo_client_process_packet(client, partial_batch.as_ptr(), partial_batch.len()),
-                MmoClientStatus::Ok
+                shardspan_client_process_packet(client, partial_batch.as_ptr(), partial_batch.len()),
+                ShardspanClientStatus::Ok
             );
 
-            let mut pos = MmoVec3 {
+            let mut pos = ShardspanVec3 {
                 x: 0.0,
                 y: 0.0,
                 z: 0.0,
             };
             assert_eq!(
-                mmo_client_get_entity_position(client, 7, &mut pos),
-                MmoClientStatus::Ok
+                shardspan_client_get_entity_position(client, 7, &mut pos),
+                ShardspanClientStatus::Ok
             );
             assert!((pos.x - 11.0).abs() < 0.05);
             assert!((pos.y - 18.0).abs() < 0.05);
             assert!((pos.z - 30.5).abs() < 0.05);
 
-            mmo_client_free(client);
+            shardspan_client_free(client);
         }
     }
 
@@ -467,7 +467,7 @@ mod tests {
 
         unsafe {
             assert_eq!(
-                mmo_client_encode_movement(
+                shardspan_client_encode_movement(
                     1,
                     0.0,
                     0.0,
@@ -478,10 +478,10 @@ mod tests {
                     128,
                     &mut out_len
                 ),
-                MmoClientStatus::ErrNullPointer
+                ShardspanClientStatus::ErrNullPointer
             );
             assert_eq!(
-                mmo_client_encode_movement(
+                shardspan_client_encode_movement(
                     1,
                     0.0,
                     0.0,
@@ -492,11 +492,11 @@ mod tests {
                     128,
                     ptr::null_mut()
                 ),
-                MmoClientStatus::ErrNullPointer
+                ShardspanClientStatus::ErrNullPointer
             );
 
             assert_eq!(
-                mmo_client_encode_movement(
+                shardspan_client_encode_movement(
                     77,
                     1.0,
                     2.0,
@@ -507,12 +507,12 @@ mod tests {
                     4,
                     &mut out_len
                 ),
-                MmoClientStatus::ErrBufferTooSmall
+                ShardspanClientStatus::ErrBufferTooSmall
             );
             assert!(out_len > 4);
 
             assert_eq!(
-                mmo_client_encode_movement(
+                shardspan_client_encode_movement(
                     77,
                     1.0,
                     2.0,
@@ -523,7 +523,7 @@ mod tests {
                     buf.len(),
                     &mut out_len
                 ),
-                MmoClientStatus::Ok
+                ShardspanClientStatus::Ok
             );
         }
 

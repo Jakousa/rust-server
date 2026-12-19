@@ -1,6 +1,6 @@
 //! Authoritative Host API bindings for sandboxed WASM scripts.
 
-use mmo_core::{EntityStore, Guid, ScriptError};
+use shardspan_core::{EntityStore, Guid, ScriptError};
 use wasmtime::{Caller, Linker, Memory, StoreLimits, StoreLimitsBuilder};
 
 use crate::combat::HealthComponent;
@@ -26,8 +26,8 @@ pub fn default_store_limits() -> StoreLimits {
 /// Host execution context passed into guest WASM invocations.
 pub struct HostContext {
     pub(crate) entities: ScopedPtr<EntityStore>,
-    pub(crate) octree: ScopedPtr<mmo_core::Octree>,
-    pub(crate) events: ScopedPtr<mmo_core::EventQueue>,
+    pub(crate) octree: ScopedPtr<shardspan_core::Octree>,
+    pub(crate) events: ScopedPtr<shardspan_core::EventQueue>,
     pub logs: Vec<(i32, String)>,
     pub dispatched_events: Vec<(i32, u64, Vec<u8>)>,
     pub limiter: StoreLimits,
@@ -73,8 +73,8 @@ impl HostContext {
     /// Creates a host context bound to an active tick context (entities, octree, events).
     pub(crate) fn with_tick_context(
         entities: &mut EntityStore,
-        octree: &mut mmo_core::Octree,
-        events: &mut mmo_core::EventQueue,
+        octree: &mut shardspan_core::Octree,
+        events: &mut shardspan_core::EventQueue,
     ) -> Self {
         Self {
             entities: ScopedPtr::from_mut(entities),
@@ -248,19 +248,19 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
 
                         if let Some(attrs) = entity
                             .components
-                            .get_component_mut::<mmo_core::AttributeSet>()
+                            .get_component_mut::<shardspan_core::AttributeSet>()
                         {
                             let _ = attrs.set_current("health", new_hp);
                         }
 
                         if died {
-                            entity.state_flags |= mmo_core::entity::state_flags::INCAPACITATED;
+                            entity.state_flags |= shardspan_core::entity::state_flags::INCAPACITATED;
                             if let Some(events) = ctx.events.as_mut() {
                                 events.push(crate::combat::EntityDiedEvent {
                                     entity: target_guid,
                                     killer: None,
                                 });
-                                events.push(mmo_core::plugin::EntityIncapacitatedEvent {
+                                events.push(shardspan_core::plugin::EntityIncapacitatedEvent {
                                     entity: target_guid,
                                     instigator: None,
                                 });
@@ -352,7 +352,7 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
     use wasmtime::{Engine, Module, Store};
 
     #[test]
@@ -451,7 +451,7 @@ mod tests {
 
         let mut entities = EntityStore::new();
         let guid = Guid::new(EntityType::Player, 1, 1);
-        let mut entity = mmo_core::Entity::new(guid, (10.0, 20.0, 30.0));
+        let mut entity = shardspan_core::Entity::new(guid, (10.0, 20.0, 30.0));
         entity
             .components
             .add_component(HealthComponent::new(100.0, 1.0));

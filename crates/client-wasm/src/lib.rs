@@ -1,4 +1,4 @@
-//! Rust WebAssembly Client Core for OpenSpec MMO.
+//! Rust WebAssembly Client Core for Shardspan.
 //!
 //! Provides zero-duplication client-side packet decoding, Track 6 delta decompression,
 //! temporal entity smoothing (Hermite / LERP), and flat typed buffer generation for WebGL rendering.
@@ -17,7 +17,7 @@ use bytes::{Bytes, BytesMut};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-use mmo_schema::client::{
+use shardspan_schema::client::{
     delta_flags, ClientAckPacket, ClientPacket, InteractionPacket, InteractionType, MovementPacket,
     Vec3,
 };
@@ -549,7 +549,7 @@ impl WasmClientWorld {
 
     /// Encodes a client `AuthRequestPacket` ready for transmission.
     pub fn encode_auth_request(&self, token: &str, client_version: u32) -> Vec<u8> {
-        let pkt = ClientPacket::AuthRequest(mmo_schema::client::AuthRequestPacket {
+        let pkt = ClientPacket::AuthRequest(shardspan_schema::client::AuthRequestPacket {
             token: token.to_string(),
             client_version,
         });
@@ -636,7 +636,7 @@ impl WasmClientWorld {
         sy: f32,
         sz: f32,
     ) -> Vec<u8> {
-        let pkt = ClientPacket::PlaceObject(mmo_schema::client::PlaceObjectPacket {
+        let pkt = ClientPacket::PlaceObject(shardspan_schema::client::PlaceObjectPacket {
             prefab_id,
             pos: Vec3::new(x, y, z),
             rot: (qx, qy, qz, qw),
@@ -648,7 +648,7 @@ impl WasmClientWorld {
 
     /// Encodes a client `InteractObjectPacket` for transmission over reliable stream.
     pub fn encode_interact_object(&self, object_id: u64, action_type: u32) -> Vec<u8> {
-        let pkt = ClientPacket::InteractObject(mmo_schema::client::InteractObjectPacket {
+        let pkt = ClientPacket::InteractObject(shardspan_schema::client::InteractObjectPacket {
             object_id,
             action_type,
         });
@@ -657,7 +657,7 @@ impl WasmClientWorld {
 
     /// Encodes a client `WorldObjectResyncPacket` requesting full object state resynchronization.
     pub fn encode_world_object_resync(&self, object_id: u64) -> Vec<u8> {
-        let pkt = ClientPacket::WorldObjectResync(mmo_schema::client::WorldObjectResyncPacket {
+        let pkt = ClientPacket::WorldObjectResync(shardspan_schema::client::WorldObjectResyncPacket {
             object_id,
         });
         pkt.encode()
@@ -719,7 +719,7 @@ impl WasmClientWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_schema::client::{
+    use shardspan_schema::client::{
         delta_flags, EntityDeltaBatchPacket, EntityDeltaState, EntityDespawnPacket,
     };
     #[cfg(not(target_arch = "wasm32"))]
@@ -735,7 +735,7 @@ mod tests {
 
         // Ingest state packet for mob
         let mob_guid = (2u64 << 48) | 200;
-        let state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: mob_guid,
             position: Vec3 {
                 x: 10.0,
@@ -826,7 +826,7 @@ mod tests {
 
     #[test]
     fn test_wasm_client_world_auth_response_and_interaction_result() {
-        use mmo_schema::client::{AuthResponsePacket, InteractionResultPacket};
+        use shardspan_schema::client::{AuthResponsePacket, InteractionResultPacket};
 
         let mut world = WasmClientWorld::new();
         assert_eq!(world.session_id(), 0);
@@ -883,7 +883,7 @@ mod tests {
 
     #[test]
     fn test_wasm_client_world_world_objects_lifecycle() {
-        use mmo_schema::client::{
+        use shardspan_schema::client::{
             WorldObjectDeltaPacket, WorldObjectDespawnPacket, WorldObjectSpawnPacket,
         };
 
@@ -958,7 +958,7 @@ mod tests {
 
     #[test]
     fn test_wasm_client_world_auto_ack_and_scalar_attributes() {
-        use mmo_schema::client::ScalarAttributeDelta;
+        use shardspan_schema::client::ScalarAttributeDelta;
 
         let mut world = WasmClientWorld::new();
         world.set_session_id(777);
@@ -1058,13 +1058,13 @@ mod tests {
 
     #[test]
     fn test_client_movement_prediction_and_reconciliation() {
-        use mmo_schema::client::{MovementCorrectionPacket, MovementCorrectionReason};
+        use shardspan_schema::client::{MovementCorrectionPacket, MovementCorrectionReason};
 
         let mut world = WasmClientWorld::new();
         let local_id = 42;
         world.set_local_player_id(local_id);
 
-        let state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: local_id,
             position: Vec3::new(0.0, 0.0, 0.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1119,13 +1119,13 @@ mod tests {
 
     #[test]
     fn test_client_movement_correction_hard_snap() {
-        use mmo_schema::client::{MovementCorrectionPacket, MovementCorrectionReason};
+        use shardspan_schema::client::{MovementCorrectionPacket, MovementCorrectionReason};
 
         let mut world = WasmClientWorld::new();
         let local_id = 42;
         world.set_local_player_id(local_id);
 
-        let state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: local_id,
             position: Vec3::new(0.0, 0.0, 0.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1167,7 +1167,7 @@ mod tests {
         let guid_1 = (0xDEAD_BEEFu64 << 32) | 0xCAFE_BABEu64;
         let guid_2 = (0x1234_5678u64 << 32) | 0x8765_4321u64;
 
-        let state_1 = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let state_1 = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: guid_1,
             position: Vec3::new(1.0, 2.0, 3.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1178,7 +1178,7 @@ mod tests {
             state_flags: 0,
             timestamp: 0,
         });
-        let state_2 = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let state_2 = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: guid_2,
             position: Vec3::new(4.0, 5.0, 6.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1229,7 +1229,7 @@ mod tests {
         );
 
         // Subsequent valid packet should process cleanly without being blocked
-        let valid_state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let valid_state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: 12345,
             position: Vec3::new(10.0, 20.0, 30.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1250,7 +1250,7 @@ mod tests {
         let local_id = 999;
         world.set_local_player_id(local_id);
 
-        let init_state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let init_state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: local_id,
             position: Vec3::new(0.0, 0.0, 0.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1326,7 +1326,7 @@ mod tests {
         let remote_id = (1u64 << 48) | 700;
 
         // EntityState arrives before any EntityDeltaBatch, carrying a Unix epoch ms timestamp
-        let init_state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let init_state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: remote_id,
             position: Vec3::new(0.0, 0.0, 0.0),
             velocity: Vec3::new(20.0, 0.0, 0.0),
@@ -1405,7 +1405,7 @@ mod tests {
         let local_id = (1u64 << 48) | 888;
         world.set_local_player_id(local_id);
 
-        let init_state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let init_state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: local_id,
             position: Vec3::new(0.0, 0.0, 0.0),
             velocity: Vec3::new(0.0, 0.0, 0.0),
@@ -1560,7 +1560,7 @@ mod tests {
             let mut world = WasmClientWorld::new();
             let res = world.process_packet(&corrupted);
 
-            let valid_packet = ClientPacket::Pong(mmo_schema::client::PongPacket {
+            let valid_packet = ClientPacket::Pong(shardspan_schema::client::PongPacket {
                 client_timestamp: client_ts,
                 server_timestamp: server_ts,
             });

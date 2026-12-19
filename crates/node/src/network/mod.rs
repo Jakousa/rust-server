@@ -11,12 +11,12 @@ pub use migration::*;
 pub use service::*;
 
 pub use crate::sim::{ContainerTransferNotification, TickSimulation};
-pub use mmo_core::guid::Guid;
-pub use mmo_core::{BoundingBox3D, EntityStore, Event, Octree};
-pub use mmo_schema::cluster::gateway_service_client::GatewayServiceClient;
-pub use mmo_schema::cluster::node_service_client::NodeServiceClient;
-pub use mmo_schema::cluster::node_service_server::{NodeService, NodeServiceServer};
-pub use mmo_schema::cluster::*;
+pub use shardspan_core::guid::Guid;
+pub use shardspan_core::{BoundingBox3D, EntityStore, Event, Octree};
+pub use shardspan_schema::cluster::gateway_service_client::GatewayServiceClient;
+pub use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+pub use shardspan_schema::cluster::node_service_server::{NodeService, NodeServiceServer};
+pub use shardspan_schema::cluster::*;
 pub use std::collections::HashMap;
 pub use std::sync::Arc;
 
@@ -57,7 +57,7 @@ impl std::error::Error for NetworkError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
     use tokio::sync::RwLock;
@@ -77,7 +77,7 @@ mod tests {
 
     async fn make_service_with_coordinator(
         sim: Arc<RwLock<TickSimulation>>,
-        coord: Arc<mmo_storage::TransactionCoordinator>,
+        coord: Arc<shardspan_storage::TransactionCoordinator>,
     ) -> NodeServiceImpl {
         let (input_tx, ghost_store) = {
             let guard = sim.read().await;
@@ -798,15 +798,15 @@ mod tests {
         });
 
         // 2. Gateway Service
-        let gw_router = Arc::new(mmo_gateway::router::SessionRouter::new());
-        let gw_service = mmo_gateway::server::GatewayServiceImpl::new(Arc::clone(&gw_router));
+        let gw_router = Arc::new(shardspan_gateway::router::SessionRouter::new());
+        let gw_service = shardspan_gateway::server::GatewayServiceImpl::new(Arc::clone(&gw_router));
         let gw_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let gw_addr = gw_listener.local_addr().unwrap();
 
         tokio::spawn(async move {
             Server::builder()
                 .add_service(
-                    mmo_schema::cluster::gateway_service_server::GatewayServiceServer::new(
+                    shardspan_schema::cluster::gateway_service_server::GatewayServiceServer::new(
                         gw_service,
                     ),
                 )
@@ -1010,11 +1010,11 @@ mod tests {
             let mut s = sim.write().await;
             s.spawn_entity(target_guid, (10.0, 0.0, 0.0));
 
-            let mut q = mmo_core::ActionQueue::new();
-            let action = mmo_core::TimedAction::new(
+            let mut q = shardspan_core::ActionQueue::new();
+            let action = shardspan_core::TimedAction::new(
                 1,
                 2.0,
-                mmo_core::ActionInterruptFlags {
+                shardspan_core::ActionInterruptFlags {
                     cancel_on_damage: true,
                     cancel_on_movement: false,
                     cancel_on_stun: true,
@@ -1025,13 +1025,13 @@ mod tests {
             q.start_action(
                 target_guid,
                 action,
-                mmo_core::QueuePolicy::Replace,
+                shardspan_core::QueuePolicy::Replace,
                 &mut s.event_queue,
             )
             .unwrap();
 
             let ent = s.entity_store.get_mut_by_guid(target_guid).unwrap();
-            let mut attrs = mmo_core::AttributeSet::new();
+            let mut attrs = shardspan_core::AttributeSet::new();
             attrs.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
             ent.add_component(attrs);
             ent.add_component(q);
@@ -1071,7 +1071,7 @@ mod tests {
         // Verify action queue interrupted
         let s = sim.read().await;
         let ent = s.entity_store.get_by_guid(target_guid).unwrap();
-        let q = ent.get_component::<mmo_core::ActionQueue>().unwrap();
+        let q = ent.get_component::<shardspan_core::ActionQueue>().unwrap();
         assert!(q.current().is_none());
     }
 
@@ -1086,7 +1086,7 @@ mod tests {
             let mut s = sim.write().await;
             s.spawn_entity(target_guid, (50.0, 0.0, 0.0));
             let ent = s.entity_store.get_mut_by_guid(target_guid).unwrap();
-            let mut attrs = mmo_core::AttributeSet::new();
+            let mut attrs = shardspan_core::AttributeSet::new();
             attrs.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
             ent.add_component(attrs);
         }
@@ -1133,7 +1133,7 @@ mod tests {
             let mut s = sim.write().await;
             s.spawn_entity(target_guid, (10.0, 0.0, 0.0));
             let ent = s.entity_store.get_mut_by_guid(target_guid).unwrap();
-            let mut attrs = mmo_core::AttributeSet::new();
+            let mut attrs = shardspan_core::AttributeSet::new();
             attrs.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
             ent.add_component(attrs);
         }
@@ -1182,14 +1182,14 @@ mod tests {
             let mut s = sim.write().await;
             s.spawn_entity(dead_guid, (5.0, 0.0, 0.0));
             let ent_dead = s.entity_store.get_mut_by_guid(dead_guid).unwrap();
-            let mut dead_attrs = mmo_core::AttributeSet::new();
+            let mut dead_attrs = shardspan_core::AttributeSet::new();
             dead_attrs.add_attribute("health", 0.0, 0.0, 100.0, 0.0);
             ent_dead.add_component(dead_attrs);
-            ent_dead.state_flags |= mmo_core::entity::state_flags::INCAPACITATED;
+            ent_dead.state_flags |= shardspan_core::entity::state_flags::INCAPACITATED;
 
             s.spawn_entity(migrating_guid, (6.0, 0.0, 0.0));
             let ent_mig = s.entity_store.get_mut_by_guid(migrating_guid).unwrap();
-            let mut mig_attrs = mmo_core::AttributeSet::new();
+            let mut mig_attrs = shardspan_core::AttributeSet::new();
             mig_attrs.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
             ent_mig.add_component(mig_attrs);
             assert!(s.acquire_migration_lease(migrating_guid));
@@ -1267,7 +1267,7 @@ mod tests {
         {
             let mut s = sim.write().await;
             s.spawn_entity(t1, (2.0, 0.0, 0.0));
-            let mut a1 = mmo_core::AttributeSet::new();
+            let mut a1 = shardspan_core::AttributeSet::new();
             a1.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
             s.entity_store
                 .get_mut_by_guid(t1)
@@ -1275,7 +1275,7 @@ mod tests {
                 .add_component(a1);
 
             s.spawn_entity(t2, (3.0, 0.0, 0.0));
-            let mut a2 = mmo_core::AttributeSet::new();
+            let mut a2 = shardspan_core::AttributeSet::new();
             a2.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
             s.entity_store
                 .get_mut_by_guid(t2)
@@ -1316,10 +1316,10 @@ mod tests {
     async fn test_node_service_container_transfer_reserve_commit_and_mpsc_notification() {
         let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
         let sim = TickSimulation::new(1, bounds).into_shared();
-        let db = mmo_storage::Database::connect_memory().await.unwrap();
+        let db = shardspan_storage::Database::connect_memory().await.unwrap();
 
-        let container_repo = mmo_storage::ContainerRepository::new(db.clone());
-        let c1 = mmo_storage::ContainerRecord {
+        let container_repo = shardspan_storage::ContainerRepository::new(db.clone());
+        let c1 = shardspan_storage::ContainerRecord {
             container_id: 8001,
             owner_type: "character".to_string(),
             owner_id: "2001".to_string(),
@@ -1330,7 +1330,7 @@ mod tests {
             created_at: 1000,
             updated_at: 1000,
         };
-        let c2 = mmo_storage::ContainerRecord {
+        let c2 = shardspan_storage::ContainerRecord {
             container_id: 8002,
             owner_type: "character".to_string(),
             owner_id: "2002".to_string(),
@@ -1344,8 +1344,8 @@ mod tests {
         container_repo.create_container(&c1).await.unwrap();
         container_repo.create_container(&c2).await.unwrap();
 
-        let char_repo = mmo_storage::CharacterRepository::new(db.clone());
-        let item = mmo_storage::ItemRecord {
+        let char_repo = shardspan_storage::CharacterRepository::new(db.clone());
+        let item = shardspan_storage::ItemRecord {
             item_instance_id: "xnode_item_1".to_string(),
             character_guid: 2001,
             container_id: 8001,
@@ -1359,7 +1359,7 @@ mod tests {
         };
         char_repo.add_item(&item).await.unwrap();
 
-        let coord = Arc::new(mmo_storage::TransactionCoordinator::new(db));
+        let coord = Arc::new(shardspan_storage::TransactionCoordinator::new(db));
         let service = make_service_with_coordinator(Arc::clone(&sim), coord).await;
 
         // 1. Reserve source slot
@@ -1426,10 +1426,10 @@ mod tests {
     async fn test_node_service_container_transfer_abort_and_mpsc_notification() {
         let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
         let sim = TickSimulation::new(1, bounds).into_shared();
-        let db = mmo_storage::Database::connect_memory().await.unwrap();
+        let db = shardspan_storage::Database::connect_memory().await.unwrap();
 
-        let container_repo = mmo_storage::ContainerRepository::new(db.clone());
-        let c1 = mmo_storage::ContainerRecord {
+        let container_repo = shardspan_storage::ContainerRepository::new(db.clone());
+        let c1 = shardspan_storage::ContainerRecord {
             container_id: 8101,
             owner_type: "character".to_string(),
             owner_id: "2001".to_string(),
@@ -1442,7 +1442,7 @@ mod tests {
         };
         container_repo.create_container(&c1).await.unwrap();
 
-        let coord = Arc::new(mmo_storage::TransactionCoordinator::new(db));
+        let coord = Arc::new(shardspan_storage::TransactionCoordinator::new(db));
         let service = make_service_with_coordinator(Arc::clone(&sim), coord).await;
 
         // Reserve slot
@@ -1493,10 +1493,10 @@ mod tests {
         let service = make_service(Arc::clone(&sim)).await;
 
         let move_pkt =
-            mmo_schema::client::ClientPacket::Movement(mmo_schema::client::MovementPacket {
+            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
                 entity_id: guid.raw(),
-                position: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
-                velocity: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                position: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 yaw: 0.0,
                 pitch: 0.0,
                 timestamp: 100,
@@ -1550,11 +1550,11 @@ mod tests {
 
         // Invalid placement with NaN coordinate
         let place_pkt =
-            mmo_schema::client::ClientPacket::PlaceObject(mmo_schema::client::PlaceObjectPacket {
+            shardspan_schema::client::ClientPacket::PlaceObject(shardspan_schema::client::PlaceObjectPacket {
                 prefab_id: 1,
-                pos: mmo_schema::client::Vec3::new(f32::NAN, 0.0, 0.0),
+                pos: shardspan_schema::client::Vec3::new(f32::NAN, 0.0, 0.0),
                 rot: (0.0, 0.0, 0.0, 1.0),
-                scale: mmo_schema::client::Vec3::new(1.0, 1.0, 1.0),
+                scale: shardspan_schema::client::Vec3::new(1.0, 1.0, 1.0),
                 properties: std::collections::HashMap::new(),
             });
 
@@ -1583,24 +1583,24 @@ mod tests {
         {
             let mut s = sim.write().await;
             s.spawn_entity(player, (0.0, 0.0, 0.0));
-            let obj = mmo_core::world::WorldObject::new(
+            let obj = shardspan_core::world::WorldObject::new(
                 obj_guid,
                 1,
-                mmo_core::world::Transform3D::new(
+                shardspan_core::world::Transform3D::new(
                     (5.0, 0.0, 0.0),
                     (0.0, 0.0, 0.0, 1.0),
                     (1.0, 1.0, 1.0),
                 ),
                 BoundingBox3D::new((4.0, -1.0, -1.0), (6.0, 1.0, 1.0)),
-                mmo_core::container::ContainerOwner::Character(10),
+                shardspan_core::container::ContainerOwner::Character(10),
             );
             s.insert_world_object(obj);
         }
 
         let service = make_service(Arc::clone(&sim)).await;
 
-        let resync_pkt = mmo_schema::client::ClientPacket::WorldObjectResync(
-            mmo_schema::client::WorldObjectResyncPacket {
+        let resync_pkt = shardspan_schema::client::ClientPacket::WorldObjectResync(
+            shardspan_schema::client::WorldObjectResyncPacket {
                 object_id: obj_guid.raw(),
             },
         );
@@ -1627,7 +1627,7 @@ mod tests {
         assert_eq!(job.player_guid, player);
         assert!(matches!(
             job.packets[0],
-            mmo_schema::client::ClientPacket::WorldObjectSpawn(_)
+            shardspan_schema::client::ClientPacket::WorldObjectSpawn(_)
         ));
     }
 
@@ -1638,14 +1638,14 @@ mod tests {
         let player = Guid::new(EntityType::Player, 1, 70);
 
         struct TestModuleHandler;
-        impl mmo_core::ModularPacketHandler for TestModuleHandler {
+        impl shardspan_core::ModularPacketHandler for TestModuleHandler {
             fn handle(
                 &self,
                 _entity_guid: Guid,
                 sub_opcode: u16,
                 payload: &[u8],
                 _entities: &mut EntityStore,
-            ) -> Result<Option<Vec<u8>>, mmo_core::PacketHandlerError> {
+            ) -> Result<Option<Vec<u8>>, shardspan_core::PacketHandlerError> {
                 assert_eq!(sub_opcode, 1);
                 assert_eq!(payload, b"ping");
                 Ok(Some(b"pong".to_vec()))
@@ -1662,10 +1662,10 @@ mod tests {
 
         // 1. Spoofed source_guid rejected
         let spoofed_pkt =
-            mmo_schema::client::ClientPacket::Interaction(mmo_schema::client::InteractionPacket {
+            shardspan_schema::client::ClientPacket::Interaction(shardspan_schema::client::InteractionPacket {
                 source_guid: 9999, // mismatch with player
                 target_guid: 0,
-                interaction_type: mmo_schema::client::InteractionType::Custom(1),
+                interaction_type: shardspan_schema::client::InteractionType::Custom(1),
                 action_id: 0x00A0_0001,
                 payload: bytes::Bytes::from_static(b"ping"),
             });
@@ -1686,10 +1686,10 @@ mod tests {
 
         // 2. Valid interaction dispatched to module
         let valid_pkt =
-            mmo_schema::client::ClientPacket::Interaction(mmo_schema::client::InteractionPacket {
+            shardspan_schema::client::ClientPacket::Interaction(shardspan_schema::client::InteractionPacket {
                 source_guid: player.raw(),
                 target_guid: 0,
-                interaction_type: mmo_schema::client::InteractionType::Custom(1),
+                interaction_type: shardspan_schema::client::InteractionType::Custom(1),
                 action_id: 0x00A0_0001,
                 payload: bytes::Bytes::from_static(b"ping"),
             });
@@ -1711,7 +1711,7 @@ mod tests {
         s.drain_client_inputs();
         assert_eq!(s.pending_broadcast_jobs.len(), 1);
         let job = &s.pending_broadcast_jobs[0];
-        if let mmo_schema::client::ClientPacket::InteractionResult(ref res) = job.packets[0] {
+        if let shardspan_schema::client::ClientPacket::InteractionResult(ref res) = job.packets[0] {
             assert_eq!(res.payload, b"pong");
             assert!(res.success);
         } else {
@@ -1732,7 +1732,7 @@ mod tests {
         {
             let mut s = sim.write().await;
             s.hooks.register_fn(move |event, _ctx| {
-                if let mmo_core::Event::OnSpawn { entity, .. } = event {
+                if let shardspan_core::Event::OnSpawn { entity, .. } = event {
                     if *entity == new_player {
                         counter_clone.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     }
@@ -1744,10 +1744,10 @@ mod tests {
 
         // 1. Unknown non-player entity is rejected
         let move_pkt =
-            mmo_schema::client::ClientPacket::Movement(mmo_schema::client::MovementPacket {
+            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
                 entity_id: non_player.raw(),
-                position: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
-                velocity: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                position: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 yaw: 0.0,
                 pitch: 0.0,
                 sequence: 1,
@@ -1769,10 +1769,10 @@ mod tests {
 
         // 2. Newly arriving Player entity is auto-hydrated
         let player_move_pkt =
-            mmo_schema::client::ClientPacket::Movement(mmo_schema::client::MovementPacket {
+            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
                 entity_id: new_player.raw(),
-                position: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
-                velocity: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                position: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 yaw: 0.0,
                 pitch: 0.0,
                 sequence: 1,
@@ -1812,10 +1812,10 @@ mod tests {
 
         // 1. Initial hydration succeeds
         let move_pkt =
-            mmo_schema::client::ClientPacket::Movement(mmo_schema::client::MovementPacket {
+            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
                 entity_id: player.raw(),
-                position: mmo_schema::client::Vec3::new(10.0, 0.0, 10.0),
-                velocity: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                position: shardspan_schema::client::Vec3::new(10.0, 0.0, 10.0),
+                velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 yaw: 0.0,
                 pitch: 0.0,
                 sequence: 1,
@@ -1845,10 +1845,10 @@ mod tests {
 
         // 3. Late in-flight movement packet arrives from the old session
         let late_move_pkt =
-            mmo_schema::client::ClientPacket::Movement(mmo_schema::client::MovementPacket {
+            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
                 entity_id: player.raw(),
-                position: mmo_schema::client::Vec3::new(10.5, 0.0, 10.0),
-                velocity: mmo_schema::client::Vec3::new(0.0, 0.0, 0.0),
+                position: shardspan_schema::client::Vec3::new(10.5, 0.0, 10.0),
+                velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 yaw: 0.0,
                 pitch: 0.0,
                 sequence: 2,

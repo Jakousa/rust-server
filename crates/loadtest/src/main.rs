@@ -1,16 +1,16 @@
 //! MMO Bot Load Test CLI Runner.
 
 use clap::Parser;
-use mmo_loadtest::scenario::ScenarioRunner;
-use mmo_loadtest::swarm::{SwarmConfig, SwarmManager};
-use mmo_loadtest::trajectory::{BehaviorProfile, WorldBounds};
-use mmo_schema::client::Vec3;
+use shardspan_loadtest::scenario::ScenarioRunner;
+use shardspan_loadtest::swarm::{SwarmConfig, SwarmManager};
+use shardspan_loadtest::trajectory::{BehaviorProfile, WorldBounds};
+use shardspan_schema::client::Vec3;
 use std::path::PathBuf;
 use std::time::Duration;
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "mmo-loadtest",
+    name = "shardspan-loadtest",
     about = "Headless Bot Swarm Load Tester for Distributed MMO Engine"
 )]
 struct Cli {

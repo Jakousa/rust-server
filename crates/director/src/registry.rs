@@ -6,8 +6,8 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use mmo_core::BoundingBox3D;
-use mmo_schema::cluster::HeartbeatRequest;
+use shardspan_core::BoundingBox3D;
+use shardspan_schema::cluster::HeartbeatRequest;
 
 /// Metadata and state for a registered simulation node.
 #[derive(Debug, Clone)]
@@ -330,7 +330,7 @@ mod tests {
             memory_bytes: 1024 * 1024 * 128,
             timestamp: 123456789,
             tick_duration_ms: 15.0,
-            entity_centroid: Some(mmo_schema::cluster::Vector3 {
+            entity_centroid: Some(shardspan_schema::cluster::Vector3 {
                 x: 5.0,
                 y: 10.0,
                 z: 15.0,
@@ -375,7 +375,7 @@ mod tests {
             memory_bytes: 1024,
             timestamp: 100,
             tick_duration_ms: 12.0,
-            entity_centroid: Some(mmo_schema::cluster::Vector3 {
+            entity_centroid: Some(shardspan_schema::cluster::Vector3 {
                 x: 10.0,
                 y: 20.0,
                 z: 30.0,
@@ -396,7 +396,7 @@ mod tests {
             memory_bytes: 2048,
             timestamp: 200,
             tick_duration_ms: f32::INFINITY,
-            entity_centroid: Some(mmo_schema::cluster::Vector3 {
+            entity_centroid: Some(shardspan_schema::cluster::Vector3 {
                 x: f32::NAN,
                 y: 20.0,
                 z: 30.0,
