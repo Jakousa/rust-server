@@ -50,7 +50,7 @@ flowchart TD
 
 ## 2. Authoritative Simulation Loop (20 Hz)
 
-Each simulation node executes a fixed 50ms tick ($20\text{ Hz}$) driven by a monotonic high-resolution clock:
+Each simulation node executes a fixed 50ms tick (`20 Hz`) driven by a monotonic high-resolution clock:
 
 ```mermaid
 sequenceDiagram
@@ -77,7 +77,7 @@ sequenceDiagram
 ```
 
 ### Tick Overrun Protection
-If a tick's execution time exceeds $50\text{ms}$ due to temporary computational bursts, the tick accumulator is strictly clamped to a maximum of $150\text{ms}$ (3 ticks) to eliminate the "spiral of death" CPU starvation cycle.
+If a tick's execution time exceeds `50ms` due to temporary computational bursts, the tick accumulator is strictly clamped to a maximum of `150ms` (3 ticks) to eliminate the "spiral of death" CPU starvation cycle.
 
 ---
 
@@ -125,8 +125,8 @@ The network protocol operates across four transport mechanisms sharing the same 
 ### Bit-Packing & Quantization
 To minimize network egress bandwidth:
 - **LEB128 Varints**: Entity IDs and field masks encoded with 7-bit variable-length chunks.
-- **Fixed-Point Coordinates**: Delta positions quantized to $1/128\text{m}$ resolution ($\approx 7.8\text{mm}$ error).
-- **8-Bit Angles**: Yaw ($\approx 1.41^\circ$) and Pitch quantized into single bytes.
+- **Fixed-Point Coordinates**: Delta positions quantized to `1/128 m` resolution (`≈ 7.8 mm` error).
+- **8-Bit Angles**: Yaw (`≈ 1.41°`) and Pitch quantized into single bytes.
 - **Baseline Acknowledgement Protocol**: The server tracks per-client baseline ticks. Unchanged fields are suppressed via bitmasks, achieving **88.05% bandwidth reduction**.
 
 ---
@@ -181,9 +181,9 @@ Both games are packaged in the unified `mmo-server` [`Dockerfile`](Dockerfile) (
 flowchart LR
     subgraph NS_V["Namespace: mmo-village (k8s/overlays/game-village)"]
         V_WEB["mmo-web\n(GAME_MODE=village / ?game=village)"]
-        V_GW["shardspan-gateway"]
-        V_DIR["shardspan-director"]
-        V_NODE["shardspan-node StatefulSet\n(exec shardspan-village-node)"]
+        V_GW["mmo-gateway\n(shardspan-gateway)"]
+        V_DIR["mmo-director\n(shardspan-director)"]
+        V_NODE["mmo-node StatefulSet\n(exec shardspan-village-node)"]
         V_PG[("postgres\n(mmo-village)")]
         V_WEB <--> V_GW
         V_GW <--> V_NODE
@@ -193,9 +193,9 @@ flowchart LR
 
     subgraph NS_A["Namespace: mmo-asteroid (k8s/overlays/game-asteroid)"]
         A_WEB["mmo-web\n(GAME_MODE=asteroid / ?game=asteroid)"]
-        A_GW["shardspan-gateway"]
-        A_DIR["shardspan-director"]
-        A_NODE["shardspan-node StatefulSet\n(exec shardspan-asteroid-node)"]
+        A_GW["mmo-gateway\n(shardspan-gateway)"]
+        A_DIR["mmo-director\n(shardspan-director)"]
+        A_NODE["mmo-node StatefulSet\n(exec shardspan-asteroid-node)"]
         A_PG[("postgres\n(mmo-asteroid)")]
         A_WEB <--> A_GW
         A_GW <--> A_NODE
@@ -217,6 +217,6 @@ The storage tier separates high-frequency simulation state updates from relation
 
 ## 8. Deployment & Operational Guides
 
-- Local Docker Compose, native dev, and `k3d` dual-game overlays: [`README.md`](README.md#quickstart--local-development)
+- Local Docker Compose ([`Quickstart`](README.md#quickstart)), native dev, and `k3d` dual-game overlays ([`Quickstart & Local Development`](README.md#quickstart--local-development))
 - Cloud PoC VM & Flux v2 GitOps: [`docs/CLOUD_POC_DEPLOYMENT.md`](docs/CLOUD_POC_DEPLOYMENT.md)
 - `0x4D4D` wire protocol & external client SDK: [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md)

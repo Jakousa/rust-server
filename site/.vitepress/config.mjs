@@ -52,7 +52,7 @@ export default defineConfig({
     siteTitle: 'Shardspan',
     nav: [
       { text: 'Platform', link: '/#platform' },
-      { text: 'Dual-Game Proof', link: '/#dual-game-proof' },
+      { text: 'Dual-Game Showcase', link: '/#dual-game-proof' },
       { text: 'Benchmarks', link: '/benchmarks/' },
       { text: 'Developer Docs', link: '/docs/' },
       { text: 'API Reference', link: '/api/index.html', target: '_self' }
@@ -83,7 +83,7 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/Jakousa/shardspan' }
     ],
     footer: {
-      message: 'Open source under the MIT License. Built for studios, CTOs, and systems engineers.',
+      message: 'Open source under the MIT License.',
       copyright: 'Copyright © 2026 Jakousa / Shardspan'
     }
   }

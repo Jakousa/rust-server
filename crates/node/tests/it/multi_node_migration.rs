@@ -34,6 +34,7 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
     let recipient_sim = cluster.node_sim(2);
     let donor_addr = cluster.node_addr(1).to_string();
     let recipient_addr = cluster.node_addr(2).to_string();
+
     // Register client session on Gateway routed to Node 1
     let session_id = 1001;
     let player_guid = Guid::new(EntityType::Player, 1, 42);

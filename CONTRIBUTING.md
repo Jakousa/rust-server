@@ -50,7 +50,7 @@ All non-trivial architectural enhancements and new features follow the 5-stage O
 
 ## 3. Local Development & Quality Gates
 
-See [README.md](README.md#quickstart--local-development) for Docker Compose, native local dev (`./scripts/dev-local.sh`), and `k3d` cluster commands (`./scripts/cluster.sh`).
+See [README.md](README.md#quickstart) for Docker Compose and [Local Development](README.md#quickstart--local-development) for native local dev (`./scripts/dev-local.sh`) and `k3d` cluster commands (`./scripts/cluster.sh`).
 
 Before opening a pull request, run the path-aware quality gate script (see [`.agents/skills/quality-gates/SKILL.md`](.agents/skills/quality-gates/SKILL.md)):
 
