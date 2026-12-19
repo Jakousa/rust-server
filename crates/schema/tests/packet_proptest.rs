@@ -1,10 +1,10 @@
 use bytes::{Bytes, BytesMut};
+use proptest::prelude::*;
 use shardspan_schema::client::{
     AuthRequestPacket, AuthResponsePacket, ClientPacket, InteractionPacket, InteractionType,
     LagCompensationPayload, MovementCorrectionPacket, MovementCorrectionReason, MovementPacket,
     Vec3,
 };
-use proptest::prelude::*;
 
 prop_compose! {
     fn arb_vec3()(
@@ -158,8 +158,9 @@ fn arb_any_client_packet() -> impl Strategy<Value = ClientPacket> {
         arb_auth_response_packet().prop_map(ClientPacket::AuthResponse),
         arb_social_message_packet().prop_map(ClientPacket::SocialMessage),
         arb_market_buy_packet().prop_map(ClientPacket::MarketBuyRequest),
-        any::<u64>()
-            .prop_map(|ts| ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: ts })),
+        any::<u64>().prop_map(
+            |ts| ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: ts })
+        ),
         (any::<u64>(), any::<u64>()).prop_map(|(c, s)| ClientPacket::Pong(
             shardspan_schema::client::PongPacket {
                 client_timestamp: c,

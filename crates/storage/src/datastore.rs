@@ -10,8 +10,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use arc_swap::ArcSwap;
-use shardspan_core::{DynamicProperties, Entity, PropertyValue};
 use serde::{Deserialize, Serialize};
+use shardspan_core::{DynamicProperties, Entity, PropertyValue};
 
 /// An ingested schemaless static asset document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

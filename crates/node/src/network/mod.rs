@@ -1492,8 +1492,8 @@ mod tests {
 
         let service = make_service(Arc::clone(&sim)).await;
 
-        let move_pkt =
-            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
+        let move_pkt = shardspan_schema::client::ClientPacket::Movement(
+            shardspan_schema::client::MovementPacket {
                 entity_id: guid.raw(),
                 position: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
@@ -1501,7 +1501,8 @@ mod tests {
                 pitch: 0.0,
                 timestamp: 100,
                 sequence: 1,
-            });
+            },
+        );
 
         // Stale epoch 1 (less than authoritative epoch 2)
         let resp_stale = service
@@ -1549,14 +1550,15 @@ mod tests {
         let service = make_service(Arc::clone(&sim)).await;
 
         // Invalid placement with NaN coordinate
-        let place_pkt =
-            shardspan_schema::client::ClientPacket::PlaceObject(shardspan_schema::client::PlaceObjectPacket {
+        let place_pkt = shardspan_schema::client::ClientPacket::PlaceObject(
+            shardspan_schema::client::PlaceObjectPacket {
                 prefab_id: 1,
                 pos: shardspan_schema::client::Vec3::new(f32::NAN, 0.0, 0.0),
                 rot: (0.0, 0.0, 0.0, 1.0),
                 scale: shardspan_schema::client::Vec3::new(1.0, 1.0, 1.0),
                 properties: std::collections::HashMap::new(),
-            });
+            },
+        );
 
         let resp = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
@@ -1661,14 +1663,15 @@ mod tests {
         let service = make_service(Arc::clone(&sim)).await;
 
         // 1. Spoofed source_guid rejected
-        let spoofed_pkt =
-            shardspan_schema::client::ClientPacket::Interaction(shardspan_schema::client::InteractionPacket {
+        let spoofed_pkt = shardspan_schema::client::ClientPacket::Interaction(
+            shardspan_schema::client::InteractionPacket {
                 source_guid: 9999, // mismatch with player
                 target_guid: 0,
                 interaction_type: shardspan_schema::client::InteractionType::Custom(1),
                 action_id: 0x00A0_0001,
                 payload: bytes::Bytes::from_static(b"ping"),
-            });
+            },
+        );
 
         let resp_spoofed = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
@@ -1685,14 +1688,15 @@ mod tests {
         assert!(sim.read().await.pending_broadcast_jobs.is_empty());
 
         // 2. Valid interaction dispatched to module
-        let valid_pkt =
-            shardspan_schema::client::ClientPacket::Interaction(shardspan_schema::client::InteractionPacket {
+        let valid_pkt = shardspan_schema::client::ClientPacket::Interaction(
+            shardspan_schema::client::InteractionPacket {
                 source_guid: player.raw(),
                 target_guid: 0,
                 interaction_type: shardspan_schema::client::InteractionType::Custom(1),
                 action_id: 0x00A0_0001,
                 payload: bytes::Bytes::from_static(b"ping"),
-            });
+            },
+        );
 
         let resp_valid = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
@@ -1743,8 +1747,8 @@ mod tests {
         let service = make_service(Arc::clone(&sim)).await;
 
         // 1. Unknown non-player entity is rejected
-        let move_pkt =
-            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
+        let move_pkt = shardspan_schema::client::ClientPacket::Movement(
+            shardspan_schema::client::MovementPacket {
                 entity_id: non_player.raw(),
                 position: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
@@ -1752,7 +1756,8 @@ mod tests {
                 pitch: 0.0,
                 sequence: 1,
                 timestamp: 100,
-            });
+            },
+        );
         let resp_non_player = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
                 session_id: 2,
@@ -1768,8 +1773,8 @@ mod tests {
         assert!(!sim.read().await.entity_store.contains_guid(non_player));
 
         // 2. Newly arriving Player entity is auto-hydrated
-        let player_move_pkt =
-            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
+        let player_move_pkt = shardspan_schema::client::ClientPacket::Movement(
+            shardspan_schema::client::MovementPacket {
                 entity_id: new_player.raw(),
                 position: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
                 velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
@@ -1777,7 +1782,8 @@ mod tests {
                 pitch: 0.0,
                 sequence: 1,
                 timestamp: 100,
-            });
+            },
+        );
         let resp_player = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
                 session_id: 3,
@@ -1811,8 +1817,8 @@ mod tests {
         let service = make_service(Arc::clone(&sim)).await;
 
         // 1. Initial hydration succeeds
-        let move_pkt =
-            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
+        let move_pkt = shardspan_schema::client::ClientPacket::Movement(
+            shardspan_schema::client::MovementPacket {
                 entity_id: player.raw(),
                 position: shardspan_schema::client::Vec3::new(10.0, 0.0, 10.0),
                 velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
@@ -1820,7 +1826,8 @@ mod tests {
                 pitch: 0.0,
                 sequence: 1,
                 timestamp: 100,
-            });
+            },
+        );
         let resp = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
                 session_id: 10,
@@ -1844,8 +1851,8 @@ mod tests {
         }
 
         // 3. Late in-flight movement packet arrives from the old session
-        let late_move_pkt =
-            shardspan_schema::client::ClientPacket::Movement(shardspan_schema::client::MovementPacket {
+        let late_move_pkt = shardspan_schema::client::ClientPacket::Movement(
+            shardspan_schema::client::MovementPacket {
                 entity_id: player.raw(),
                 position: shardspan_schema::client::Vec3::new(10.5, 0.0, 10.0),
                 velocity: shardspan_schema::client::Vec3::new(0.0, 0.0, 0.0),
@@ -1853,7 +1860,8 @@ mod tests {
                 pitch: 0.0,
                 sequence: 2,
                 timestamp: 105,
-            });
+            },
+        );
         let late_resp = service
             .forward_client_packet(tonic::Request::new(ForwardClientPacketRequest {
                 session_id: 10,

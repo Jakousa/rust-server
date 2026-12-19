@@ -580,8 +580,8 @@ impl NodeService for NodeServiceImpl {
         request: tonic::Request<ForwardClientPacketRequest>,
     ) -> Result<tonic::Response<ForwardClientPacketResponse>, tonic::Status> {
         let req = request.into_inner();
-        let max_size =
-            shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE + shardspan_schema::client::HEADER_SIZE;
+        let max_size = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
         if req.packet_data.len() > max_size {
             return Ok(tonic::Response::new(ForwardClientPacketResponse {
                 success: false,

@@ -272,8 +272,8 @@ impl WebTransportServer {
         mut buf: BytesMut,
         permit: tokio::sync::OwnedSemaphorePermit,
     ) -> tokio::task::JoinHandle<()> {
-        const MAX_STREAM_BUFFER: usize =
-            shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE + shardspan_schema::client::HEADER_SIZE;
+        const MAX_STREAM_BUFFER: usize = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
 
         tokio::spawn(async move {
             let _permit = permit;
@@ -287,7 +287,9 @@ impl WebTransportServer {
                                 .increment(1);
 
                             // Unauthenticated / PoC mode: respond to AuthRequest with assigned player Guid
-                            if let shardspan_schema::client::ClientPacket::AuthRequest(_auth_req) = &pkt {
+                            if let shardspan_schema::client::ClientPacket::AuthRequest(_auth_req) =
+                                &pkt
+                            {
                                 if !has_auth {
                                     let resp = crate::server::handle_unauthenticated_auth_request(
                                         session_id,
@@ -356,8 +358,8 @@ impl WebTransportServer {
         cache: Option<Arc<dyn SessionCacheBackend>>,
     ) {
         const MAX_CONCURRENT_BI_STREAMS: usize = 16;
-        const MAX_STREAM_BUFFER: usize =
-            shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE + shardspan_schema::client::HEADER_SIZE;
+        const MAX_STREAM_BUFFER: usize = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
 
         struct TaskAbortGuard(Vec<tokio::task::AbortHandle>);
         impl Drop for TaskAbortGuard {
@@ -467,7 +469,8 @@ impl WebTransportServer {
                             initial_stream = Some((send_stream, recv_stream, buf));
                         }
                         Err((_err, err_resp)) => {
-                            let resp = shardspan_schema::client::ClientPacket::AuthResponse(err_resp);
+                            let resp =
+                                shardspan_schema::client::ClientPacket::AuthResponse(err_resp);
                             let _ = send_stream.write_all(&resp.encode()).await;
                             let _ = send_stream.finish().await;
                             tokio::time::sleep(std::time::Duration::from_millis(15)).await;
@@ -563,7 +566,9 @@ impl WebTransportServer {
         let datagram_ingress_task = tokio::spawn(async move {
             while let Ok(datagram) = conn_datagram_in.receive_datagram().await {
                 let mut buf = BytesMut::from(&datagram[..]);
-                while let Ok(Some(pkt)) = shardspan_schema::client::ClientPacket::decode_frame(&mut buf) {
+                while let Ok(Some(pkt)) =
+                    shardspan_schema::client::ClientPacket::decode_frame(&mut buf)
+                {
                     metrics::counter!("mmo_gateway_packets_received_total", "opcode" => pkt.opcode().as_str())
                         .increment(1);
 

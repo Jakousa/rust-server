@@ -65,11 +65,14 @@ impl ShardspanClient {
                     self.entities.remove(&despawn_id);
                 }
                 for delta in batch.deltas {
-                    let pos = self.entities.entry(delta.entity_id).or_insert(ShardspanVec3 {
-                        x: 0.0,
-                        y: 0.0,
-                        z: 0.0,
-                    });
+                    let pos = self
+                        .entities
+                        .entry(delta.entity_id)
+                        .or_insert(ShardspanVec3 {
+                            x: 0.0,
+                            y: 0.0,
+                            z: 0.0,
+                        });
                     if delta.field_mask & delta_flags::MASK_KEYFRAME != 0 {
                         pos.x = delta.position.0;
                         pos.y = delta.position.1;
@@ -435,11 +438,19 @@ mod tests {
                 ShardspanClientStatus::Ok
             );
             assert_eq!(
-                shardspan_client_process_packet(client, keyframe_batch.as_ptr(), keyframe_batch.len()),
+                shardspan_client_process_packet(
+                    client,
+                    keyframe_batch.as_ptr(),
+                    keyframe_batch.len()
+                ),
                 ShardspanClientStatus::Ok
             );
             assert_eq!(
-                shardspan_client_process_packet(client, partial_batch.as_ptr(), partial_batch.len()),
+                shardspan_client_process_packet(
+                    client,
+                    partial_batch.as_ptr(),
+                    partial_batch.len()
+                ),
                 ShardspanClientStatus::Ok
             );
 

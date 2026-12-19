@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use shardspan_core::{DomainEvent, EntityStore, FuelMeteredExecutor, Guid, ScriptError, ScriptValue};
+use shardspan_core::{
+    DomainEvent, EntityStore, FuelMeteredExecutor, Guid, ScriptError, ScriptValue,
+};
 use wasmtime::{InstancePre, Linker, Module, Store};
 
 use super::engine::WasmScriptEngine;

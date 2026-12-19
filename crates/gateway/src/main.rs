@@ -3,7 +3,9 @@ use shardspan_gateway::{
     GatewayServer, SessionRouter,
 };
 use shardspan_storage::cache::{MemoryCache, RedisCache, SessionCacheBackend};
-use shardspan_storage::{Database, MarketplaceRepository, MemorySocialBus, RedisSocialBus, SocialBus};
+use shardspan_storage::{
+    Database, MarketplaceRepository, MemorySocialBus, RedisSocialBus, SocialBus,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -328,8 +330,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let s_counter = Arc::clone(&active_counter);
             let s_region = region.clone();
             tokio::spawn(async move {
-                shardspan_gateway::probe::run_probe_server(probe_sock, s_region, capacity, s_counter)
-                    .await;
+                shardspan_gateway::probe::run_probe_server(
+                    probe_sock, s_region, capacity, s_counter,
+                )
+                .await;
             });
 
             // Keep active session counter synchronized for lock-free probing

@@ -18,6 +18,7 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_ACTOR: ${{ github.actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           python3 - <<'EOF'
           import os
@@ -27,6 +28,8 @@ jobs:
           title = os.environ.get("PR_TITLE", "").strip()
           body = os.environ.get("PR_BODY", "") or ""
           actor = os.environ.get("PR_ACTOR", "")
+          author = os.environ.get("PR_AUTHOR", "")
+          is_dependabot = actor == "dependabot[bot]" or author == "dependabot[bot]"
 
           errors = []
 
@@ -41,16 +44,17 @@ jobs:
                   "(allowed types: feat, fix, chore, refactor, docs, test, perf, ci, build, security, style, revert)."
               )
 
-          # 2. Validate linked GitHub Issue or OpenSpec reference
-          issue_re = re.compile(r"(?:(?:Closes|Fixes|Resolves|Refs)\s+#\d+|#\d+|openspec/)", re.IGNORECASE)
-          if not issue_re.search(body):
-              errors.append(
-                  "PR body must reference a linked GitHub Issue (e.g., 'Closes #123' or '#123') "
-                  "or an OpenSpec path (e.g., 'openspec/changes/<name>')."
-              )
+          # 2. Validate linked GitHub Issue or OpenSpec reference (skip for dependabot[bot])
+          if not is_dependabot:
+              issue_re = re.compile(r"(?:(?:Closes|Fixes|Resolves|Refs)\s+#\d+|#\d+|openspec/)", re.IGNORECASE)
+              if not issue_re.search(body):
+                  errors.append(
+                      "PR body must reference a linked GitHub Issue (e.g., 'Closes #123' or '#123') "
+                      "or an OpenSpec path (e.g., 'openspec/changes/<name>')."
+                  )
 
           # 3. Validate Architectural Alignment & Invariants checkboxes (skip for dependabot[bot])
-          if actor != "dependabot[bot]":
+          if not is_dependabot:
               section_match = re.search(
                   r"##\s+Architectural Alignment\s*&\s*Invariants\b(.*?)(?=\n##\s+|\Z)",
                   body,

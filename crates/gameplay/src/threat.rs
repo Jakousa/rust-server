@@ -5,7 +5,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use shardspan_core::{EntityDespawnEvent, GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
+use shardspan_core::{
+    EntityDespawnEvent, GameplayPlugin, Guid, PluginContext, TickContext, TickSystem,
+};
 
 use crate::combat::{DamageEvent, EntityDiedEvent, HealthComponent};
 use crate::navigation::LeashComponent;

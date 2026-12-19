@@ -11,9 +11,9 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use serde::{Deserialize, Serialize};
 use shardspan_core::{AttributeSet, Entity, Guid};
 use shardspan_schema::client::{ClientCodecError, ClientPacket};
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::sim::{

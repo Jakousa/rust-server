@@ -657,9 +657,10 @@ impl WasmClientWorld {
 
     /// Encodes a client `WorldObjectResyncPacket` requesting full object state resynchronization.
     pub fn encode_world_object_resync(&self, object_id: u64) -> Vec<u8> {
-        let pkt = ClientPacket::WorldObjectResync(shardspan_schema::client::WorldObjectResyncPacket {
-            object_id,
-        });
+        let pkt =
+            ClientPacket::WorldObjectResync(shardspan_schema::client::WorldObjectResyncPacket {
+                object_id,
+            });
         pkt.encode()
     }
 
@@ -719,11 +720,11 @@ impl WasmClientWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(target_arch = "wasm32"))]
+    use proptest::prelude::*;
     use shardspan_schema::client::{
         delta_flags, EntityDeltaBatchPacket, EntityDeltaState, EntityDespawnPacket,
     };
-    #[cfg(not(target_arch = "wasm32"))]
-    use proptest::prelude::*;
 
     #[test]
     fn test_wasm_client_world_lifecycle_and_render_buffer() {

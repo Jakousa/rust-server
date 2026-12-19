@@ -59,7 +59,12 @@ async fn test_full_mmo_content_loop_integration() {
                 required: 1,
                 current: 0,
             }],
-            vec![shardspan_gameplay::ItemStack::new(99, "Wolf Fang Trophy", 1, 0.5)],
+            vec![shardspan_gameplay::ItemStack::new(
+                99,
+                "Wolf Fang Trophy",
+                1,
+                0.5,
+            )],
             500, // 500 XP
         );
         quest_log.accept_quest(wolf_quest).unwrap();

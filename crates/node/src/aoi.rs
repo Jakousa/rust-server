@@ -343,7 +343,9 @@ fn owner_type_code(owner: &shardspan_core::container::ContainerOwner) -> u8 {
 }
 
 /// Builds a full-state spawn packet for a world object.
-pub(crate) fn build_spawn_packet(obj: &shardspan_core::world::WorldObject) -> WorldObjectSpawnPacket {
+pub(crate) fn build_spawn_packet(
+    obj: &shardspan_core::world::WorldObject,
+) -> WorldObjectSpawnPacket {
     WorldObjectSpawnPacket {
         object_id: obj.object_id.0,
         prefab_id: obj.prefab_id,
@@ -473,7 +475,9 @@ impl AoiAttributeExtractor for DefaultAoiAttributeExtractor {
 ///
 /// Follows the engine's unopinionated prime directive: reads generic properties without hardcoding
 /// specific genre gameplay logic into spatial replication.
-fn extract_entity_attributes(ent: &shardspan_core::Entity) -> (u32, u32, u32, Vec<ScalarAttributeDelta>) {
+fn extract_entity_attributes(
+    ent: &shardspan_core::Entity,
+) -> (u32, u32, u32, Vec<ScalarAttributeDelta>) {
     let mut attrs = Vec::new();
 
     // Check generic dynamic properties first
@@ -495,7 +499,10 @@ fn extract_entity_attributes(ent: &shardspan_core::Entity) -> (u32, u32, u32, Ve
     }
 
     // Check core AttributeSet component
-    if let Some(attr_set) = ent.components.get_component::<shardspan_core::AttributeSet>() {
+    if let Some(attr_set) = ent
+        .components
+        .get_component::<shardspan_core::AttributeSet>()
+    {
         if health.is_none() {
             if let Some(val) = attr_set.get_current_by_id(AttributeId::PRIMARY_VITALITY) {
                 health = Some(val as u32);

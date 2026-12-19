@@ -453,7 +453,11 @@ fn process_damage_events_inner(
                 .map(|a| a.interrupt_flags.cancel_on_damage)
                 .unwrap_or(false);
             if should_interrupt {
-                queue.interrupt(dmg.target, shardspan_core::InterruptReason::Damage, event_queue);
+                queue.interrupt(
+                    dmg.target,
+                    shardspan_core::InterruptReason::Damage,
+                    event_queue,
+                );
             }
         }
 
@@ -621,7 +625,12 @@ mod tests {
             None,
         );
         action_queue
-            .start_action(victim, action, shardspan_core::QueuePolicy::Replace, &mut queue)
+            .start_action(
+                victim,
+                action,
+                shardspan_core::QueuePolicy::Replace,
+                &mut queue,
+            )
             .unwrap();
         ent.add_component(action_queue);
 
@@ -645,7 +654,10 @@ mod tests {
         let interrupted = queue.drain::<shardspan_core::ActionInterruptedEvent>();
         assert_eq!(interrupted.len(), 1);
         assert_eq!(interrupted[0].action_id, 55);
-        assert_eq!(interrupted[0].reason, shardspan_core::InterruptReason::Damage);
+        assert_eq!(
+            interrupted[0].reason,
+            shardspan_core::InterruptReason::Damage
+        );
 
         // Verify AttributeSet health was decremented by 25.0 -> 75.0
         let current_hp = ent

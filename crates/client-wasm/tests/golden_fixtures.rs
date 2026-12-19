@@ -1,7 +1,7 @@
-use shardspan_client_wasm::WasmClientWorld;
-use shardspan_schema::client::{ClientPacket, PROTOCOL_VERSION};
 use serde::Deserialize;
 use serde_json::Value;
+use shardspan_client_wasm::WasmClientWorld;
+use shardspan_schema::client::{ClientPacket, PROTOCOL_VERSION};
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test;

@@ -1505,7 +1505,8 @@ mod tests {
         async fn reassign_node_routes(
             &self,
             request: Request<shardspan_schema::cluster::ReassignNodeRoutesRequest>,
-        ) -> Result<Response<shardspan_schema::cluster::ReassignNodeRoutesResponse>, Status> {
+        ) -> Result<Response<shardspan_schema::cluster::ReassignNodeRoutesResponse>, Status>
+        {
             let req = request.into_inner();
             self.reassigned
                 .lock()
@@ -1522,7 +1523,8 @@ mod tests {
         async fn revoke_gateway_session(
             &self,
             _request: Request<shardspan_schema::cluster::RevokeGatewaySessionRequest>,
-        ) -> Result<Response<shardspan_schema::cluster::RevokeGatewaySessionResponse>, Status> {
+        ) -> Result<Response<shardspan_schema::cluster::RevokeGatewaySessionResponse>, Status>
+        {
             Err(Status::unimplemented("mock"))
         }
 
@@ -1537,7 +1539,8 @@ mod tests {
         async fn deliver_broadcast_jobs(
             &self,
             _request: Request<shardspan_schema::cluster::DeliverBroadcastJobsRequest>,
-        ) -> Result<Response<shardspan_schema::cluster::DeliverBroadcastJobsResponse>, Status> {
+        ) -> Result<Response<shardspan_schema::cluster::DeliverBroadcastJobsResponse>, Status>
+        {
             Err(Status::unimplemented("mock"))
         }
     }

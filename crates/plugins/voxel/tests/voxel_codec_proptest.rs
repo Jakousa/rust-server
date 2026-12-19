@@ -1,9 +1,9 @@
+use proptest::prelude::*;
 use shardspan_plugin_voxel::{
     decode_rle, decode_rle_raw, encode_rle, encode_rle_raw, PaletteChunk, VoxelChunkDataPacket,
     VoxelChunkRequestPacket, VoxelDeltaBatchPacket, VoxelModifyRequestPacket,
     VoxelModifyResponsePacket, CHUNK_VOXELS,
 };
-use proptest::prelude::*;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]

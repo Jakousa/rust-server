@@ -326,7 +326,8 @@ impl TickSystem for FsmBrainSystem {
                                     entity_pos.1,
                                     entity_pos.2,
                                 );
-                                let end_v = shardspan_core::spatial::Vec3::new(dest.0, dest.1, dest.2);
+                                let end_v =
+                                    shardspan_core::spatial::Vec3::new(dest.0, dest.1, dest.2);
                                 if let Some(waypoints) = cw.find_path(start_v, end_v) {
                                     if waypoints.len() > 1 {
                                         let tuple_waypoints: Vec<(f32, f32, f32)> = waypoints[1..]

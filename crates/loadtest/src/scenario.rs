@@ -7,11 +7,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use serde::{Deserialize, Serialize};
 use shardspan_core::guid::{EntityType, Guid};
 use shardspan_schema::client::{
     AuthRequestPacket, ClientPacket, MovementPacket, SocialMessagePacket, Vec3,
 };
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::metrics::MetricsAggregator;

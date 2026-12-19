@@ -254,7 +254,8 @@ pub fn register_host_api(linker: &mut Linker<HostContext>) -> Result<(), ScriptE
                         }
 
                         if died {
-                            entity.state_flags |= shardspan_core::entity::state_flags::INCAPACITATED;
+                            entity.state_flags |=
+                                shardspan_core::entity::state_flags::INCAPACITATED;
                             if let Some(events) = ctx.events.as_mut() {
                                 events.push(crate::combat::EntityDiedEvent {
                                     entity: target_guid,

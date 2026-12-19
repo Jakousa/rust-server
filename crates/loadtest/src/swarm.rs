@@ -3,12 +3,12 @@ use crate::session::{observe_server_tick, BotSession, SessionError};
 use crate::trajectory::{BehaviorProfile, TrajectoryController, WorldBounds};
 use bytes::BytesMut;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
+use serde::Serialize;
 use shardspan_core::guid::{EntityType, Guid};
 use shardspan_schema::client::{
     ClientAckPacket, ClientPacket, InteractionPacket, InteractionType, MovementPacket, PingPacket,
     Vec3,
 };
-use serde::Serialize;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -473,11 +473,12 @@ mod tests {
                                         captured_ack = Some(ack.session_id);
                                     }
                                     ClientPacket::Ping(ping) => {
-                                        let pong =
-                                            ClientPacket::Pong(shardspan_schema::client::PongPacket {
+                                        let pong = ClientPacket::Pong(
+                                            shardspan_schema::client::PongPacket {
                                                 client_timestamp: ping.timestamp,
                                                 server_timestamp: 1000,
-                                            });
+                                            },
+                                        );
                                         let _ = s.write_all(&pong.encode()).await;
                                     }
                                     _ => {}

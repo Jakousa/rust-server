@@ -5,7 +5,9 @@ use std::sync::Arc;
 use shardspan_core::entity::{Entity, EntityStore};
 use shardspan_core::guid::{EntityType, Guid};
 use shardspan_core::hook::HookDispatcher;
-use shardspan_core::plugin::{ComponentCodecRegistry, EventQueue, ModularPacketRouter, PluginManager};
+use shardspan_core::plugin::{
+    ComponentCodecRegistry, EventQueue, ModularPacketRouter, PluginManager,
+};
 use shardspan_plugin_voxel::{
     decode_rle, index_from_local, ExcavationConfig, PaletteChunk, VoxelChunkCoord,
     VoxelChunkDataPacket, VoxelChunkRequestPacket, VoxelCoord, VoxelModifyRequestPacket,

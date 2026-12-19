@@ -174,8 +174,12 @@ impl GatewayMarketplaceService {
             },
             Err(e) => {
                 let error_code = match &e {
-                    shardspan_storage::db::StorageError::ListingNotFound(_) => MARKET_ERROR_NOT_FOUND,
-                    shardspan_storage::db::StorageError::ListingNotActive(..) => MARKET_ERROR_NOT_ACTIVE,
+                    shardspan_storage::db::StorageError::ListingNotFound(_) => {
+                        MARKET_ERROR_NOT_FOUND
+                    }
+                    shardspan_storage::db::StorageError::ListingNotActive(..) => {
+                        MARKET_ERROR_NOT_ACTIVE
+                    }
                     shardspan_storage::db::StorageError::UnauthorizedMarketAction(_)
                     | shardspan_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
                         MARKET_ERROR_UNAUTHORIZED
@@ -213,8 +217,12 @@ impl GatewayMarketplaceService {
             },
             Err(e) => {
                 let error_code = match &e {
-                    shardspan_storage::db::StorageError::ListingNotFound(_) => MARKET_ERROR_NOT_FOUND,
-                    shardspan_storage::db::StorageError::ListingNotActive(..) => MARKET_ERROR_NOT_ACTIVE,
+                    shardspan_storage::db::StorageError::ListingNotFound(_) => {
+                        MARKET_ERROR_NOT_FOUND
+                    }
+                    shardspan_storage::db::StorageError::ListingNotActive(..) => {
+                        MARKET_ERROR_NOT_ACTIVE
+                    }
                     shardspan_storage::db::StorageError::UnauthorizedMarketAction(_)
                     | shardspan_storage::db::StorageError::UnauthorizedContainerAccess(_) => {
                         MARKET_ERROR_UNAUTHORIZED

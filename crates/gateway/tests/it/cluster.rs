@@ -18,7 +18,9 @@ use bytes::BytesMut;
 use shardspan_core::guid::{EntityType, Guid};
 use shardspan_core::BoundingBox3D;
 use shardspan_node::network::{EntityVelocity, GhostBroadcaster};
-use shardspan_schema::client::{ClientPacket, InteractionPacket, InteractionType, MovementPacket, Vec3};
+use shardspan_schema::client::{
+    ClientPacket, InteractionPacket, InteractionType, MovementPacket, Vec3,
+};
 use shardspan_schema::cluster::GhostSyncRequest;
 
 #[tokio::test]

@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
 use bytes::BytesMut;
+use serde::Deserialize;
 use shardspan_schema::client::{
     ClientCodecError, ClientPacket, Opcode, HEADER_SIZE, PACKET_MAGIC, PROTOCOL_VERSION,
 };
-use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 struct GoldenFixtures {

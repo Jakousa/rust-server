@@ -15,7 +15,9 @@ use shardspan_director::service::DirectorServiceImpl;
 use shardspan_gateway::router::SessionRouter;
 use shardspan_gateway::server::{GatewayServer, GatewayServiceServer};
 use shardspan_node::network::NodeServiceImpl;
-use shardspan_node::runner::{run_director_registration_and_heartbeat_loop, DirectorHeartbeatConfig};
+use shardspan_node::runner::{
+    run_director_registration_and_heartbeat_loop, DirectorHeartbeatConfig,
+};
 use shardspan_node::sim::TickSimulation;
 use shardspan_schema::cluster::director_service_server::DirectorServiceServer;
 
@@ -305,11 +307,14 @@ struct TelemetryInspectingDirector {
 }
 
 #[tonic::async_trait]
-impl shardspan_schema::cluster::director_service_server::DirectorService for TelemetryInspectingDirector {
+impl shardspan_schema::cluster::director_service_server::DirectorService
+    for TelemetryInspectingDirector
+{
     async fn register_node(
         &self,
         request: tonic::Request<shardspan_schema::cluster::RegisterNodeRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::RegisterNodeResponse>, tonic::Status> {
+    ) -> Result<tonic::Response<shardspan_schema::cluster::RegisterNodeResponse>, tonic::Status>
+    {
         let req = request.into_inner();
         Ok(tonic::Response::new(
             shardspan_schema::cluster::RegisterNodeResponse {
@@ -340,7 +345,8 @@ impl shardspan_schema::cluster::director_service_server::DirectorService for Tel
     async fn report_split(
         &self,
         request: tonic::Request<shardspan_schema::cluster::SplitReportRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::SplitReportResponse>, tonic::Status> {
+    ) -> Result<tonic::Response<shardspan_schema::cluster::SplitReportResponse>, tonic::Status>
+    {
         let req = request.into_inner();
         let nid = req.node_id;
         self.split_reports.lock().unwrap().push(req);
@@ -358,21 +364,24 @@ impl shardspan_schema::cluster::director_service_server::DirectorService for Tel
     async fn register_gateway(
         &self,
         _request: tonic::Request<shardspan_schema::cluster::RegisterGatewayRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::RegisterGatewayResponse>, tonic::Status> {
+    ) -> Result<tonic::Response<shardspan_schema::cluster::RegisterGatewayResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn gateway_heartbeat(
         &self,
         _request: tonic::Request<shardspan_schema::cluster::GatewayHeartbeatRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::GatewayHeartbeatResponse>, tonic::Status> {
+    ) -> Result<tonic::Response<shardspan_schema::cluster::GatewayHeartbeatResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn create_instance(
         &self,
         _request: tonic::Request<shardspan_schema::cluster::CreateInstanceRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::CreateInstanceResponse>, tonic::Status> {
+    ) -> Result<tonic::Response<shardspan_schema::cluster::CreateInstanceResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
@@ -404,23 +413,28 @@ impl shardspan_schema::cluster::director_service_server::DirectorService for Tel
     async fn issue_realm_transfer_claim(
         &self,
         _request: tonic::Request<shardspan_schema::cluster::IssueRealmTransferClaimRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::IssueRealmTransferClaimResponse>, tonic::Status>
-    {
+    ) -> Result<
+        tonic::Response<shardspan_schema::cluster::IssueRealmTransferClaimResponse>,
+        tonic::Status,
+    > {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn verify_realm_transfer_claim(
         &self,
         _request: tonic::Request<shardspan_schema::cluster::VerifyRealmTransferClaimRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::VerifyRealmTransferClaimResponse>, tonic::Status>
-    {
+    ) -> Result<
+        tonic::Response<shardspan_schema::cluster::VerifyRealmTransferClaimResponse>,
+        tonic::Status,
+    > {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn deregister_node(
         &self,
         _request: tonic::Request<shardspan_schema::cluster::DeregisterNodeRequest>,
-    ) -> Result<tonic::Response<shardspan_schema::cluster::DeregisterNodeResponse>, tonic::Status> {
+    ) -> Result<tonic::Response<shardspan_schema::cluster::DeregisterNodeResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 

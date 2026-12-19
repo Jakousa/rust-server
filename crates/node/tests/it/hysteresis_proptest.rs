@@ -1,10 +1,10 @@
 //! Property-based testing for boundary crossing detection, hysteresis dampening,
 //! and migration cooldowns across arbitrary coordinate spaces.
 
+use proptest::prelude::*;
 use shardspan_core::guid::{EntityType, Guid};
 use shardspan_core::BoundingBox3D;
 use shardspan_node::TickSimulation;
-use proptest::prelude::*;
 
 proptest! {
     #[test]

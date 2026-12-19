@@ -215,7 +215,10 @@ mod tests {
 
         let neg_chunk = VoxelChunkCoord::new(-1, -4, -5);
         let neg_sector = neg_chunk.to_sector();
-        assert_eq!(neg_sector, shardspan_core::world::SectorCoord3D::new(-1, -1, -2));
+        assert_eq!(
+            neg_sector,
+            shardspan_core::world::SectorCoord3D::new(-1, -1, -2)
+        );
     }
 
     #[test]

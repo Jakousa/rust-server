@@ -780,7 +780,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_tick_simulation_periodic_snapshot_dispatch() {
-        let bounds = shardspan_core::BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let bounds =
+            shardspan_core::BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
         let mut sim = crate::sim::TickSimulation::new(1, bounds);
 
         let (tx, mut rx) = mpsc::channel(10);

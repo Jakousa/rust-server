@@ -1578,8 +1578,8 @@ mod tests {
             )
             .expect("chunk req dispatch")
             .expect("chunk data returned");
-        let decoded_chunk =
-            shardspan_plugin_voxel::VoxelChunkDataPacket::decode(&chunk_resp).expect("decode chunk");
+        let decoded_chunk = shardspan_plugin_voxel::VoxelChunkDataPacket::decode(&chunk_resp)
+            .expect("decode chunk");
         assert_eq!(decoded_chunk.chunk, chunk_coord);
         assert!(!decoded_chunk.rle_payload.is_empty());
 

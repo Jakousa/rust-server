@@ -1,5 +1,7 @@
 use shardspan_core::BoundingBox3D;
-use shardspan_gameplay::village::{bootstrap_village_plugins_and_structures, bootstrap_village_world};
+use shardspan_gameplay::village::{
+    bootstrap_village_plugins_and_structures, bootstrap_village_world,
+};
 use shardspan_node::{run_node_daemon_with_sim, TickSimulation};
 
 #[tokio::main]

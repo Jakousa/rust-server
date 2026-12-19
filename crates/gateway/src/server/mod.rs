@@ -71,7 +71,10 @@ fn parse_proto_partitions(
                 return None;
             }
             Some(PartitionRoute {
-                bounds: shardspan_core::BoundingBox3D::new((min.x, min.y, min.z), (max.x, max.y, max.z)),
+                bounds: shardspan_core::BoundingBox3D::new(
+                    (min.x, min.y, min.z),
+                    (max.x, max.y, max.z),
+                ),
                 node_id: p.node_id,
                 node_address: trimmed.to_string(),
             })
@@ -1147,8 +1150,8 @@ impl GatewayServer {
         session_id: u64,
     ) -> Result<(), GatewayError> {
         const MAX_CONCURRENT_BI_STREAMS: usize = 16;
-        const MAX_STREAM_BUFFER: usize =
-            shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE + shardspan_schema::client::HEADER_SIZE;
+        const MAX_STREAM_BUFFER: usize = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
 
         struct StreamTasksGuard(Vec<tokio::task::AbortHandle>);
         impl Drop for StreamTasksGuard {
@@ -1944,17 +1947,18 @@ mod tests {
         });
         assert!(is_ephemeral_packet(&move_pkt.encode()));
 
-        let entity_state_pkt = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
-            entity_id: 1,
-            position: Vec3::ZERO,
-            velocity: Vec3::ZERO,
-            yaw: 0.0,
-            pitch: 0.0,
-            health: 100,
-            max_health: 100,
-            state_flags: 0,
-            timestamp: 0,
-        });
+        let entity_state_pkt =
+            ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
+                entity_id: 1,
+                position: Vec3::ZERO,
+                velocity: Vec3::ZERO,
+                yaw: 0.0,
+                pitch: 0.0,
+                health: 100,
+                max_health: 100,
+                state_flags: 0,
+                timestamp: 0,
+            });
         assert!(is_ephemeral_packet(&entity_state_pkt.encode()));
 
         let interact_pkt = ClientPacket::Interaction(InteractionPacket {
@@ -2162,7 +2166,8 @@ mod tests {
 
         // 3. Stream isolation: open another bidirectional stream and verify downstream push still works
         let (mut extra_send, _extra_recv) = client.connection.open_bi().await.unwrap();
-        let stream_ping = ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: 9999 });
+        let stream_ping =
+            ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: 9999 });
         extra_send.write_all(&stream_ping.encode()).await.unwrap();
 
         let interaction_res =
@@ -2442,12 +2447,13 @@ mod tests {
             .register_session_sink(session_id, SessionSink::new(dtx, stx))
             .unwrap();
 
-        let pkt = ClientPacket::InteractionResult(shardspan_schema::client::InteractionResultPacket {
-            action_id: 1,
-            success: true,
-            error_code: 0,
-            payload: Vec::new(),
-        });
+        let pkt =
+            ClientPacket::InteractionResult(shardspan_schema::client::InteractionResultPacket {
+                action_id: 1,
+                success: true,
+                error_code: 0,
+                payload: Vec::new(),
+            });
 
         // First 2 sends succeed and fill the channel
         assert!(server

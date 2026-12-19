@@ -26,7 +26,8 @@ pub struct TickSimulation {
     pub octree: Octree,
     pub hooks: HookDispatcher,
     pub kinematics: KinematicValidator,
-    pub collision_world: std::sync::Arc<std::sync::RwLock<dyn shardspan_core::collision::CollisionWorld>>,
+    pub collision_world:
+        std::sync::Arc<std::sync::RwLock<dyn shardspan_core::collision::CollisionWorld>>,
     pub tick_counter: u64,
     pub ghost_store: GhostStore,
     pub codecs: ComponentCodecRegistry,
@@ -296,7 +297,10 @@ impl TickSimulation {
                 return;
             }
             if guid.entity_type() != shardspan_core::EntityType::Player
-                || matches!(input.packet, shardspan_schema::client::ClientPacket::ClientAck(_))
+                || matches!(
+                    input.packet,
+                    shardspan_schema::client::ClientPacket::ClientAck(_)
+                )
             {
                 return;
             }
@@ -413,9 +417,9 @@ impl TickSimulation {
                         .push(crate::aoi::AoiBroadcastJob {
                             session_id: input.session_id,
                             player_guid: guid,
-                            packets: vec![shardspan_schema::client::ClientPacket::WorldObjectSpawn(
-                                spawn,
-                            )],
+                            packets: vec![
+                                shardspan_schema::client::ClientPacket::WorldObjectSpawn(spawn),
+                            ],
                         });
                     metrics::counter!("mmo_node_world_object_resync_success_total").increment(1);
                 } else {
@@ -461,15 +465,15 @@ impl TickSimulation {
                                         session_id: input.session_id,
                                         player_guid: guid,
                                         packets: vec![
-                                            shardspan_schema::client::ClientPacket::InteractionResult(
-                                                shardspan_schema::client::InteractionResultPacket {
-                                                    action_id: interact.action_id,
-                                                    success: true,
-                                                    error_code: 0,
-                                                    payload,
-                                                },
-                                            ),
-                                        ],
+                                        shardspan_schema::client::ClientPacket::InteractionResult(
+                                            shardspan_schema::client::InteractionResultPacket {
+                                                action_id: interact.action_id,
+                                                success: true,
+                                                error_code: 0,
+                                                payload,
+                                            },
+                                        ),
+                                    ],
                                     });
                             }
                             metrics::counter!("mmo_node_modular_packet_success_total").increment(1);
@@ -509,7 +513,9 @@ impl TickSimulation {
     /// Configures an external or custom `CollisionWorld` implementation for authoritative simulation.
     pub fn with_collision_world(
         mut self,
-        collision_world: std::sync::Arc<std::sync::RwLock<dyn shardspan_core::collision::CollisionWorld>>,
+        collision_world: std::sync::Arc<
+            std::sync::RwLock<dyn shardspan_core::collision::CollisionWorld>,
+        >,
     ) -> Self {
         self.collision_world = collision_world;
         self
@@ -638,7 +644,10 @@ impl TickSimulation {
     }
 
     /// Authoritatively removes a world object and synchronizes its bounds with the collision world.
-    pub fn remove_world_object(&mut self, object_id: Guid) -> Option<shardspan_core::world::WorldObject> {
+    pub fn remove_world_object(
+        &mut self,
+        object_id: Guid,
+    ) -> Option<shardspan_core::world::WorldObject> {
         let prev = self.sectors.remove_object(object_id);
         if prev.is_some() {
             if let Ok(mut collision) = self.collision_world.write() {
@@ -655,7 +664,9 @@ impl TickSimulation {
     }
 
     /// Returns a cloned sender for pushing client ACKs into the non-blocking channel.
-    pub fn ack_sender(&self) -> tokio::sync::mpsc::Sender<shardspan_schema::client::ClientAckPacket> {
+    pub fn ack_sender(
+        &self,
+    ) -> tokio::sync::mpsc::Sender<shardspan_schema::client::ClientAckPacket> {
         self.ack_sender.clone()
     }
 
@@ -1421,7 +1432,10 @@ impl TickSimulation {
     }
 
     /// Sets the combat resolver for this simulation node.
-    pub fn set_combat_resolver(&mut self, resolver: Arc<dyn shardspan_core::combat::CombatResolver>) {
+    pub fn set_combat_resolver(
+        &mut self,
+        resolver: Arc<dyn shardspan_core::combat::CombatResolver>,
+    ) {
         self.combat_resolver = resolver;
     }
 
@@ -1431,7 +1445,10 @@ impl TickSimulation {
     }
 
     /// Attaches a script hot-reloader coordinator to this simulation node.
-    pub fn set_script_reloader(&mut self, reloader: Arc<dyn shardspan_core::script::ScriptReloadable>) {
+    pub fn set_script_reloader(
+        &mut self,
+        reloader: Arc<dyn shardspan_core::script::ScriptReloadable>,
+    ) {
         self.script_reloader = Some(reloader);
     }
 
@@ -1507,12 +1524,15 @@ impl TickSimulation {
                 });
             }
             if let Some(entity) = self.entity_store.get_mut_by_guid(comp.caster_guid) {
-                if let Some(cd) = entity.get_component_mut::<shardspan_core::action::CooldownTracker>() {
+                if let Some(cd) =
+                    entity.get_component_mut::<shardspan_core::action::CooldownTracker>()
+                {
                     cd.reset_cooldown(comp.ability_id);
                     cd.reset_gcd();
                 }
                 if let Some(ref res_name) = comp.resource_name {
-                    if let Some(attrs) = entity.get_component_mut::<shardspan_core::AttributeSet>() {
+                    if let Some(attrs) = entity.get_component_mut::<shardspan_core::AttributeSet>()
+                    {
                         let _ = attrs.modify_current(res_name, comp.resource_amount);
                     }
                 }
@@ -2906,7 +2926,12 @@ mod tests {
         );
         let mut events = shardspan_core::EventQueue::new();
         queue
-            .start_action(guid, action, shardspan_core::QueuePolicy::Replace, &mut events)
+            .start_action(
+                guid,
+                action,
+                shardspan_core::QueuePolicy::Replace,
+                &mut events,
+            )
             .unwrap();
         sim.entity_store
             .get_mut_by_guid(guid)
@@ -2923,10 +2948,15 @@ mod tests {
         assert!(!q.is_busy());
 
         // EventQueue should contain ActionInterruptedEvent
-        let interrupted = sim.event_queue.drain::<shardspan_core::ActionInterruptedEvent>();
+        let interrupted = sim
+            .event_queue
+            .drain::<shardspan_core::ActionInterruptedEvent>();
         assert_eq!(interrupted.len(), 1);
         assert_eq!(interrupted[0].action_id, 999);
-        assert_eq!(interrupted[0].reason, shardspan_core::InterruptReason::Movement);
+        assert_eq!(
+            interrupted[0].reason,
+            shardspan_core::InterruptReason::Movement
+        );
     }
 
     #[test]
@@ -3249,9 +3279,12 @@ mod tests {
 
         assert!(!sim.pending_broadcast_jobs.is_empty());
         let has_world_obj_spawn = sim.pending_broadcast_jobs.iter().any(|job| {
-            job.packets
-                .iter()
-                .any(|pkt| matches!(pkt, shardspan_schema::client::ClientPacket::WorldObjectSpawn(_)))
+            job.packets.iter().any(|pkt| {
+                matches!(
+                    pkt,
+                    shardspan_schema::client::ClientPacket::WorldObjectSpawn(_)
+                )
+            })
         });
         assert!(
             has_world_obj_spawn,
@@ -3569,11 +3602,20 @@ mod tests {
 
         // Add action queue with channeling action
         let mut queue = shardspan_core::ActionQueue::new();
-        let action =
-            shardspan_core::TimedAction::new(1, 2.0, shardspan_core::ActionInterruptFlags::default(), None);
+        let action = shardspan_core::TimedAction::new(
+            1,
+            2.0,
+            shardspan_core::ActionInterruptFlags::default(),
+            None,
+        );
         let mut events = shardspan_core::EventQueue::new();
         queue
-            .start_action(guid, action, shardspan_core::QueuePolicy::Replace, &mut events)
+            .start_action(
+                guid,
+                action,
+                shardspan_core::QueuePolicy::Replace,
+                &mut events,
+            )
             .unwrap();
         sim.entity_store
             .get_mut_by_guid(guid)
@@ -3584,7 +3626,9 @@ mod tests {
         sim.step(0.05);
 
         // At end of tick, ephemeral ActionProgressEvent should be purged from event_queue
-        let progress_events = sim.event_queue.drain::<shardspan_core::ActionProgressEvent>();
+        let progress_events = sim
+            .event_queue
+            .drain::<shardspan_core::ActionProgressEvent>();
         assert!(
             progress_events.is_empty(),
             "ActionProgressEvent must be cleared at tick boundary"
@@ -3900,7 +3944,11 @@ mod tests {
         let world_obj = shardspan_core::WorldObject::new(
             static_obj_guid,
             7,
-            shardspan_core::Transform3D::new((25.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0)),
+            shardspan_core::Transform3D::new(
+                (25.0, 0.0, 0.0),
+                (0.0, 0.0, 0.0, 1.0),
+                (1.0, 1.0, 1.0),
+            ),
             BoundingBox3D::new((24.0, -1.0, -1.0), (26.0, 1.0, 1.0)),
             shardspan_core::ContainerOwner::System("test".to_string()),
         );
@@ -3989,7 +4037,11 @@ mod tests {
         let obj = shardspan_core::WorldObject::new(
             static_obj,
             1,
-            shardspan_core::Transform3D::new((-10.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0)),
+            shardspan_core::Transform3D::new(
+                (-10.0, 0.0, 0.0),
+                (0.0, 0.0, 0.0, 1.0),
+                (1.0, 1.0, 1.0),
+            ),
             BoundingBox3D::new((-11.0, -1.0, -1.0), (-9.0, 1.0, 1.0)),
             shardspan_core::ContainerOwner::System("test".to_string()),
         );
