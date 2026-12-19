@@ -47,7 +47,7 @@ jobs:
       # --- 1. mmo-server (Authoritative Server Binaries) ---
       - name: Docker metadata for mmo-server
         id: meta-server
-        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: jakousa/mmo-server
           tags: |
@@ -83,7 +83,7 @@ jobs:
       # --- 2. mmo-web (Vite + Nginx Frontend Client) ---
       - name: Docker metadata for mmo-web
         id: meta-web
-        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: jakousa/mmo-web
           tags: |
