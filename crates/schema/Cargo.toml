@@ -18,7 +18,7 @@ default = ["grpc"]
 grpc = ["dep:tonic"]
 
 [dependencies]
-prost = "0.13.4"
+prost = "0.14.6"
 tonic = { workspace = true, optional = true }
 bytes.workspace = true
 thiserror.workspace = true
