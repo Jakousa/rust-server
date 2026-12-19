@@ -838,7 +838,7 @@ describe("WebTransportClient", () => {
       },
     };
 
-    vi.stubGlobal("WebTransport", vi.fn().mockImplementation(() => mockTransport));
+    vi.stubGlobal("WebTransport", vi.fn().mockImplementation(function () { return mockTransport; }));
 
     await client.connect("https://127.0.0.1:4433");
     expect(client.connected).toBe(true);
@@ -877,7 +877,7 @@ describe("WebTransportClient", () => {
       closed: Promise.resolve(),
       close: vi.fn(),
     };
-    vi.stubGlobal("WebTransport", vi.fn().mockImplementation(() => failingTransport));
+    vi.stubGlobal("WebTransport", vi.fn().mockImplementation(function () { return failingTransport; }));
 
     let createdWs = null;
     class MockWebSocket {
@@ -1269,11 +1269,13 @@ describe("UIController Village HUD", () => {
 
     vi.stubGlobal(
       "WebTransport",
-      vi.fn().mockImplementation(() => ({
-        ready: Promise.reject(new Error("WebTransportError: Opening handshake failed.")),
-        closed: Promise.resolve(),
-        close: vi.fn(),
-      }))
+      vi.fn().mockImplementation(function () {
+        return {
+          ready: Promise.reject(new Error("WebTransportError: Opening handshake failed.")),
+          closed: Promise.resolve(),
+          close: vi.fn(),
+        };
+      })
     );
 
     let failWs = true;
