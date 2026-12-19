@@ -108,9 +108,7 @@ async fn test_e2e_cross_partition_container_transfer_and_escrow_lifecycle() {
     };
     char_repo.add_item(&sword_item).await.unwrap();
 
-    // -------------------------------------------------------------
-    // PART A: Cross-Node Container Transfer (C1 on Node 1 -> C2 on Node 2)
-    // -------------------------------------------------------------
+    // Part A: Cross-node container transfer (C1 on Node 1 -> C2 on Node 2)
     let tx_id = "tx_cross_partition_001";
 
     // Step A.1: Node 1 reserves source slot
@@ -188,9 +186,7 @@ async fn test_e2e_cross_partition_container_transfer_and_escrow_lifecycle() {
         // Step drained notifications without blocking
     }
 
-    // -------------------------------------------------------------
-    // PART B: Asynchronous Escrow with Hash Secret Verification
-    // -------------------------------------------------------------
+    // Part B: Asynchronous escrow with hash secret verification
     // Now deposit the sword from C2 (Guild Stash) into Escrow holding container
     let secret = "correct_trade_passcode_987";
     let escrow_items = vec!["mythic_sword_e2e".to_string()];
@@ -245,9 +241,7 @@ async fn test_e2e_cross_partition_container_transfer_and_escrow_lifecycle() {
         .unwrap();
     assert_eq!(alice_item.container_id, c1_id);
 
-    // -------------------------------------------------------------
-    // PART C: Escrow Timeout Refund
-    // -------------------------------------------------------------
+    // Part C: Escrow timeout refund
     // Create an expiring escrow from C1 to C2 with 0s TTL (immediately expired)
     let expiry_secret = "refund_secret";
     let refund_items = vec!["mythic_sword_e2e".to_string()];

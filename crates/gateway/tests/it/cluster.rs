@@ -25,9 +25,7 @@ use shardspan_schema::cluster::GhostSyncRequest;
 
 #[tokio::test]
 async fn test_end_to_end_cluster_player_movement_and_boundary_handover() {
-    // ------------------------------------------------------------------------
-    // Step 1: Initialize Cluster Topology using TestClusterBuilder
-    // ------------------------------------------------------------------------
+    // Initialize cluster topology using TestClusterBuilder
     let node1_bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (0.0, 100.0, 100.0));
     let node2_bounds = BoundingBox3D::new((0.0, -100.0, -100.0), (100.0, 100.0, 100.0));
 
@@ -62,9 +60,7 @@ async fn test_end_to_end_cluster_player_movement_and_boundary_handover() {
     assert!(spawned, "Player should spawn inside Node 1 bounds");
     assert_eq!(node1_sim.entity_store.count(), 1);
 
-    // ------------------------------------------------------------------------
-    // Step 4: Client sends Movement Packet to Gateway (Target: -2.6, 0.0, 0.0)
-    // ------------------------------------------------------------------------
+    // Client sends movement packet to Gateway (target: -2.6, 0.0, 0.0)
     let move_pkt1 = MovementPacket {
         entity_id: player_guid.raw(),
         position: Vec3::new(-2.6, 0.0, 0.0),
@@ -89,9 +85,7 @@ async fn test_end_to_end_cluster_player_movement_and_boundary_handover() {
     let result = node1_sim.process_client_move(player_guid, (-2.6, 0.0, 0.0), 0.05);
     assert_eq!(result, Ok((-2.6, 0.0, 0.0)));
 
-    // ------------------------------------------------------------------------
-    // Step 5: Player approaches boundary face (x = 0.0) at (-2.2, 0.0, 0.0)
-    // ------------------------------------------------------------------------
+    // Player approaches boundary face (x = 0.0) at (-2.2, 0.0, 0.0)
     let move_pkt2 = MovementPacket {
         entity_id: player_guid.raw(),
         position: Vec3::new(-2.2, 0.0, 0.0),
@@ -152,9 +146,7 @@ async fn test_end_to_end_cluster_player_movement_and_boundary_handover() {
     assert_eq!(ghost.position, (-2.2, 0.0, 0.0));
     assert_eq!(ghost.velocity, (8.0, 0.0, 0.0));
 
-    // ------------------------------------------------------------------------
-    // Step 6: Player crosses boundary into Node 2 domain at (5.0, 0.0, 0.0)
-    // ------------------------------------------------------------------------
+    // Player crosses boundary into Node 2 domain at (5.0, 0.0, 0.0)
     let target_pos = (5.0f32, 0.0f32, 0.0f32);
 
     // Verify boundary membership
@@ -187,9 +179,7 @@ async fn test_end_to_end_cluster_player_movement_and_boundary_handover() {
     assert!(spawned, "Entity must spawn authoritatively on Node 2");
     assert_eq!(node2_sim.entity_store.count(), 1);
 
-    // ------------------------------------------------------------------------
-    // Step 7: Subsequent Movement & Interaction Packets Route to Node 2
-    // ------------------------------------------------------------------------
+    // Subsequent movement and interaction packets route to Node 2
     // Movement packet to (5.4, 0.0, 0.0)
     let move_pkt3 = MovementPacket {
         entity_id: player_guid.raw(),

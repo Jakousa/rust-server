@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "Shardspan"
-  text: "One Genre-Agnostic Rust Substrate, Any MMO Genre"
-  tagline: "Server-authoritative 3D spatial partitioning, 2PC live entity migration, 88.05% delta-compression bandwidth reduction, and HTTP/3 WebTransport + WSS ingress — proven across two radically different MMO games."
+  text: "A Genre-Agnostic Rust MMO Substrate"
+  tagline: "Server-authoritative 3D spatial partitioning, 2PC live entity migration, 88.05% delta-compression bandwidth reduction, and HTTP/3 WebTransport + WSS ingress."
   actions:
     - theme: brand
       text: Play Live Demo
@@ -28,10 +28,10 @@ features:
 ---
 
 <div id="benchmarks" class="landing-section">
-  <span class="section-eyebrow">Engineering Proof Points</span>
-  <h2>Built for Studio CTOs & Distributed Systems Teams</h2>
+  <span class="section-eyebrow">Benchmarks</span>
+  <h2>Core Metrics</h2>
   <p class="section-lead">
-    Every distributed systems bottleneck in multiplayer game backends — bandwidth explosion, cross-shard duplication, node crashes, and corporate UDP firewalls — is solved in the core substrate.
+    Key measurements from dense 1,000-entity benchmarks and cluster failover testing.
   </p>
 
   <div class="metrics-grid">
@@ -97,10 +97,10 @@ features:
 </div>
 
 <div id="dual-game-proof" class="landing-section">
-  <span class="section-eyebrow">Dual-Game Proof</span>
-  <h2>Two Radically Different MMOs. One Identical Engine.</h2>
+  <span class="section-eyebrow">Dual-Game Showcase</span>
+  <h2>Two Games on the Same Substrate</h2>
   <p class="section-lead">
-    To prove our core crates are genuinely genre-agnostic, the repository builds and deploys two completely different multiplayer games on the exact same cluster binaries and shared economy plugins (<code>InventoryPlugin</code> &amp; <code>TradePlugin</code>).
+    Both games run on the identical cluster binaries and shared economy plugins (<code>InventoryPlugin</code> &amp; <code>TradePlugin</code>).
   </p>
 
   <div class="dual-game-grid">

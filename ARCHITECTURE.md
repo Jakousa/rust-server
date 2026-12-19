@@ -1,6 +1,6 @@
 # Cluster Architecture & System Design
 
-This document details the architectural invariants, distributed synchronization protocols, and subsystem interactions of the distributed Rust MMO server platform.
+This document details the architectural invariants, distributed synchronization protocols, and subsystem interactions of Shardspan.
 
 ---
 
@@ -16,15 +16,15 @@ flowchart TD
     end
 
     subgraph EdgeTier["Edge Ingress Tier"]
-        GW["Edge Gateway (mmo-gateway)\n- WebTransport, QUIC, WebSocket/TLS & TCP Termination\n- Lock-Free Session Router (DashMap)\n- Ephemeral Datagram & Reliable Stream Sinks"]
+        GW["Edge Gateway (shardspan-gateway)\n- WebTransport, QUIC, WebSocket/TLS & TCP Termination\n- Lock-Free Session Router (DashMap)\n- Ephemeral Datagram & Reliable Stream Sinks"]
     end
 
     subgraph SimTier["Authoritative Simulation Cluster"]
-        DIR["Cluster Director (mmo-director)\n- Global Octree Spatial Balancing\n- Resilient Node Discovery & Heartbeat Aggregation\n- Automated 3.5s Orphan Partition Recovery"]
+        DIR["Cluster Director (shardspan-director)\n- Global Octree Spatial Balancing\n- Resilient Node Discovery & Heartbeat Aggregation\n- Automated 3.5s Orphan Partition Recovery"]
         
-        N1["Simulation Node 1 (mmo-node)\n- 20 Hz Fixed Tick Loop\n- Kinematic Anti-Cheat & Action Timers\n- 3D Octree AoI Density Throttling"]
+        N1["Simulation Node 1 (shardspan-node)\n- 20 Hz Fixed Tick Loop\n- Kinematic Anti-Cheat & Action Timers\n- 3D Octree AoI Density Throttling"]
         
-        N2["Simulation Node 2 (mmo-node)\n- Replicated Boundary Ghost Entities\n- Two-Phase Live Migration Engine\n- Cross-Partition RPC Dispatcher"]
+        N2["Simulation Node 2 (shardspan-node)\n- Replicated Boundary Ghost Entities\n- Two-Phase Live Migration Engine\n- Cross-Partition RPC Dispatch"]
     end
 
     subgraph StorageTier["Persistence & PubSub Tier"]
@@ -135,28 +135,28 @@ To minimize network egress bandwidth:
 
 | Crate | Responsibility | Key Abstractions |
 | :--- | :--- | :--- |
-| **`mmo-core`** | Fundamental primitives & math | `Guid`, `ComponentStore`, `SparseOctree`, `CollisionWorld`, `HookDispatcher`, `EventQueue`, `TelemetryServer` |
-| **`mmo-schema`** | Wire serialization & RPCs | `ClientPacket`, `BitWriter`, `BitReader`, `EntityDeltaState`, `ClusterNode`, `GatewayService` |
-| **`mmo-node`** | Authoritative 20 Hz simulation | `TickSimulation`, `KinematicsValidator`, `AoiManager`, `MigrationCoordinator`, `CrossNodeDispatcher` |
-| **`mmo-director`** | Cluster topology & health | `ClusterDirector`, `SpatialRegistry`, `HeartbeatTracker`, `OrphanRecoveryCoordinator` |
-| **`mmo-gateway`** | Edge connection ingress | `GatewayServer`, `SessionRouter`, `WebTransportServer`, `WebSocketServer`, `SessionSink`, `SessionDropGuard` |
-| **`mmo-storage`** | Distributed SQL persistence | `StorageEngine`, `PostgresRepository`, `SqliteRepository`, `TransactionCoordinator`, `TradeCoordinator`, `SocialBus` |
-| **`mmo-gameplay`** | Pluggable game rules & binaries | `CombatPlugin`, `ThreatPlugin`, `InventoryPlugin`, `TradePlugin`, `VillagePlugin`, `AsteroidMiningPlugin`, `NpcMovementPlugin`, `MonsterAiPlugin`, `WasmScriptPlugin` |
-| **`mmo-plugin-voxel`** | Volumetric 3D voxel terrain | `VoxelTerrainPlugin`, `VoxelWorld`, `PaletteChunk`, `VoxelPacketHandler`, `VoxelWriteBehindService` |
-| **`mmo-client-wasm`** | Zero-duplication browser WASM | `WasmClientWorld`, `InterpolationBuffer`, `ClientEntityReplica`, `decode_voxel_chunk_mesh` |
-| **`mmo-loadtest`** | Scale & chaos load harness | `BotSwarm`, `BotSession`, `MovementProfile`, `MetricsCollector` |
+| **`shardspan-core`** | Fundamental primitives & math | `Guid`, `ComponentStore`, `SparseOctree`, `CollisionWorld`, `HookDispatcher`, `EventQueue`, `TelemetryServer` |
+| **`shardspan-schema`** | Wire serialization & RPCs | `ClientPacket`, `BitWriter`, `BitReader`, `EntityDeltaState`, `ClusterNode`, `GatewayService` |
+| **`shardspan-node`** | Authoritative 20 Hz simulation | `TickSimulation`, `KinematicsValidator`, `AoiManager`, `MigrationCoordinator`, `CrossNodeDispatcher` |
+| **`shardspan-director`** | Cluster topology & health | `ClusterDirector`, `SpatialRegistry`, `HeartbeatTracker`, `OrphanRecoveryCoordinator` |
+| **`shardspan-gateway`** | Edge connection ingress | `GatewayServer`, `SessionRouter`, `WebTransportServer`, `WebSocketServer`, `SessionSink`, `SessionDropGuard` |
+| **`shardspan-storage`** | Distributed SQL persistence | `StorageEngine`, `PostgresRepository`, `SqliteRepository`, `TransactionCoordinator`, `TradeCoordinator`, `SocialBus` |
+| **`shardspan-gameplay`** | Pluggable game rules & binaries | `CombatPlugin`, `ThreatPlugin`, `InventoryPlugin`, `TradePlugin`, `VillagePlugin`, `AsteroidMiningPlugin`, `NpcMovementPlugin`, `MonsterAiPlugin`, `WasmScriptPlugin` |
+| **`shardspan-plugin-voxel`** | Volumetric 3D voxel terrain | `VoxelTerrainPlugin`, `VoxelWorld`, `PaletteChunk`, `VoxelPacketHandler`, `VoxelWriteBehindService` |
+| **`shardspan-client-wasm`** | Zero-duplication browser WASM | `WasmClientWorld`, `InterpolationBuffer`, `ClientEntityReplica`, `decode_voxel_chunk_mesh` |
+| **`shardspan-loadtest`** | Scale & chaos load harness | `BotSwarm`, `BotSession`, `MovementProfile`, `MetricsCollector` |
 
 ---
 
 ## 6. Dual-Game Architecture & Plugin Composition
 
-The platform proves strict engine decoupling by composing two radically different games—**Game A: Medieval Village & Barter RPG** (`mmo-village-node`) and **Game B: Competitive 6DoF Voxel Asteroid Miners** (`mmo-asteroid-node`)—out of the identical `mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-schema`, and `mmo-client-wasm` substrate.
+The platform proves strict engine decoupling by composing two radically different games—**Game A: Medieval Village & Barter RPG** (`shardspan-village-node`) and **Game B: Competitive 6DoF Voxel Asteroid Miners** (`shardspan-asteroid-node`)—out of the identical `shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`, `shardspan-schema`, and `shardspan-client-wasm` substrate.
 
 ### Plugin Composition Matrix
 
-| Subsystem / Plugin | Ownership | Game A: Medieval Village & Barter RPG (`mmo-village-node`) | Game B: Competitive 6DoF Voxel Asteroid Miners (`mmo-asteroid-node`) |
+| Subsystem / Plugin | Ownership | Game A: Medieval Village & Barter RPG (`shardspan-village-node`) | Game B: Competitive 6DoF Voxel Asteroid Miners (`shardspan-asteroid-node`) |
 | :--- | :--- | :--- | :--- |
-| **`mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`** | **Shared Core** | Identical runtime crates & container binaries (`mmo-director`, `mmo-gateway`) | Identical runtime crates & container binaries (`mmo-director`, `mmo-gateway`) |
+| **`shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`** | **Shared Core** | Identical runtime crates & container binaries (`shardspan-director`, `shardspan-gateway`) | Identical runtime crates & container binaries (`shardspan-director`, `shardspan-gateway`) |
 | **Kinematic Physics Mode (`crates/node/src/kinematics.rs`)** | **Configured per Node** | `MotionMode::DiscreteGround` (2D XZ surface movement) | `MotionMode::Newtonian6DoF` (3D XYZ zero-G thrusters with damping) |
 | **`InventoryPlugin` (`crates/gameplay/src/inventory.rs`)** | **Shared Plugin** | Coin purse & village item bags (`InventoryComponent`, encumbrance) | Ship cargo hold (`InventoryComponent`, weight & slot limits for ore) |
 | **`TradePlugin` (`crates/gameplay/src/trade.rs`)** | **Shared Plugin** | Atomic two-player village trading via `TradeManager` | Atomic two-player docked pilot ore/credit trading via `TradeManager` |
@@ -168,22 +168,22 @@ The platform proves strict engine decoupling by composing two radically differen
 
 ### Cross-Plugin Decoupling & Zero-Protocol-Change Visual Replication
 
-In Game B (`mmo-asteroid-node`), plugins remain completely decoupled from each other and from core crates:
-1. **Event-Mediated Voxel Harvesting**: `VoxelTerrainPlugin` (`mmo-plugin-voxel`) has zero dependency on `InventoryPlugin`. Instead, `VoxelTickSystem` pushes `VoxelChangeEvent` into `TickContext::events`, and `AsteroidMiningTickSystem` consumes those events on the same 20 Hz tick to grant ore `ItemStack`s into `InventoryComponent`.
-2. **Zero-Schema-Change Ship Shininess**: `AsteroidMiningPlugin` encodes each ship's unbanked cargo value tier (`0..=255`) into `Entity::state_flags` bits `16..23`. `AoiManager` already delta-replicates `state_flags` changes at 20 Hz, allowing the browser renderer to scale metallic emissive/aura shaders without changing wire schemas (`mmo-schema`) or WASM bindings (`mmo-client-wasm`).
+In Game B (`shardspan-asteroid-node`), plugins remain completely decoupled from each other and from core crates:
+1. **Event-Mediated Voxel Harvesting**: `VoxelTerrainPlugin` (`shardspan-plugin-voxel`) has zero dependency on `InventoryPlugin`. Instead, `VoxelTickSystem` pushes `VoxelChangeEvent` into `TickContext::events`, and `AsteroidMiningTickSystem` consumes those events on the same 20 Hz tick to grant ore `ItemStack`s into `InventoryComponent`.
+2. **Zero-Schema-Change Ship Shininess**: `AsteroidMiningPlugin` encodes each ship's unbanked cargo value tier (`0..=255`) into `Entity::state_flags` bits `16..23`. `AoiManager` already delta-replicates `state_flags` changes at 20 Hz, allowing the browser renderer to scale metallic emissive/aura shaders without changing wire schemas (`shardspan-schema`) or WASM bindings (`shardspan-client-wasm`).
 3. **Full-Loot PvP & Safe Station Vault**: Outside the Home Orbital Station safe ring (`(0, 0, 0)`, radius `15.0`), PvP laser shots (`module_id = 0x03`, `sub_opcode = 2`) trigger `CombatPlugin` hull damage and full-loot cargo transfer on `EntityDiedEvent`. Pilots docked inside the safe ring can deposit cargo into permanent `StationVaultComponent` storage (`sub_opcode = 3`) or trade safely via the shared `TradePlugin` (`sub_opcode = 4..=7`).
 
 ### Side-by-Side Dual-Game Kubernetes Topology
 
-Both games are packaged in the unified `mmo-server` [`Dockerfile`](Dockerfile) (bundling `mmo-director`, `mmo-node`, `mmo-village-node`, `mmo-asteroid-node`, `mmo-gateway`, and `mmo-loadtest`) and deployed into isolated Kubernetes namespaces using Kustomize overlays:
+Both games are packaged in the unified `mmo-server` [`Dockerfile`](Dockerfile) (bundling `shardspan-director`, `shardspan-node`, `shardspan-village-node`, `shardspan-asteroid-node`, `shardspan-gateway`, and `shardspan-loadtest`) and deployed into isolated Kubernetes namespaces using Kustomize overlays:
 
 ```mermaid
 flowchart LR
     subgraph NS_V["Namespace: mmo-village (k8s/overlays/game-village)"]
         V_WEB["mmo-web\n(GAME_MODE=village / ?game=village)"]
-        V_GW["mmo-gateway"]
-        V_DIR["mmo-director"]
-        V_NODE["mmo-node StatefulSet\n(exec mmo-village-node)"]
+        V_GW["shardspan-gateway"]
+        V_DIR["shardspan-director"]
+        V_NODE["shardspan-node StatefulSet\n(exec shardspan-village-node)"]
         V_PG[("postgres\n(mmo-village)")]
         V_WEB <--> V_GW
         V_GW <--> V_NODE
@@ -193,9 +193,9 @@ flowchart LR
 
     subgraph NS_A["Namespace: mmo-asteroid (k8s/overlays/game-asteroid)"]
         A_WEB["mmo-web\n(GAME_MODE=asteroid / ?game=asteroid)"]
-        A_GW["mmo-gateway"]
-        A_DIR["mmo-director"]
-        A_NODE["mmo-node StatefulSet\n(exec mmo-asteroid-node)"]
+        A_GW["shardspan-gateway"]
+        A_DIR["shardspan-director"]
+        A_NODE["shardspan-node StatefulSet\n(exec shardspan-asteroid-node)"]
         A_PG[("postgres\n(mmo-asteroid)")]
         A_WEB <--> A_GW
         A_GW <--> A_NODE
@@ -215,14 +215,8 @@ The storage tier separates high-frequency simulation state updates from relation
 
 ---
 
-## 8. Deployment Topologies & Operational Guides
+## 8. Deployment & Operational Guides
 
-| Environment | Entry Point | Topology & Services | Reference |
-| :--- | :--- | :--- | :--- |
-| **Local Single-Command Demo** | `docker compose up -d` | `director`, `node-1` (`mmo-village-node`), `node-2` (`mmo-node`), `gateway`, `web` (`:3000`), optional `storage` & `loadtest` profiles | [`docker-compose.yml`](docker-compose.yml) |
-| **Native Local Dual-Game Dev** | `cargo run --bin mmo-asteroid-node` / `mmo-village-node` + `npm --prefix web run dev` | Local `mmo-director`, `mmo-gateway`, chosen game node binary, and Vite HMR (`?game=village` or `?game=asteroid`) | [`README.md`](README.md) |
-| **Local Kubernetes (`k3d`)** | `./scripts/cluster.sh all` | `k8s/k3d.yaml` + `k8s/overlays/local/` (`mmo-director`, `mmo-gateway`, `mmo-node` StatefulSet, `postgres`, Prometheus `:9090`, Grafana `:3000`) | [`scripts/cluster.sh`](scripts/cluster.sh) |
-| **Dual-Game K8s: Village RPG** | `kubectl kustomize k8s/overlays/game-village` / `kubectl apply -k ...` | Namespace `mmo-village`: shared `mmo-director`/`mmo-gateway`/`postgres`, `mmo-node` running `mmo-village-node`, `mmo-web` serving `village` mode | [`k8s/overlays/game-village/`](k8s/overlays/game-village/kustomization.yaml) |
-| **Dual-Game K8s: Asteroid Miners** | `kubectl kustomize k8s/overlays/game-asteroid` / `kubectl apply -k ...` | Namespace `mmo-asteroid`: shared `mmo-director`/`mmo-gateway`/`postgres`, `mmo-node` running `mmo-asteroid-node`, `mmo-web` serving `asteroid` mode | [`k8s/overlays/game-asteroid/`](k8s/overlays/game-asteroid/kustomization.yaml) |
-| **Cloud PoC & Flux GitOps** | `kubectl apply -k k8s/overlays/cloud` | `k8s/overlays/cloud/` + `k8s/flux-system/` with Let's Encrypt HTTPS ingress, `/cert-hash` routing, UDP `:4433`, WSS `:8443` | [`docs/CLOUD_POC_DEPLOYMENT.md`](docs/CLOUD_POC_DEPLOYMENT.md) |
-| **External Client SDK** | `0x4D4D` Binary Framing | Custom native client connectivity, auth handshake, and `EntityDeltaBatch` decoding | [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md) |
+- Local Docker Compose, native dev, and `k3d` dual-game overlays: [`README.md`](README.md#quickstart--local-development)
+- Cloud PoC VM & Flux v2 GitOps: [`docs/CLOUD_POC_DEPLOYMENT.md`](docs/CLOUD_POC_DEPLOYMENT.md)
+- `0x4D4D` wire protocol & external client SDK: [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md)

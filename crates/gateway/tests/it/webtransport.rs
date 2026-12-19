@@ -73,9 +73,7 @@ async fn test_webtransport_gateway_e2e_full_lifecycle() {
     assert_eq!(server.active_sink_count().unwrap(), 1);
     assert!(server.has_session_sink(session_id).unwrap());
 
-    // -------------------------------------------------------------
-    // Test Case 1: Ingress Movement Datagram
-    // -------------------------------------------------------------
+    // Test case 1: Ingress movement datagram
     let move_pkt = ClientPacket::Movement(MovementPacket {
         entity_id: player_guid.raw(),
         position: Vec3::new(125.0, 10.0, -80.0),
@@ -102,9 +100,7 @@ async fn test_webtransport_gateway_e2e_full_lifecycle() {
         panic!("Expected Movement packet");
     }
 
-    // -------------------------------------------------------------
-    // Test Case 2: Egress Entity Delta Batch Datagram
-    // -------------------------------------------------------------
+    // Test case 2: Egress entity delta batch datagram
     let mob_guid = Guid::new(EntityType::Npc, 1, 2002);
     let batch_pkt = ClientPacket::EntityDeltaBatch(EntityDeltaBatchPacket {
         server_tick: 100,
@@ -150,9 +146,7 @@ async fn test_webtransport_gateway_e2e_full_lifecycle() {
         panic!("Expected EntityDeltaBatch packet");
     }
 
-    // -------------------------------------------------------------
-    // Test Case 3: Reliable Stream Interaction Packet
-    // -------------------------------------------------------------
+    // Test case 3: Reliable stream interaction packet
     let interact_pkt = ClientPacket::Interaction(InteractionPacket {
         source_guid: player_guid.raw(),
         target_guid: mob_guid.raw(),

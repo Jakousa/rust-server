@@ -1,7 +1,6 @@
 # Unity SDK Starter Guide (`shardspan-client-ffi`)
 
-> **Status:** Starter C-ABI binding guide (Epic #274 Foundation).
-> **CEO Escalation Gate 2:** Full first-priority Unity UPM package and C# wrapper investment is gated on **CEO Escalation Gate 2** (engine SDK prioritization after C-ABI foundation validation).
+> **Status:** Experimental C-ABI starter guide.
 
 ## Overview
 Unity projects can bind `shardspan-client-ffi` (`crates/client-ffi/`) via C# `DllImport` P/Invoke to decode `0x4D4D` server packets and encode `ClientPacket::Movement` frames with zero wire-codec duplication.

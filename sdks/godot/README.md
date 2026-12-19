@@ -1,7 +1,6 @@
 # Godot 4 SDK Starter Guide (`shardspan-client-ffi`)
 
-> **Status:** Starter C-ABI binding guide (Epic #274 Foundation).
-> **CEO Escalation Gate 2:** Full first-priority GDExtension plugin development is gated on **CEO Escalation Gate 2** (engine SDK prioritization after C-ABI foundation validation).
+> **Status:** Experimental C-ABI starter guide.
 
 ## Overview
 Godot 4 native extensions (GDExtension C/C++) can link directly against `shardspan-client-ffi` (`crates/client-ffi/`) to decode `0x4D4D` server packets and encode `ClientPacket::Movement` frames without duplicating wire codecs in GDScript.
@@ -26,4 +25,3 @@ Outputs in `target/release/`:
 
 ## Related Docs
 - Wire protocol reference: [`docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md`](../../docs/WIRE_PROTOCOL_AND_CLIENT_SDK.md)
-- Godot GDScript transport guide: [`docs/GODOT_CLIENT_INTEGRATION.md`](../../docs/GODOT_CLIENT_INTEGRATION.md)

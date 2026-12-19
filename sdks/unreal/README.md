@@ -1,7 +1,6 @@
 # Unreal Engine SDK Starter Guide (`shardspan-client-ffi`)
 
-> **Status:** Starter C-ABI binding guide (Epic #274 Foundation).
-> **CEO Escalation Gate 2:** Full first-priority Unreal Engine Plugin (`UCLASS` / `USubsystem` / `FSocket` integration) investment is gated on **CEO Escalation Gate 2** (engine SDK prioritization after C-ABI foundation validation).
+> **Status:** Experimental C-ABI starter guide.
 
 ## Overview
 Unreal Engine 5 C++ modules can link `shardspan-client-ffi` (`crates/client-ffi/`) as a ThirdParty static or dynamic library to decode `0x4D4D` server packets and encode `ClientPacket::Movement` frames.
