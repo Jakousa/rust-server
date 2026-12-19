@@ -4,7 +4,7 @@ export default defineConfig({
   base: '/',
   title: 'Shardspan',
   description:
-    'One Genre-Agnostic Rust Substrate, Any MMO Genre — Server-authoritative distributed virtual world simulation engine.',
+    'A Genre-Agnostic Rust MMO Substrate — Server-authoritative distributed virtual world simulation engine.',
   cleanUrls: true,
   lastUpdated: true,
   ignoreDeadLinks: [/^\/api\//],
@@ -19,6 +19,10 @@ export default defineConfig({
         '../crates/gateway/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/gateway/src/lib.rs',
         '../crates/client-wasm/src/lib.rs': 'https://github.com/Jakousa/shardspan/blob/main/crates/client-wasm/src/lib.rs'
       }
+      const hashMap = {
+        '31-entitydeltastate-and-delta_flags': '_3-1-entitydeltastate-and-delta-flags',
+        '32-authentication--market-error-codes': '_3-2-authentication-market-error-codes'
+      }
       const defaultLinkOpen = md.renderer.rules.link_open || ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
       md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
         const hrefIdx = tokens[idx].attrIndex('href')
@@ -27,6 +31,8 @@ export default defineConfig({
           const [base, hash] = href.split('#')
           if (linkMap[base]) {
             tokens[idx].attrs[hrefIdx][1] = hash ? `${linkMap[base]}#${hash}` : linkMap[base]
+          } else if (!base && hash && hashMap[hash]) {
+            tokens[idx].attrs[hrefIdx][1] = `#${hashMap[hash]}`
           }
         }
         return defaultLinkOpen(tokens, idx, options, env, self)
@@ -43,7 +49,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'One Genre-Agnostic Rust Substrate, Any MMO Genre. 88.05% delta-compression bandwidth reduction, 3.5s autonomous failover, 2PC live migration, HTTP/3 WebTransport + WSS.'
+          'A Genre-Agnostic Rust MMO Substrate. 88.05% delta-compression bandwidth reduction, 3.5s autonomous failover, 2PC live migration, HTTP/3 WebTransport + WSS.'
       }
     ]
   ],
