@@ -1,6 +1,6 @@
 # Developer Documentation Portal
 
-Welcome to the **rust-server** Developer Documentation Portal — your unified technical reference for building, extending, and operating the genre-agnostic distributed Rust MMO engine.
+Welcome to the **Shardspan** Developer Documentation Portal — your unified technical reference for building, extending, and operating the genre-agnostic distributed Rust MMO engine.
 
 ## Documentation Guides
 
@@ -18,7 +18,7 @@ Welcome to the **rust-server** Developer Documentation Portal — your unified t
 
 Browse the full generated Rust API documentation for every workspace crate (`mmo_core`, `mmo_schema`, `mmo_node`, `mmo_gateway`, `mmo_director`, `mmo_storage`, `mmo_gameplay`, `mmo_plugin_voxel`, `mmo_client_wasm`, `mmo_loadtest`):
 
-- <a href="/rust-server/api/index.html">Open Hosted Rustdoc API Reference (<code>/rust-server/api/index.html</code>)</a>
+- <a href="/api/index.html">Open Hosted Rustdoc API Reference (<code>/api/index.html</code>)</a>
 
 ## Quick Links
 

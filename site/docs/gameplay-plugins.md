@@ -46,4 +46,4 @@ Before opening a PR, run the workspace quality gates and verify zero genre-speci
 ./.agents/skills/quality-gates/scripts/check.sh
 ```
 
-See also the [Cluster Architecture](/docs/architecture) dual-game plugin composition matrix and the <a href="/rust-server/api/index.html">Rustdoc API Reference</a> for `mmo_core` and `mmo_gameplay`.
+See also the [Cluster Architecture](/docs/architecture) dual-game plugin composition matrix and the <a href="/api/index.html">Rustdoc API Reference</a> for `mmo_core` and `mmo_gameplay`.

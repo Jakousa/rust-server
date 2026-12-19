@@ -1,8 +1,8 @@
-# Distributed Rust MMO Server Platform
+# Shardspan — Distributed Rust MMO Server Platform
 
-[![Play Live Demo](https://img.shields.io/badge/Play-Live%20Demo-10b981?style=for-the-badge&logo=webassembly&logoColor=white)](https://jakousa.github.io/rust-server/)
-[![Docs & Vision](https://img.shields.io/badge/Docs%20%26%20Vision-Architecture-3b82f6?style=for-the-badge&logo=rust&logoColor=white)](https://jakousa.github.io/rust-server/)
-[![Benchmarks](https://img.shields.io/badge/Benchmarks-88.05%25%20Egress%20Saved-f59e0b?style=for-the-badge&logo=speedtest&logoColor=white)](https://jakousa.github.io/rust-server/benchmarks/)
+[![Play Live Demo](https://img.shields.io/badge/Play-Live%20Demo-10b981?style=for-the-badge&logo=webassembly&logoColor=white)](https://shardspan.com/#live-demo)
+[![Docs & Vision](https://img.shields.io/badge/Docs%20%26%20Vision-Architecture-3b82f6?style=for-the-badge&logo=rust&logoColor=white)](https://shardspan.com/)
+[![Benchmarks](https://img.shields.io/badge/Benchmarks-88.05%25%20Egress%20Saved-f59e0b?style=for-the-badge&logo=speedtest&logoColor=white)](https://shardspan.com/benchmarks/)
 [![Community](https://img.shields.io/badge/Community-Discussions%20%26%20Issues-a855f7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Jakousa/rust-server/discussions)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

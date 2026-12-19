@@ -2,7 +2,7 @@
 layout: home
 
 hero:
-  name: "rust-server"
+  name: "Shardspan"
   text: "One Genre-Agnostic Rust Substrate, Any MMO Genre"
   tagline: "Server-authoritative 3D spatial partitioning, 2PC live entity migration, 88.05% delta-compression bandwidth reduction, and HTTP/3 WebTransport + WSS ingress — proven across two radically different MMO games."
   actions:
@@ -81,7 +81,7 @@ features:
   <span class="section-eyebrow">Architecture</span>
   <h2>Generalized Primitives, Not Hardcoded Tropes</h2>
   <p class="section-lead">
-    Instead of baking fantasy combat or voxel arrays into the network and storage layers, <code>rust-server</code> exposes mathematical and distributed substrates that any game cartridge can compose.
+    Instead of baking fantasy combat or voxel arrays into the network and storage layers, Shardspan exposes mathematical and distributed substrates that any game cartridge can compose.
   </p>
 
 | Core Crate | Responsibility | Genre Assumptions |
@@ -168,7 +168,7 @@ docker compose up -d
     <div class="cta-actions">
       <a class="cta-btn cta-btn-primary" href="#live-demo">Play Live Demo</a>
       <a class="cta-btn cta-btn-secondary" href="#quickstart">Quickstart</a>
-      <a class="cta-btn cta-btn-secondary" href="/rust-server/docs/">Read Developer Docs</a>
+      <a class="cta-btn cta-btn-secondary" href="/docs/">Read Developer Docs</a>
     </div>
   </div>
 </div>

@@ -3,9 +3,10 @@
 > [!NOTE]
 > **Draft Status — Escalation Gate 1**: Review and replace `[CEO REVIEW: ...]` placeholders with final brand naming, custom domain, and live demo URLs before publishing to Show HN, r/rust, or the Rust GameDev Newsletter.
 
-**Title**: Show HN: [CEO REVIEW: final brand name] – Genre-agnostic distributed MMO engine in Rust (HTTP/3 WebTransport, 3D Octree migration, 2 playable games)
+**Title**: Show HN: Shardspan – Genre-agnostic distributed MMO engine in Rust (HTTP/3 WebTransport, 3D Octree migration, 2 playable games)
 
-**Live Demo**: `[CEO REVIEW: custom domain — e.g. https://demo.example.com/?game=village and ?game=asteroid]`  
+**Website & Docs**: `https://shardspan.com`  
+**Live Demo**: `[CEO REVIEW: live cluster URL — e.g. https://play.shardspan.com/?game=village and ?game=asteroid]`  
 **Source**: `https://github.com/Jakousa/rust-server` (MIT Licensed)
 
 ---

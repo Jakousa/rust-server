@@ -1,18 +1,18 @@
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
-  base: '/rust-server/',
-  title: 'rust-server',
+  base: '/',
+  title: 'Shardspan',
   description:
     'One Genre-Agnostic Rust Substrate, Any MMO Genre — Server-authoritative distributed virtual world simulation engine.',
   cleanUrls: true,
   lastUpdated: true,
-  ignoreDeadLinks: [/^\/api\//, /^\/rust-server\/api\//],
+  ignoreDeadLinks: [/^\/api\//],
 
   head: [
     ['meta', { name: 'theme-color', content: '#e05d28' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'rust-server — Genre-Agnostic Rust MMO Engine' }],
+    ['meta', { property: 'og:title', content: 'Shardspan — Genre-Agnostic Distributed Rust MMO Engine' }],
     [
       'meta',
       {
@@ -24,7 +24,7 @@ export default defineConfig({
   ],
 
   themeConfig: {
-    siteTitle: 'rust-server',
+    siteTitle: 'Shardspan',
     nav: [
       { text: 'Platform', link: '/#platform' },
       { text: 'Dual-Game Proof', link: '/#dual-game-proof' },
@@ -59,7 +59,7 @@ export default defineConfig({
     ],
     footer: {
       message: 'Open source under the MIT License. Built for studios, CTOs, and systems engineers.',
-      copyright: 'Copyright © 2026 Jakousa / rust-server'
+      copyright: 'Copyright © 2026 Jakousa / Shardspan'
     }
   }
 })
