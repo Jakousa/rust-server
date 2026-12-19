@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::{
+use shardspan_core::{
     DomainEvent, EntityKey, EntityType, GameplayPlugin, Guid, PluginContext, TickContext,
     TickSystem,
 };
@@ -242,7 +242,7 @@ impl GameplayPlugin for PerceptionPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{BoundingBox3D, EntityStore, EventQueue, Octree};
+    use shardspan_core::{BoundingBox3D, EntityStore, EventQueue, Octree};
 
     #[test]
     fn test_perception_scanning_and_hostile_event_emission() {

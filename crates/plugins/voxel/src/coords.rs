@@ -101,8 +101,8 @@ impl VoxelChunkCoord {
     }
 
     /// Converts this chunk coordinate into the enclosing 64m `SectorCoord3D`.
-    pub fn to_sector(&self) -> mmo_core::world::SectorCoord3D {
-        mmo_core::world::SectorCoord3D::new(
+    pub fn to_sector(&self) -> shardspan_core::world::SectorCoord3D {
+        shardspan_core::world::SectorCoord3D::new(
             self.x.div_euclid(CHUNKS_PER_SECTOR_AXIS),
             self.y.div_euclid(CHUNKS_PER_SECTOR_AXIS),
             self.z.div_euclid(CHUNKS_PER_SECTOR_AXIS),
@@ -211,11 +211,14 @@ mod tests {
     fn test_sector_conversion() {
         let chunk = VoxelChunkCoord::new(4, 4, 4);
         let sector = chunk.to_sector();
-        assert_eq!(sector, mmo_core::world::SectorCoord3D::new(1, 1, 1));
+        assert_eq!(sector, shardspan_core::world::SectorCoord3D::new(1, 1, 1));
 
         let neg_chunk = VoxelChunkCoord::new(-1, -4, -5);
         let neg_sector = neg_chunk.to_sector();
-        assert_eq!(neg_sector, mmo_core::world::SectorCoord3D::new(-1, -1, -2));
+        assert_eq!(
+            neg_sector,
+            shardspan_core::world::SectorCoord3D::new(-1, -1, -2)
+        );
     }
 
     #[test]

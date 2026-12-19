@@ -6,10 +6,10 @@
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-use mmo_core::combat::{CombatEffectOutcome, CombatResolver};
-use mmo_core::entity::state_flags;
-use mmo_core::plugin::EntityIncapacitatedEvent;
-use mmo_core::{
+use shardspan_core::combat::{CombatEffectOutcome, CombatResolver};
+use shardspan_core::entity::state_flags;
+use shardspan_core::plugin::EntityIncapacitatedEvent;
+use shardspan_core::{
     ActionQueue, AttributeId, AttributeSet, DomainEvent, Entity, EntityDamagedEvent, EntityStore,
     EventQueue, GameplayPlugin, Guid, InterruptReason, PluginContext, TickContext, TickSystem,
 };
@@ -447,18 +447,22 @@ fn process_damage_events_inner(
         }
 
         // 1. Interrupt active action if configured with cancel_on_damage
-        if let Some(queue) = target_entity.get_component_mut::<mmo_core::ActionQueue>() {
+        if let Some(queue) = target_entity.get_component_mut::<shardspan_core::ActionQueue>() {
             let should_interrupt = queue
                 .current()
                 .map(|a| a.interrupt_flags.cancel_on_damage)
                 .unwrap_or(false);
             if should_interrupt {
-                queue.interrupt(dmg.target, mmo_core::InterruptReason::Damage, event_queue);
+                queue.interrupt(
+                    dmg.target,
+                    shardspan_core::InterruptReason::Damage,
+                    event_queue,
+                );
             }
         }
 
         // 2. Synchronize with dynamic AttributeSet if attached
-        if let Some(attrs) = target_entity.get_component_mut::<mmo_core::AttributeSet>() {
+        if let Some(attrs) = target_entity.get_component_mut::<shardspan_core::AttributeSet>() {
             if let Ok(new_hp) = attrs.modify_current("health", -effective_damage) {
                 if !has_health_comp && new_hp <= 0.0 {
                     died = true;
@@ -498,7 +502,7 @@ fn process_damage_events_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::EntityType;
+    use shardspan_core::EntityType;
 
     #[test]
     fn test_damage_and_mitigation() {
@@ -531,7 +535,7 @@ mod tests {
         health.current_hp = 50.0;
         store.get_mut(key).unwrap().add_component(health);
 
-        let mut octree = mmo_core::Octree::new(mmo_core::BoundingBox3D::new(
+        let mut octree = shardspan_core::Octree::new(shardspan_core::BoundingBox3D::new(
             (-100.0, -100.0, -100.0),
             (100.0, 100.0, 100.0),
         ));
@@ -603,16 +607,16 @@ mod tests {
         let ent = store.get_mut(v_key).unwrap();
 
         // 1. Attach AttributeSet with health
-        let mut attrs = mmo_core::AttributeSet::new();
+        let mut attrs = shardspan_core::AttributeSet::new();
         attrs.add_attribute("health", 100.0, 0.0, 100.0, 0.0);
         ent.add_component(attrs);
 
         // 2. Attach ActionQueue with active action (cancel_on_damage = true)
-        let mut action_queue = mmo_core::ActionQueue::new();
-        let action = mmo_core::TimedAction::new(
+        let mut action_queue = shardspan_core::ActionQueue::new();
+        let action = shardspan_core::TimedAction::new(
             55,
             3.0,
-            mmo_core::ActionInterruptFlags {
+            shardspan_core::ActionInterruptFlags {
                 cancel_on_movement: true,
                 cancel_on_damage: true,
                 cancel_on_stun: true,
@@ -621,12 +625,17 @@ mod tests {
             None,
         );
         action_queue
-            .start_action(victim, action, mmo_core::QueuePolicy::Replace, &mut queue)
+            .start_action(
+                victim,
+                action,
+                shardspan_core::QueuePolicy::Replace,
+                &mut queue,
+            )
             .unwrap();
         ent.add_component(action_queue);
 
         // Drain start event
-        let _ = queue.drain::<mmo_core::ActionStartedEvent>();
+        let _ = queue.drain::<shardspan_core::ActionStartedEvent>();
 
         // 3. Push damage event
         queue.push(DamageEvent {
@@ -639,17 +648,20 @@ mod tests {
 
         // Verify action was aborted with Damage reason
         let ent = store.get_by_guid(victim).unwrap();
-        let aq = ent.get_component::<mmo_core::ActionQueue>().unwrap();
+        let aq = ent.get_component::<shardspan_core::ActionQueue>().unwrap();
         assert!(!aq.is_busy());
 
-        let interrupted = queue.drain::<mmo_core::ActionInterruptedEvent>();
+        let interrupted = queue.drain::<shardspan_core::ActionInterruptedEvent>();
         assert_eq!(interrupted.len(), 1);
         assert_eq!(interrupted[0].action_id, 55);
-        assert_eq!(interrupted[0].reason, mmo_core::InterruptReason::Damage);
+        assert_eq!(
+            interrupted[0].reason,
+            shardspan_core::InterruptReason::Damage
+        );
 
         // Verify AttributeSet health was decremented by 25.0 -> 75.0
         let current_hp = ent
-            .get_component::<mmo_core::AttributeSet>()
+            .get_component::<shardspan_core::AttributeSet>()
             .unwrap()
             .get_current("health")
             .unwrap();
@@ -703,7 +715,7 @@ mod tests {
     fn test_damage_processing_system_ticks_and_damages_entity() {
         let mut store = EntityStore::new();
         let mut queue = EventQueue::new();
-        let mut octree = mmo_core::Octree::new(mmo_core::BoundingBox3D::new(
+        let mut octree = shardspan_core::Octree::new(shardspan_core::BoundingBox3D::new(
             (-100.0, -100.0, -100.0),
             (100.0, 100.0, 100.0),
         ));
@@ -925,7 +937,7 @@ mod tests {
     fn test_damage_processing_system_preserves_damage_event_in_tick_and_cleans_at_end_of_tick() {
         let mut store = EntityStore::new();
         let mut queue = EventQueue::new();
-        let mut octree = mmo_core::Octree::new(mmo_core::BoundingBox3D::new(
+        let mut octree = shardspan_core::Octree::new(shardspan_core::BoundingBox3D::new(
             (-100.0, -100.0, -100.0),
             (100.0, 100.0, 100.0),
         ));

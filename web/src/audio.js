@@ -1,5 +1,5 @@
 /**
- * Zero-dependency WebAudio procedural synthesizer for OpenSpec MMO.
+ * Zero-dependency WebAudio procedural synthesizer for Shardspan.
  * Provides thruster hum, mining beam + crystalline ore chime, PvP laser + hull hit,
  * docking lock, coin/barter clink, and subtle village ambience.
  *

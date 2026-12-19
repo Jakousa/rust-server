@@ -111,15 +111,15 @@ trap on_signal INT TERM
 
 cd "${REPO_ROOT}"
 
-echo "[dev-local] Building server binaries (mmo-director, mmo-gateway, mmo-gameplay)..."
-cargo build -p mmo-director -p mmo-gateway -p mmo-gameplay --bins
+echo "[dev-local] Building server binaries (shardspan-director, shardspan-gateway, shardspan-gameplay)..."
+cargo build -p shardspan-director -p shardspan-gateway -p shardspan-gameplay --bins
 
 start_village_stack() {
     echo "[dev-local] Starting Village stack..."
     LISTEN_ADDR="127.0.0.1:50051" \
     ADMIN_ADDR="127.0.0.1:9191" \
     GATEWAY_GRPC_ADDR="http://127.0.0.1:50050" \
-        "${BIN_DIR}/mmo-director" &
+        "${BIN_DIR}/shardspan-director" &
     PIDS+=("$!")
 
     NODE_ID="1" \
@@ -127,7 +127,7 @@ start_village_stack() {
     ADMIN_ADDR="127.0.0.1:9192" \
     DIRECTOR_ADDR="http://127.0.0.1:50051" \
     GATEWAY_GRPC_ADDR="http://127.0.0.1:50050" \
-        "${BIN_DIR}/mmo-village-node" &
+        "${BIN_DIR}/shardspan-village-node" &
     PIDS+=("$!")
 
     GATEWAY_ID="gw-village-local" \
@@ -139,7 +139,7 @@ start_village_stack() {
     ADMIN_ADDR="0.0.0.0:9091" \
     DIRECTOR_ADDR="http://127.0.0.1:50051" \
     DEFAULT_NODE_ADDR="127.0.0.1:50052" \
-        "${BIN_DIR}/mmo-gateway" &
+        "${BIN_DIR}/shardspan-gateway" &
     PIDS+=("$!")
 }
 
@@ -148,7 +148,7 @@ start_asteroid_stack() {
     LISTEN_ADDR="127.0.0.1:51051" \
     ADMIN_ADDR="127.0.0.1:9291" \
     GATEWAY_GRPC_ADDR="http://127.0.0.1:51050" \
-        "${BIN_DIR}/mmo-director" &
+        "${BIN_DIR}/shardspan-director" &
     PIDS+=("$!")
 
     NODE_ID="1" \
@@ -156,7 +156,7 @@ start_asteroid_stack() {
     ADMIN_ADDR="127.0.0.1:9292" \
     DIRECTOR_ADDR="http://127.0.0.1:51051" \
     GATEWAY_GRPC_ADDR="http://127.0.0.1:51050" \
-        "${BIN_DIR}/mmo-asteroid-node" &
+        "${BIN_DIR}/shardspan-asteroid-node" &
     PIDS+=("$!")
 
     GATEWAY_ID="gw-asteroid-local" \
@@ -168,7 +168,7 @@ start_asteroid_stack() {
     ADMIN_ADDR="0.0.0.0:9092" \
     DIRECTOR_ADDR="http://127.0.0.1:51051" \
     DEFAULT_NODE_ADDR="127.0.0.1:51052" \
-        "${BIN_DIR}/mmo-gateway" &
+        "${BIN_DIR}/shardspan-gateway" &
     PIDS+=("$!")
 }
 

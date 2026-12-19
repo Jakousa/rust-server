@@ -18,11 +18,11 @@ hero:
 
 features:
   - title: Genre-Agnostic Core Substrate
-    details: Core crates (mmo-core, mmo-node, mmo-director, mmo-gateway, mmo-storage, mmo-schema) contain zero hardcoded RPG or genre assumptions. Mechanics live in decoupled GameplayPlugin modules.
+    details: Core crates (shardspan-core, shardspan-node, shardspan-director, shardspan-gateway, shardspan-storage, shardspan-schema) contain zero hardcoded RPG or genre assumptions. Mechanics live in decoupled GameplayPlugin modules.
   - title: Strict 20 Hz Server Authority
     details: Fixed-step simulation loop validates kinematic boundaries, RFC 1982 sequence continuity, and server monotonic Δt to eliminate speed hacks, teleportation, and time banking.
-  - title: Single mmo-schema Rust/WASM Codec
-    details: One 0x4D4D binary wire protocol compiled natively for Rust servers and to WebAssembly (mmo-client-wasm) for Three.js browser clients — zero duplicated serialization code.
+  - title: Single shardspan-schema Rust/WASM Codec
+    details: One 0x4D4D binary wire protocol compiled natively for Rust servers and to WebAssembly (shardspan-client-wasm) for Three.js browser clients — zero duplicated serialization code.
   - title: Production SQL & ACID Trading
     details: Dual-engine PostgreSQL and SQLite persistence with write-behind coalesced snapshots, 2PC container transfers, and deadlock-free ACID player-to-player trading.
 ---
@@ -60,7 +60,7 @@ features:
       <div class="metric-value">H3 + :8443</div>
       <div class="metric-label">WebTransport + WSS Fallback</div>
       <div class="metric-desc">
-        Browser clients connect over HTTP/3 WebTransport (:4433/udp) and automatically fall back to WebSocket/TLS (:8443/tcp) on UDP-restricted networks via one <code>mmo-schema</code> codec.
+        Browser clients connect over HTTP/3 WebTransport (:4433/udp) and automatically fall back to WebSocket/TLS (:8443/tcp) on UDP-restricted networks via one <code>shardspan-schema</code> codec.
       </div>
     </div>
   </div>
@@ -86,13 +86,13 @@ features:
 
 | Core Crate | Responsibility | Genre Assumptions |
 | :--- | :--- | :--- |
-| `mmo-core` | Generational 64-bit GUIDs, dynamic ECS `ComponentStore`, Sparse 3D Octree, `CollisionWorld` | **Zero** |
-| `mmo-schema` | `0x4D4D` binary framing, LEB128 varints, bit-packed codecs, gRPC cluster schemas | **Zero** |
-| `mmo-node` | 20 Hz authoritative simulation loop, kinematic anti-cheat, AoI, 2PC live migration | **Zero** |
-| `mmo-director` | Global octree spatial balancing, node registration, 3.5s orphan partition failover | **Zero** |
-| `mmo-gateway` | HTTP/3 WebTransport, `:8443` WSS fallback, QUIC UDP, TCP, lock-free `DashMap` routing | **Zero** |
-| `mmo-storage` | Dual PostgreSQL/SQLite persistence, 2PC containers, ACID trade/escrow, write-behind snapshots | **Zero** |
-| `mmo-client-wasm` | Pure Rust WebAssembly leaf crate for browser delta/voxel decoding & Hermite/LERP smoothing | **Zero** |
+| `shardspan-core` | Generational 64-bit GUIDs, dynamic ECS `ComponentStore`, Sparse 3D Octree, `CollisionWorld` | **Zero** |
+| `shardspan-schema` | `0x4D4D` binary framing, LEB128 varints, bit-packed codecs, gRPC cluster schemas | **Zero** |
+| `shardspan-node` | 20 Hz authoritative simulation loop, kinematic anti-cheat, AoI, 2PC live migration | **Zero** |
+| `shardspan-director` | Global octree spatial balancing, node registration, 3.5s orphan partition failover | **Zero** |
+| `shardspan-gateway` | HTTP/3 WebTransport, `:8443` WSS fallback, QUIC UDP, TCP, lock-free `DashMap` routing | **Zero** |
+| `shardspan-storage` | Dual PostgreSQL/SQLite persistence, 2PC containers, ACID trade/escrow, write-behind snapshots | **Zero** |
+| `shardspan-client-wasm` | Pure Rust WebAssembly leaf crate for browser delta/voxel decoding & Hermite/LERP smoothing | **Zero** |
 
 </div>
 
@@ -105,7 +105,7 @@ features:
 
   <div class="dual-game-grid">
     <div class="game-card">
-      <span class="game-badge">mmo-village-node · ?game=village</span>
+      <span class="game-badge">shardspan-village-node · ?game=village</span>
       <h3>Medieval Village &amp; Barter RPG</h3>
       <ul>
         <li><strong>Kinematics</strong>: <code>MotionMode::DiscreteGround</code> (2D XZ movement + orbit camera)</li>
@@ -115,7 +115,7 @@ features:
       </ul>
     </div>
     <div class="game-card">
-      <span class="game-badge">mmo-asteroid-node · ?game=asteroid</span>
+      <span class="game-badge">shardspan-asteroid-node · ?game=asteroid</span>
       <h3>6DoF Voxel Asteroid Miners</h3>
       <ul>
         <li><strong>Kinematics</strong>: <code>MotionMode::Newtonian6DoF</code> (3D XYZ zero-G thrusters)</li>
@@ -136,8 +136,8 @@ features:
 
 ```bash
 # Clone and boot the full distributed stack via Docker Compose
-git clone https://github.com/Jakousa/rust-server.git
-cd rust-server
+git clone https://github.com/Jakousa/shardspan.git
+cd shardspan
 docker compose up -d
 ```
 

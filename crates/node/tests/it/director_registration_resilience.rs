@@ -7,17 +7,19 @@ use tokio::sync::{oneshot, RwLock};
 use tokio_stream::wrappers::TcpListenerStream;
 use tonic::transport::Server;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::{BoundingBox3D, TelemetryServer};
-use mmo_director::coordinator::GlobalOctreeCoordinator;
-use mmo_director::registry::NodeRegistry;
-use mmo_director::service::DirectorServiceImpl;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::{GatewayServer, GatewayServiceServer};
-use mmo_node::network::NodeServiceImpl;
-use mmo_node::runner::{run_director_registration_and_heartbeat_loop, DirectorHeartbeatConfig};
-use mmo_node::sim::TickSimulation;
-use mmo_schema::cluster::director_service_server::DirectorServiceServer;
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::{BoundingBox3D, TelemetryServer};
+use shardspan_director::coordinator::GlobalOctreeCoordinator;
+use shardspan_director::registry::NodeRegistry;
+use shardspan_director::service::DirectorServiceImpl;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::{GatewayServer, GatewayServiceServer};
+use shardspan_node::network::NodeServiceImpl;
+use shardspan_node::runner::{
+    run_director_registration_and_heartbeat_loop, DirectorHeartbeatConfig,
+};
+use shardspan_node::sim::TickSimulation;
+use shardspan_schema::cluster::director_service_server::DirectorServiceServer;
 
 async fn spawn_director_on(
     listener: TcpListener,
@@ -298,21 +300,24 @@ async fn test_reregistration_lease_timeout_marks_unready_and_fences() {
 
 #[derive(Default)]
 struct TelemetryInspectingDirector {
-    heartbeats: std::sync::Mutex<Vec<mmo_schema::cluster::HeartbeatRequest>>,
-    split_reports: std::sync::Mutex<Vec<mmo_schema::cluster::SplitReportRequest>>,
-    instance_heartbeats: std::sync::Mutex<Vec<mmo_schema::cluster::InstanceHeartbeatRequest>>,
+    heartbeats: std::sync::Mutex<Vec<shardspan_schema::cluster::HeartbeatRequest>>,
+    split_reports: std::sync::Mutex<Vec<shardspan_schema::cluster::SplitReportRequest>>,
+    instance_heartbeats: std::sync::Mutex<Vec<shardspan_schema::cluster::InstanceHeartbeatRequest>>,
     trigger_split: std::sync::atomic::AtomicBool,
 }
 
 #[tonic::async_trait]
-impl mmo_schema::cluster::director_service_server::DirectorService for TelemetryInspectingDirector {
+impl shardspan_schema::cluster::director_service_server::DirectorService
+    for TelemetryInspectingDirector
+{
     async fn register_node(
         &self,
-        request: tonic::Request<mmo_schema::cluster::RegisterNodeRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::RegisterNodeResponse>, tonic::Status> {
+        request: tonic::Request<shardspan_schema::cluster::RegisterNodeRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::RegisterNodeResponse>, tonic::Status>
+    {
         let req = request.into_inner();
         Ok(tonic::Response::new(
-            mmo_schema::cluster::RegisterNodeResponse {
+            shardspan_schema::cluster::RegisterNodeResponse {
                 success: true,
                 message: "ok".to_string(),
                 assigned_node_id: req.node_id,
@@ -323,12 +328,12 @@ impl mmo_schema::cluster::director_service_server::DirectorService for Telemetry
 
     async fn heartbeat(
         &self,
-        request: tonic::Request<mmo_schema::cluster::HeartbeatRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::HeartbeatResponse>, tonic::Status> {
+        request: tonic::Request<shardspan_schema::cluster::HeartbeatRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::HeartbeatResponse>, tonic::Status> {
         self.heartbeats.lock().unwrap().push(request.into_inner());
         let should_split = self.trigger_split.load(std::sync::atomic::Ordering::SeqCst);
         Ok(tonic::Response::new(
-            mmo_schema::cluster::HeartbeatResponse {
+            shardspan_schema::cluster::HeartbeatResponse {
                 acknowledged: true,
                 should_split,
                 topology_epoch: 1,
@@ -339,13 +344,14 @@ impl mmo_schema::cluster::director_service_server::DirectorService for Telemetry
 
     async fn report_split(
         &self,
-        request: tonic::Request<mmo_schema::cluster::SplitReportRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::SplitReportResponse>, tonic::Status> {
+        request: tonic::Request<shardspan_schema::cluster::SplitReportRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::SplitReportResponse>, tonic::Status>
+    {
         let req = request.into_inner();
         let nid = req.node_id;
         self.split_reports.lock().unwrap().push(req);
         Ok(tonic::Response::new(
-            mmo_schema::cluster::SplitReportResponse {
+            shardspan_schema::cluster::SplitReportResponse {
                 acknowledged: true,
                 assigned_node_ids: vec![nid, 99, 99, 99, 99, 99, 99, 99],
                 topology_epoch: 2,
@@ -357,44 +363,47 @@ impl mmo_schema::cluster::director_service_server::DirectorService for Telemetry
 
     async fn register_gateway(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::RegisterGatewayRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::RegisterGatewayResponse>, tonic::Status> {
+        _request: tonic::Request<shardspan_schema::cluster::RegisterGatewayRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::RegisterGatewayResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn gateway_heartbeat(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::GatewayHeartbeatRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::GatewayHeartbeatResponse>, tonic::Status> {
+        _request: tonic::Request<shardspan_schema::cluster::GatewayHeartbeatRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::GatewayHeartbeatResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn create_instance(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::CreateInstanceRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::CreateInstanceResponse>, tonic::Status> {
+        _request: tonic::Request<shardspan_schema::cluster::CreateInstanceRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::CreateInstanceResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn terminate_instance(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::TerminateInstanceRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::TerminateInstanceResponse>, tonic::Status>
+        _request: tonic::Request<shardspan_schema::cluster::TerminateInstanceRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::TerminateInstanceResponse>, tonic::Status>
     {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn instance_heartbeat(
         &self,
-        request: tonic::Request<mmo_schema::cluster::InstanceHeartbeatRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::InstanceHeartbeatResponse>, tonic::Status>
+        request: tonic::Request<shardspan_schema::cluster::InstanceHeartbeatRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::InstanceHeartbeatResponse>, tonic::Status>
     {
         self.instance_heartbeats
             .lock()
             .unwrap()
             .push(request.into_inner());
         Ok(tonic::Response::new(
-            mmo_schema::cluster::InstanceHeartbeatResponse {
+            shardspan_schema::cluster::InstanceHeartbeatResponse {
                 acknowledged: true,
                 should_terminate: false,
             },
@@ -403,31 +412,36 @@ impl mmo_schema::cluster::director_service_server::DirectorService for Telemetry
 
     async fn issue_realm_transfer_claim(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::IssueRealmTransferClaimRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::IssueRealmTransferClaimResponse>, tonic::Status>
-    {
+        _request: tonic::Request<shardspan_schema::cluster::IssueRealmTransferClaimRequest>,
+    ) -> Result<
+        tonic::Response<shardspan_schema::cluster::IssueRealmTransferClaimResponse>,
+        tonic::Status,
+    > {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn verify_realm_transfer_claim(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::VerifyRealmTransferClaimRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::VerifyRealmTransferClaimResponse>, tonic::Status>
-    {
+        _request: tonic::Request<shardspan_schema::cluster::VerifyRealmTransferClaimRequest>,
+    ) -> Result<
+        tonic::Response<shardspan_schema::cluster::VerifyRealmTransferClaimResponse>,
+        tonic::Status,
+    > {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn deregister_node(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::DeregisterNodeRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::DeregisterNodeResponse>, tonic::Status> {
+        _request: tonic::Request<shardspan_schema::cluster::DeregisterNodeRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::DeregisterNodeResponse>, tonic::Status>
+    {
         Err(tonic::Status::unimplemented("unused"))
     }
 
     async fn deregister_gateway(
         &self,
-        _request: tonic::Request<mmo_schema::cluster::DeregisterGatewayRequest>,
-    ) -> Result<tonic::Response<mmo_schema::cluster::DeregisterGatewayResponse>, tonic::Status>
+        _request: tonic::Request<shardspan_schema::cluster::DeregisterGatewayRequest>,
+    ) -> Result<tonic::Response<shardspan_schema::cluster::DeregisterGatewayResponse>, tonic::Status>
     {
         Err(tonic::Status::unimplemented("unused"))
     }
@@ -523,11 +537,11 @@ async fn test_heartbeat_reports_real_telemetry_and_updates_current_bounds_on_spl
 
     {
         let splits = mock.split_reports.lock().unwrap();
-        let first_orig = mmo_director::proto_bbox_to_bounding_box_3d(
+        let first_orig = shardspan_director::proto_bbox_to_bounding_box_3d(
             splits[0].original_bounds.as_ref().unwrap(),
         )
         .unwrap();
-        let second_orig = mmo_director::proto_bbox_to_bounding_box_3d(
+        let second_orig = shardspan_director::proto_bbox_to_bounding_box_3d(
             splits[1].original_bounds.as_ref().unwrap(),
         )
         .unwrap();

@@ -1,7 +1,7 @@
 //! Edge Gateway Server and Packet Dispatcher.
 //!
 //! Handles client connection listening, binary packet framing via FlatBuffers /
-//! `mmo_schema::client::ClientPacket::decode_frame`, extracting acting GUIDs / session IDs,
+//! `shardspan_schema::client::ClientPacket::decode_frame`, extracting acting GUIDs / session IDs,
 //! and dynamically dispatching packets to authoritative simulation nodes via `SessionRouter`.
 
 pub mod auth_handshake;
@@ -29,12 +29,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 
-use mmo_core::guid::Guid;
-use mmo_schema::client::{ClientCodecError, ClientPacket};
-use mmo_schema::cluster::director_service_client::DirectorServiceClient;
-use mmo_schema::cluster::{GatewayHeartbeatRequest, RegisterGatewayRequest};
-use mmo_storage::cache::{SessionCacheBackend, SessionData};
-use mmo_storage::db::StorageError;
+use shardspan_core::guid::Guid;
+use shardspan_schema::client::{ClientCodecError, ClientPacket};
+use shardspan_schema::cluster::director_service_client::DirectorServiceClient;
+use shardspan_schema::cluster::{GatewayHeartbeatRequest, RegisterGatewayRequest};
+use shardspan_storage::cache::{SessionCacheBackend, SessionData};
+use shardspan_storage::db::StorageError;
 
 use crate::backhaul::BackhaulPool;
 use crate::interceptor::EdgePacketInterceptor;
@@ -46,7 +46,7 @@ use crate::social::GatewaySubscriptionManager;
 /// Converts protobuf partition assignments from Director into validated `PartitionRoute` entries,
 /// skipping assignments with missing/non-finite/inverted bounds or empty node addresses.
 fn parse_proto_partitions(
-    proto_partitions: &[mmo_schema::cluster::PartitionAssignment],
+    proto_partitions: &[shardspan_schema::cluster::PartitionAssignment],
 ) -> Vec<PartitionRoute> {
     proto_partitions
         .iter()
@@ -71,7 +71,10 @@ fn parse_proto_partitions(
                 return None;
             }
             Some(PartitionRoute {
-                bounds: mmo_core::BoundingBox3D::new((min.x, min.y, min.z), (max.x, max.y, max.z)),
+                bounds: shardspan_core::BoundingBox3D::new(
+                    (min.x, min.y, min.z),
+                    (max.x, max.y, max.z),
+                ),
                 node_id: p.node_id,
                 node_address: trimmed.to_string(),
             })
@@ -149,7 +152,7 @@ pub struct GatewayServer {
     session_counter: Arc<AtomicU64>,
     packet_tx: Option<mpsc::Sender<RoutedPacket>>,
     cache: Option<Arc<dyn SessionCacheBackend>>,
-    social_bus: Option<Arc<dyn mmo_storage::SocialBus>>,
+    social_bus: Option<Arc<dyn shardspan_storage::SocialBus>>,
     session_sinks: Arc<DashMap<u64, SessionSink>>,
     backhaul_pool: Arc<BackhaulPool>,
     authenticator: Option<Arc<crate::auth::EdgeAuthenticator>>,
@@ -279,36 +282,36 @@ impl GatewayServer {
     }
 
     /// Sets an optional social pub/sub message bus backend.
-    pub fn with_social_bus(mut self, social_bus: Arc<dyn mmo_storage::SocialBus>) -> Self {
+    pub fn with_social_bus(mut self, social_bus: Arc<dyn shardspan_storage::SocialBus>) -> Self {
         self.social_bus = Some(social_bus);
         self
     }
 
     /// Accesses the social bus, if configured.
-    pub fn social_bus(&self) -> Option<&Arc<dyn mmo_storage::SocialBus>> {
+    pub fn social_bus(&self) -> Option<&Arc<dyn shardspan_storage::SocialBus>> {
         self.social_bus.as_ref()
     }
 
     /// Publishes a chat message to the social bus.
     pub async fn dispatch_chat(
         &self,
-        message: mmo_storage::ChatMessage,
-    ) -> Result<(), mmo_storage::SocialBusError> {
+        message: shardspan_storage::ChatMessage,
+    ) -> Result<(), shardspan_storage::SocialBusError> {
         if let Some(bus) = &self.social_bus {
             let topic = match message.channel {
-                mmo_storage::ChatChannel::Global => "chat:global".to_string(),
-                mmo_storage::ChatChannel::Area => "chat:area".to_string(),
-                mmo_storage::ChatChannel::Guild => {
+                shardspan_storage::ChatChannel::Global => "chat:global".to_string(),
+                shardspan_storage::ChatChannel::Area => "chat:area".to_string(),
+                shardspan_storage::ChatChannel::Guild => {
                     format!("chat:guild:{}", message.target_guid.unwrap_or(0))
                 }
-                mmo_storage::ChatChannel::Party => {
+                shardspan_storage::ChatChannel::Party => {
                     format!("chat:party:{}", message.target_guid.unwrap_or(0))
                 }
-                mmo_storage::ChatChannel::Whisper => {
+                shardspan_storage::ChatChannel::Whisper => {
                     format!("whisper:{}", message.target_guid.unwrap_or(0))
                 }
             };
-            bus.publish(&topic, &mmo_storage::SocialEnvelope::Chat(message))
+            bus.publish(&topic, &shardspan_storage::SocialEnvelope::Chat(message))
                 .await?;
         }
         Ok(())
@@ -508,7 +511,7 @@ impl GatewayServer {
     ///    then closes all remaining session sinks and pub/sub subscriptions.
     pub async fn drain_and_shutdown(
         &self,
-        telemetry: &mmo_core::TelemetryServer,
+        telemetry: &shardspan_core::TelemetryServer,
         heartbeat_handle: Option<tokio::task::JoinHandle<()>>,
         director_addr: &str,
         gateway_id: &str,
@@ -533,7 +536,7 @@ impl GatewayServer {
                     .await
                     .map_err(|e| e.to_string())?;
                 client
-                    .deregister_gateway(mmo_schema::cluster::DeregisterGatewayRequest {
+                    .deregister_gateway(shardspan_schema::cluster::DeregisterGatewayRequest {
                         gateway_id: gw_id,
                     })
                     .await
@@ -888,11 +891,11 @@ impl GatewayServer {
                             "Client disconnected before authentication",
                         )));
                     }
-                    if buf.len() > mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE {
+                    if buf.len() > shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE {
                         return Err(GatewayError::Codec(
-                            mmo_schema::client::ClientCodecError::PacketTooLarge {
+                            shardspan_schema::client::ClientCodecError::PacketTooLarge {
                                 size: buf.len(),
-                                max: mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE,
+                                max: shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE,
                             },
                         ));
                     }
@@ -1147,8 +1150,8 @@ impl GatewayServer {
         session_id: u64,
     ) -> Result<(), GatewayError> {
         const MAX_CONCURRENT_BI_STREAMS: usize = 16;
-        const MAX_STREAM_BUFFER: usize =
-            mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE + mmo_schema::client::HEADER_SIZE;
+        const MAX_STREAM_BUFFER: usize = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
 
         struct StreamTasksGuard(Vec<tokio::task::AbortHandle>);
         impl Drop for StreamTasksGuard {
@@ -1319,11 +1322,11 @@ impl GatewayServer {
                             return Err(GatewayError::Codec(e));
                         }
                     }
-                    if buf.len() > mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE {
+                    if buf.len() > shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE {
                         return Err(GatewayError::Codec(
-                            mmo_schema::client::ClientCodecError::PacketTooLarge {
+                            shardspan_schema::client::ClientCodecError::PacketTooLarge {
                                 size: buf.len(),
-                                max: mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE,
+                                max: shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE,
                             },
                         ));
                     }
@@ -1332,11 +1335,11 @@ impl GatewayServer {
                             metrics::counter!("mmo_gateway_bytes_received_total")
                                 .increment(n as u64);
                             buf.extend_from_slice(&chunk[..n]);
-                            if buf.len() > mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE {
+                            if buf.len() > shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE {
                                 return Err(GatewayError::Codec(
-                                    mmo_schema::client::ClientCodecError::PacketTooLarge {
+                                    shardspan_schema::client::ClientCodecError::PacketTooLarge {
                                         size: buf.len(),
-                                        max: mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE,
+                                        max: shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE,
                                     },
                                 ));
                             }
@@ -1531,8 +1534,8 @@ impl GatewayServer {
 mod tests {
     use super::*;
     use bytes::Bytes;
-    use mmo_core::guid::EntityType;
-    use mmo_schema::client::{InteractionPacket, InteractionType, MovementPacket, Vec3};
+    use shardspan_core::guid::EntityType;
+    use shardspan_schema::client::{InteractionPacket, InteractionType, MovementPacket, Vec3};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]
@@ -1780,7 +1783,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_gateway_server_with_cache_backend() {
-        use mmo_storage::cache::MemoryCache;
+        use shardspan_storage::cache::MemoryCache;
 
         let router = Arc::new(SessionRouter::new());
         let cache = Arc::new(MemoryCache::new());
@@ -1847,7 +1850,7 @@ mod tests {
         assert!(!server.has_session_sink(3).unwrap());
 
         // Send to session 1
-        let pkt = ClientPacket::EntityDespawn(mmo_schema::client::EntityDespawnPacket {
+        let pkt = ClientPacket::EntityDespawn(shardspan_schema::client::EntityDespawnPacket {
             entity_id: 12345,
         });
         assert!(server.send_packet_to_session(1, &pkt).await.unwrap());
@@ -1898,7 +1901,7 @@ mod tests {
         assert!(server_clone.has_session_sink(session_id).unwrap());
 
         // Send an EntityState packet downstream from server to client
-        let entity_state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let entity_state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: 8888,
             position: Vec3::new(10.0, 20.0, 30.0),
             velocity: Vec3::new(1.0, 0.0, 0.0),
@@ -1944,17 +1947,18 @@ mod tests {
         });
         assert!(is_ephemeral_packet(&move_pkt.encode()));
 
-        let entity_state_pkt = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
-            entity_id: 1,
-            position: Vec3::ZERO,
-            velocity: Vec3::ZERO,
-            yaw: 0.0,
-            pitch: 0.0,
-            health: 100,
-            max_health: 100,
-            state_flags: 0,
-            timestamp: 0,
-        });
+        let entity_state_pkt =
+            ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
+                entity_id: 1,
+                position: Vec3::ZERO,
+                velocity: Vec3::ZERO,
+                yaw: 0.0,
+                pitch: 0.0,
+                health: 100,
+                max_health: 100,
+                state_flags: 0,
+                timestamp: 0,
+            });
         assert!(is_ephemeral_packet(&entity_state_pkt.encode()));
 
         let interact_pkt = ClientPacket::Interaction(InteractionPacket {
@@ -2044,7 +2048,7 @@ mod tests {
         assert_eq!(routed_interact.packet, interact_pkt);
 
         // 3. Bidirectional Stream Ping -> Pong
-        let ping_pkt = ClientPacket::Ping(mmo_schema::client::PingPacket { timestamp: 7777 });
+        let ping_pkt = ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: 7777 });
         client
             .send_packet_stream(&ping_pkt)
             .await
@@ -2063,7 +2067,7 @@ mod tests {
         }
 
         // 4. Downstream ephemeral broadcast from server via datagram
-        let entity_state = ClientPacket::EntityState(mmo_schema::client::EntityStatePacket {
+        let entity_state = ClientPacket::EntityState(shardspan_schema::client::EntityStatePacket {
             entity_id: 12345,
             position: Vec3::new(5.0, 6.0, 7.0),
             velocity: Vec3::ZERO,
@@ -2131,7 +2135,7 @@ mod tests {
         tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
 
         // 1. Send Ping via datagram -> Should receive Pong via datagram, and packet_rx should NOT receive anything
-        let ping = ClientPacket::Ping(mmo_schema::client::PingPacket { timestamp: 8888 });
+        let ping = ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: 8888 });
         client.send_datagram(&ping).expect("send datagram ping");
 
         let pong_dgram =
@@ -2148,7 +2152,7 @@ mod tests {
         assert!(packet_rx.try_recv().is_err());
 
         // 2. Send SocialMessage via datagram -> intercept_handler intercepts it, and packet_rx should NOT receive anything
-        let chat = ClientPacket::SocialMessage(mmo_schema::client::SocialMessagePacket {
+        let chat = ClientPacket::SocialMessage(shardspan_schema::client::SocialMessagePacket {
             channel_type: 0,
             sender_guid: player_guid.raw(),
             sender_name: "Hero".to_string(),
@@ -2162,11 +2166,12 @@ mod tests {
 
         // 3. Stream isolation: open another bidirectional stream and verify downstream push still works
         let (mut extra_send, _extra_recv) = client.connection.open_bi().await.unwrap();
-        let stream_ping = ClientPacket::Ping(mmo_schema::client::PingPacket { timestamp: 9999 });
+        let stream_ping =
+            ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: 9999 });
         extra_send.write_all(&stream_ping.encode()).await.unwrap();
 
         let interaction_res =
-            ClientPacket::InteractionResult(mmo_schema::client::InteractionResultPacket {
+            ClientPacket::InteractionResult(shardspan_schema::client::InteractionResultPacket {
                 action_id: 42,
                 success: true,
                 error_code: 0,
@@ -2221,7 +2226,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_gateway_telemetry_metrics() {
-        let telemetry = mmo_core::TelemetryServer::init().unwrap();
+        let telemetry = shardspan_core::TelemetryServer::init().unwrap();
         let router = Arc::new(SessionRouter::new());
         let server = GatewayServer::new(router);
 
@@ -2232,7 +2237,7 @@ mod tests {
         let render_active = telemetry.render_metrics();
         assert!(render_active.contains("mmo_gateway_active_sessions"));
 
-        let ping = ClientPacket::Ping(mmo_schema::client::PingPacket { timestamp: 12345 });
+        let ping = ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: 12345 });
         server
             .send_packet_to_session(session_id, &ping)
             .await
@@ -2259,7 +2264,7 @@ mod tests {
         let router = Arc::new(SessionRouter::new());
         let service = GatewayServiceImpl::new(Arc::clone(&router));
 
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 100);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 100);
         let session_id = 77;
         let initial_node = "127.0.0.1:50051".to_string();
         router.register_session(session_id, guid, initial_node);
@@ -2293,8 +2298,8 @@ mod tests {
         let router = Arc::new(SessionRouter::new());
         let service = GatewayServiceImpl::new(Arc::clone(&router));
 
-        let guid1 = Guid::new(mmo_core::guid::EntityType::Player, 1, 101);
-        let guid2 = Guid::new(mmo_core::guid::EntityType::Player, 1, 102);
+        let guid1 = Guid::new(shardspan_core::guid::EntityType::Player, 1, 101);
+        let guid2 = Guid::new(shardspan_core::guid::EntityType::Player, 1, 102);
         let s1 = 81;
         let s2 = 82;
         let initial_node = "127.0.0.1:50051".to_string();
@@ -2311,7 +2316,7 @@ mod tests {
             Some("127.0.0.1:50051")
         );
 
-        let batch_req = tonic::Request::new(mmo_schema::cluster::BatchRouteUpdateRequest {
+        let batch_req = tonic::Request::new(shardspan_schema::cluster::BatchRouteUpdateRequest {
             updates: vec![
                 RouteUpdateRequest {
                     guid: guid1.raw(),
@@ -2361,7 +2366,7 @@ mod tests {
         sinks.insert(99, SessionSink::new(dtx, stx));
 
         let service = GatewayServiceImpl::with_sinks(Arc::clone(&router), Arc::clone(&sinks));
-        let guid = Guid::new(mmo_core::guid::EntityType::Player, 1, 999);
+        let guid = Guid::new(shardspan_core::guid::EntityType::Player, 1, 999);
         router.register_session(99, guid, "127.0.0.1:50051".to_string());
 
         assert_eq!(
@@ -2442,12 +2447,13 @@ mod tests {
             .register_session_sink(session_id, SessionSink::new(dtx, stx))
             .unwrap();
 
-        let pkt = ClientPacket::InteractionResult(mmo_schema::client::InteractionResultPacket {
-            action_id: 1,
-            success: true,
-            error_code: 0,
-            payload: Vec::new(),
-        });
+        let pkt =
+            ClientPacket::InteractionResult(shardspan_schema::client::InteractionResultPacket {
+                action_id: 1,
+                success: true,
+                error_code: 0,
+                payload: Vec::new(),
+            });
 
         // First 2 sends succeed and fill the channel
         assert!(server
@@ -2487,7 +2493,7 @@ mod tests {
             .unwrap();
         assert_eq!(server.active_sink_count().unwrap(), 1);
 
-        let telemetry = mmo_core::TelemetryServer::init().unwrap();
+        let telemetry = shardspan_core::TelemetryServer::init().unwrap();
         telemetry.mark_ready();
         assert!(telemetry.is_ready());
 
@@ -2514,7 +2520,7 @@ mod tests {
 
     #[test]
     fn test_parse_proto_partitions_filters_invalid_entries_and_trims_addresses() {
-        use mmo_schema::cluster::{BoundingBox, PartitionAssignment, Vector3};
+        use shardspan_schema::cluster::{BoundingBox, PartitionAssignment, Vector3};
 
         let proto = vec![
             PartitionAssignment {
@@ -2598,21 +2604,21 @@ mod tests {
         assert_eq!(parsed[0].node_address, "127.0.0.1:50051");
         assert_eq!(
             parsed[0].bounds,
-            mmo_core::BoundingBox3D::new((-10.0, -10.0, -10.0), (10.0, 10.0, 10.0))
+            shardspan_core::BoundingBox3D::new((-10.0, -10.0, -10.0), (10.0, 10.0, 10.0))
         );
     }
 
     #[tokio::test]
     async fn test_gateway_heartbeat_syncs_topology_and_resolve_initial_node_balances_across_nodes()
     {
-        use mmo_core::BoundingBox3D;
-        use mmo_director::coordinator::GlobalOctreeCoordinator;
-        use mmo_director::registry::NodeRegistry;
-        use mmo_director::service::{bounding_box_3d_to_proto, DirectorServiceImpl};
-        use mmo_schema::cluster::director_service_server::{
+        use shardspan_core::BoundingBox3D;
+        use shardspan_director::coordinator::GlobalOctreeCoordinator;
+        use shardspan_director::registry::NodeRegistry;
+        use shardspan_director::service::{bounding_box_3d_to_proto, DirectorServiceImpl};
+        use shardspan_schema::cluster::director_service_server::{
             DirectorService, DirectorServiceServer,
         };
-        use mmo_schema::cluster::{RegisterNodeRequest, SplitReportRequest};
+        use shardspan_schema::cluster::{RegisterNodeRequest, SplitReportRequest};
 
         let world = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
         let registry = Arc::new(tokio::sync::RwLock::new(NodeRegistry::new()));

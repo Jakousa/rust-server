@@ -9,7 +9,7 @@ Thank you for contributing to the Distributed Rust MMO Server Platform! This doc
 Every pull request must strictly uphold the following core system invariants (see also [`AGENTS.md`](AGENTS.md)):
 
 1. **Genre-Agnostic Core**:
-   - Core engine crates (`mmo-core`, `mmo-node`, `mmo-schema`, `mmo-storage`, `mmo-gateway`, `mmo-director`) must remain strictly genre-agnostic and mathematically generalized.
+   - Core engine crates (`shardspan-core`, `shardspan-node`, `shardspan-schema`, `shardspan-storage`, `shardspan-gateway`, `shardspan-director`) must remain strictly genre-agnostic and mathematically generalized.
    - All game- or genre-specific mechanics belong in [`crates/gameplay`](crates/gameplay) or modular plugin crates under `crates/plugins/*` (such as [`crates/plugins/voxel`](crates/plugins/voxel)).
 
 2. **Server Authority & Anti-Cheat**:
@@ -19,11 +19,11 @@ Every pull request must strictly uphold the following core system invariants (se
 
 3. **Zero Server Pollution**:
    - Client-specific crates like [`crates/client-wasm`](crates/client-wasm) and frontend assets in [`web/`](web/) are strict leaf packages.
-   - Core server crates (`mmo-core`, `mmo-node`, `mmo-director`, `mmo-gateway`, `mmo-storage`, `mmo-gameplay`, `mmo-plugin-voxel`) must **never** depend on `mmo-client-wasm` or browser WebAssembly runtime packages (`wasm-bindgen`, `web-sys`, `js-sys`).
+   - Core server crates (`shardspan-core`, `shardspan-node`, `shardspan-director`, `shardspan-gateway`, `shardspan-storage`, `shardspan-gameplay`, `shardspan-plugin-voxel`) must **never** depend on `shardspan-client-wasm` or browser WebAssembly runtime packages (`wasm-bindgen`, `web-sys`, `js-sys`).
 
 4. **Zero Duplication**:
    - Packet framing, bit-packing, varints, and quantization codecs live exclusively in [`crates/schema`](crates/schema).
-   - The WebAssembly client imports `mmo-schema` directly to guarantee single-source-of-truth parsing across native servers and web clients.
+   - The WebAssembly client imports `shardspan-schema` directly to guarantee single-source-of-truth parsing across native servers and web clients.
 
 5. **Non-Blocking Hot Paths**:
    - The 20 Hz simulation tick loop and edge gateway routing paths must never perform blocking disk I/O, synchronous network calls, or hold mutexes across `.await` points.

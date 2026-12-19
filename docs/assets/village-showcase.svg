@@ -63,7 +63,7 @@
   <circle cx="20" cy="21" r="5" fill="#ef4444" />
   <circle cx="36" cy="21" r="5" fill="#f59e0b" />
   <circle cx="52" cy="21" r="5" fill="#10b981" />
-  <text x="70" y="25" class="title">GAME A: MEDIEVAL VILLAGE RPG (mmo-village-node)</text>
+  <text x="70" y="25" class="title">GAME A: MEDIEVAL VILLAGE RPG (shardspan-village-node)</text>
 
   <!-- Header Badges -->
   <rect x="466" y="10" width="114" height="22" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1" />
@@ -158,6 +158,6 @@
   <text x="548" y="384" class="small" fill="#a7f3d0">Zero Duplication • PostgreSQL/SQLite</text>
 
   <!-- Footer Caption -->
-  <text x="16" y="432" class="mono" fill="#94a3b8">Shared Core: <tspan fill="#f8fafc">mmo-core • mmo-node • mmo-director • mmo-gateway • mmo-storage • mmo-client-wasm</tspan></text>
+  <text x="16" y="432" class="mono" fill="#94a3b8">Shared Core: <tspan fill="#f8fafc">shardspan-core • shardspan-node • shardspan-director • shardspan-gateway • shardspan-storage • shardspan-client-wasm</tspan></text>
   <text x="16" y="448" class="small" fill="#64748b">Launch locally: ./scripts/dev-local.sh village  |  Web: http://localhost:3000/?game=village</text>
 </svg>

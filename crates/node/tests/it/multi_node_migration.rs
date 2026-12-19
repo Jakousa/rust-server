@@ -8,10 +8,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::common::TestClusterBuilder;
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_node::network::execute_entity_migration;
-use mmo_schema::client::{ClientPacket, MovementPacket};
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::network::execute_entity_migration;
+use shardspan_schema::client::{ClientPacket, MovementPacket};
 
 #[tokio::test]
 async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
@@ -61,8 +61,8 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
     // -------------------------------------------------------------------------
     let move_pkt = ClientPacket::Movement(MovementPacket {
         entity_id: player_guid.raw(),
-        position: mmo_schema::client::Vec3::new(49.0, 10.0, 10.0),
-        velocity: mmo_schema::client::Vec3::ZERO,
+        position: shardspan_schema::client::Vec3::new(49.0, 10.0, 10.0),
+        velocity: shardspan_schema::client::Vec3::ZERO,
         yaw: 0.0,
         pitch: 0.0,
         timestamp: 100,
@@ -154,8 +154,8 @@ async fn test_end_to_end_multi_node_live_migration_and_gateway_invalidation() {
 
     let subsequent_move = ClientPacket::Movement(MovementPacket {
         entity_id: player_guid.raw(),
-        position: mmo_schema::client::Vec3::new(56.0, 10.0, 10.0),
-        velocity: mmo_schema::client::Vec3::ZERO,
+        position: shardspan_schema::client::Vec3::new(56.0, 10.0, 10.0),
+        velocity: shardspan_schema::client::Vec3::ZERO,
         yaw: 0.0,
         pitch: 0.0,
         timestamp: 150,

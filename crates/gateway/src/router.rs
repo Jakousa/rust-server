@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::RwLock;
 
 use dashmap::DashMap;
-use mmo_core::guid::Guid;
-use mmo_core::BoundingBox3D;
+use shardspan_core::guid::Guid;
+use shardspan_core::BoundingBox3D;
 
 /// Spatial partition route mapping a 3D bounding box to an authoritative simulation node.
 #[derive(Debug, Clone, PartialEq)]
@@ -406,7 +406,7 @@ impl SessionRouter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     #[test]
     fn test_route_registration_and_lookup() {

@@ -4,8 +4,8 @@ use std::sync::{Arc, OnceLock};
 
 use bytes::BytesMut;
 use libfuzzer_sys::fuzz_target;
-use mmo_gateway::server::dispatcher::is_ephemeral_packet;
-use mmo_gateway::{
+use shardspan_gateway::server::dispatcher::is_ephemeral_packet;
+use shardspan_gateway::{
     parse_probe_request, parse_probe_response, EdgeAuthenticator, HandoverTicket, PacketDispatcher,
     SessionRouter, TokenValidator,
 };

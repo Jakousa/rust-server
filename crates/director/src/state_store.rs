@@ -1,12 +1,12 @@
 //! Fenced Director control-plane state store abstraction.
 //!
 //! Provides leader lease coordination and monotonically epoch-fenced snapshot
-//! persistence so multi-replica `mmo-director` deployments can fail over without
+//! persistence so multi-replica `shardspan-director` deployments can fail over without
 //! split-brain writes or topology loss.
 
 use std::sync::RwLock;
 
-use mmo_core::BoundingBox3D;
+use shardspan_core::BoundingBox3D;
 use thiserror::Error;
 
 use crate::coordinator::GlobalOctreeNode;
@@ -86,7 +86,7 @@ pub enum StateStoreError {
     Backend(String),
 }
 
-/// Backend-agnostic async persistence and leader-lease trait for `mmo-director`.
+/// Backend-agnostic async persistence and leader-lease trait for `shardspan-director`.
 #[tonic::async_trait]
 pub trait DirectorStateStore: Send + Sync {
     /// Attempts to acquire the exclusive leader lease for `holder_id`.

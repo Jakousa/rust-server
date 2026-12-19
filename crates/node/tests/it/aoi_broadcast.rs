@@ -17,13 +17,13 @@ use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 
-use mmo_core::guid::EntityType;
-use mmo_core::{BoundingBox3D, Guid};
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_node::aoi::ObserverConfig;
-use mmo_node::sim::TickSimulation;
-use mmo_schema::client::ClientPacket;
+use shardspan_core::guid::EntityType;
+use shardspan_core::{BoundingBox3D, Guid};
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_node::aoi::ObserverConfig;
+use shardspan_node::sim::TickSimulation;
+use shardspan_schema::client::ClientPacket;
 
 #[tokio::test]
 async fn test_end_to_end_aoi_broadcasting_lifecycle() {
@@ -202,7 +202,7 @@ async fn test_end_to_end_aoi_broadcasting_lifecycle() {
     // --- PHASE 5: NPC Spawns, takes damage -> AttributeSet change broadcast ---
     let npc_guid = Guid::new(EntityType::Npc, 1, 555);
     sim.spawn_entity(npc_guid, (10.0, 10.0, 0.0));
-    let mut attrs = mmo_core::AttributeSet::new();
+    let mut attrs = shardspan_core::AttributeSet::new();
     attrs.add_attribute("health", 60.0, 0.0, 100.0, 0.0);
     sim.entity_store
         .get_mut_by_guid(npc_guid)

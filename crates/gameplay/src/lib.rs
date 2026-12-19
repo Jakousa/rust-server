@@ -1,6 +1,6 @@
 //! Decoupled MMO Gameplay Systems & Plugins.
 //!
-//! Exposes standalone gameplay modules implementing [`mmo_core::GameplayPlugin`]:
+//! Exposes standalone gameplay modules implementing [`shardspan_core::GameplayPlugin`]:
 //! - [`inventory`]: Container bags, equipment slots, encumbrance hooks, and item codecs.
 //! - [`combat`]: Health status, armor mitigation, batch tick regeneration, and damage event processing.
 //! - [`trade`]: Atomic two-player trade transactions with mutual confirmation and distance guards.

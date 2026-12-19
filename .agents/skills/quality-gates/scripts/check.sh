@@ -160,9 +160,9 @@ if matches_any '^(crates/|Cargo\.toml$|Cargo\.lock$|deny\.toml$|scripts/check-ar
 fi
 
 if matches_any '^crates/(client-wasm|schema)/'; then
-    echo "=== Gate: WASM Clippy (mmo-client-wasm) ==="
+    echo "=== Gate: WASM Clippy (shardspan-client-wasm) ==="
     if check_wasm_target; then
-        cargo clippy --package mmo-client-wasm --target wasm32-unknown-unknown -- -D warnings
+        cargo clippy --package shardspan-client-wasm --target wasm32-unknown-unknown -- -D warnings
         RAN_GATES+=("wasm-clippy")
     fi
 fi
@@ -170,7 +170,7 @@ fi
 if matches_any '^crates/schema/'; then
     echo "=== Gate: Schema Mutation Testing ==="
     if command -v cargo-mutants >/dev/null 2>&1; then
-        cargo mutants --package mmo-schema --file crates/schema/src/quantize.rs --jobs 2 -- --lib quantize
+        cargo mutants --package shardspan-schema --file crates/schema/src/quantize.rs --jobs 2 -- --lib quantize
         RAN_GATES+=("schema-mutants")
     else
         echo "[note] cargo-mutants not installed; skipping schema mutation test"

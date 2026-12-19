@@ -9,8 +9,8 @@
 use crate::guid::Guid;
 use crate::octree::{BoundingBox3D, Octree};
 
-/// Unified 3D Vector primitive re-exported from `mmo-schema`.
-pub use mmo_schema::client::Vec3;
+/// Unified 3D Vector primitive re-exported from `shardspan-schema`.
+pub use shardspan_schema::client::Vec3;
 
 /// Error returned when a spatial query validation fails.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

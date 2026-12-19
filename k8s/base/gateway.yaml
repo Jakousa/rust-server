@@ -34,7 +34,7 @@ spec:
         - name: gateway
           image: mmo-server:local
           imagePullPolicy: IfNotPresent
-          command: ["mmo-gateway"]
+          command: ["shardspan-gateway"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { disposeHierarchy } from "./renderer.js";
 
 /**
- * Three.js World Object Renderer for OpenSpec MMO.
+ * Three.js World Object Renderer for Shardspan.
  * Decodes flat 16-float WASM buffers and maintains 3D meshes for persistent objects and prefabs.
  */
 export class WorldObjectRenderer {

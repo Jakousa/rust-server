@@ -15,10 +15,10 @@ Closes #
 ## Architectural Alignment & Invariants
 
 <!-- Verify that these core invariants are preserved. -->
-- [ ] **Genre-Agnostic Core**: Core crates (`mmo-core`, `mmo-node`, `mmo-schema`, `mmo-storage`, `mmo-gateway`, `mmo-director`) remain genre-agnostic; game mechanics live in `crates/gameplay` or `crates/plugins/*`.
+- [ ] **Genre-Agnostic Core**: Core crates (`shardspan-core`, `shardspan-node`, `shardspan-schema`, `shardspan-storage`, `shardspan-gateway`, `shardspan-director`) remain genre-agnostic; game mechanics live in `crates/gameplay` or `crates/plugins/*`.
 - [ ] **Server Authority**: Kinematics and action timings are authoritative and calculated on the server.
-- [ ] **Zero Server Pollution**: WebAssembly and browser dependencies remain isolated in leaf crates (`mmo-client-wasm`, `web/`).
-- [ ] **Zero Codec Duplication**: Wire protocols and packet codecs live exclusively in `mmo-schema`.
+- [ ] **Zero Server Pollution**: WebAssembly and browser dependencies remain isolated in leaf crates (`shardspan-client-wasm`, `web/`).
+- [ ] **Zero Codec Duplication**: Wire protocols and packet codecs live exclusively in `shardspan-schema`.
 - [ ] **Non-Blocking Hot Paths**: Simulation tick loops and gateway routing perform no blocking I/O or mutex locks across `.await`.
 
 ## Quality Gates Verified Locally

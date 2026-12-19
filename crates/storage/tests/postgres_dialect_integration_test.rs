@@ -2,8 +2,8 @@
 //! 2PC container transfers, escrow trading, marketplace transactions, world persistence,
 //! and schemaless datastore across SQLite and live PostgreSQL.
 
-use mmo_core::PropertyValue;
-use mmo_storage::{
+use shardspan_core::PropertyValue;
+use shardspan_storage::{
     connect_test_databases, ContainerRecordBuilder, ContainerRepository, DataDocument, DataStore,
     EntitySnapshot, EscrowCoordinator, EscrowStatus, ItemRecordBuilder, ListingStatus,
     MarketplaceRepository, StorageRepository, TransactionCoordinator, WorldObjectRecord,

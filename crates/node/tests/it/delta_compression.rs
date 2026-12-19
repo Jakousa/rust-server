@@ -12,9 +12,9 @@
 //!    invariants for session snapshot history under healthy latency (<20 MB) and worst-case
 //!    lag (<=400 MB for 1,000 sessions).
 
-use mmo_core::guid::Guid;
-use mmo_core::{BoundingBox3D, EntityStore, Octree};
-use mmo_node::aoi::{AoiManager, ObserverConfig};
+use shardspan_core::guid::Guid;
+use shardspan_core::{BoundingBox3D, EntityStore, Octree};
+use shardspan_node::aoi::{AoiManager, ObserverConfig};
 
 fn make_guid(id: u64) -> Guid {
     Guid::from_raw(id)
@@ -262,7 +262,7 @@ fn test_density_throttling_and_frustum_culling_egress_scaling() {
 
     // Verify all received entities at z=-20 are NOT included because they're behind and outside near_clip_radius
     for pkt in &jobs[0].packets {
-        if let mmo_schema::client::ClientPacket::EntityState(s) = pkt {
+        if let shardspan_schema::client::ClientPacket::EntityState(s) = pkt {
             assert!(
                 s.position.z >= -5.0,
                 "Entity at z={} should have been culled by view frustum!",
@@ -272,9 +272,9 @@ fn test_density_throttling_and_frustum_culling_egress_scaling() {
     }
 }
 
-/// Replicates `mmo-client-wasm`'s `ClientEntityReplica::apply_delta` logic using `mmo-schema`
+/// Replicates `shardspan-client-wasm`'s `ClientEntityReplica::apply_delta` logic using `shardspan-schema`
 /// primitives so `crates/node` can verify end-to-end wire decoding without depending on
-/// the leaf `mmo-client-wasm` crate.
+/// the leaf `shardspan-client-wasm` crate.
 #[derive(Default, Debug)]
 struct TestClientReplica {
     position: (f32, f32, f32),
@@ -283,8 +283,8 @@ struct TestClientReplica {
 }
 
 impl TestClientReplica {
-    fn apply_delta(&mut self, delta: &mmo_schema::client::EntityDeltaState) {
-        use mmo_schema::client::delta_flags;
+    fn apply_delta(&mut self, delta: &shardspan_schema::client::EntityDeltaState) {
+        use shardspan_schema::client::delta_flags;
         let mask = delta.field_mask;
         if mask & delta_flags::MASK_KEYFRAME != 0 {
             self.position = delta.position;
@@ -320,10 +320,10 @@ impl TestClientReplica {
 #[test]
 fn test_e2e_default_delta_compression_baseline_ack_and_schema_decode() {
     use bytes::BytesMut;
-    use mmo_core::guid::EntityType;
-    use mmo_core::AttributeSet;
-    use mmo_node::sim::TickSimulation;
-    use mmo_schema::client::{delta_flags, ClientAckPacket, ClientPacket};
+    use shardspan_core::guid::EntityType;
+    use shardspan_core::AttributeSet;
+    use shardspan_node::sim::TickSimulation;
+    use shardspan_schema::client::{delta_flags, ClientAckPacket, ClientPacket};
 
     // 1. Verify ObserverConfig::default() enables delta compression out of the box
     let default_cfg = ObserverConfig::default();
@@ -383,7 +383,7 @@ fn test_e2e_default_delta_compression_baseline_ack_and_schema_decode() {
         other => panic!("Expected EntityDeltaBatch on enter, got {:?}", other),
     };
 
-    // 3. Client sends ClientAckPacket for ack_tick (encoded/decoded via mmo-schema)
+    // 3. Client sends ClientAckPacket for ack_tick (encoded/decoded via shardspan-schema)
     let ack_wire = ClientPacket::ClientAck(ClientAckPacket {
         session_id,
         observed_tick: ack_tick,

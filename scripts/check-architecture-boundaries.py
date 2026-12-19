@@ -3,14 +3,14 @@
 
 Invariants checked:
 1. Zero WASM/client pollution:
-   Core crates, `mmo-gameplay`, and `mmo-plugin-*` crates MUST NOT depend
+   Core crates, `shardspan-gameplay`, and `shardspan-plugin-*` crates MUST NOT depend
    (directly or transitively, across normal, build, or dev dependencies) on
-   `mmo-client-wasm`, `wasm-bindgen`, `web-sys`, or `js-sys`.
+   `shardspan-client-wasm`, `wasm-bindgen`, `web-sys`, or `js-sys`.
 2. Genre-agnostic core:
-   Core crates (`mmo-core`, `mmo-node`, `mmo-schema`, `mmo-storage`,
-   `mmo-gateway`, `mmo-director`) MUST NOT depend (directly or transitively,
-   across normal or build dependencies) on `mmo-gameplay` or `mmo-plugin-*`.
-   Dev-dependencies (e.g., `mmo-node` integration tests) are permitted.
+   Core crates (`shardspan-core`, `shardspan-node`, `shardspan-schema`, `shardspan-storage`,
+   `shardspan-gateway`, `shardspan-director`) MUST NOT depend (directly or transitively,
+   across normal or build dependencies) on `shardspan-gameplay` or `shardspan-plugin-*`.
+   Dev-dependencies (e.g., `shardspan-node` integration tests) are permitted.
 """
 
 from __future__ import annotations
@@ -22,23 +22,23 @@ from collections import deque
 from typing import Iterable
 
 CORE_CRATES = frozenset({
-    "mmo-core",
-    "mmo-node",
-    "mmo-schema",
-    "mmo-storage",
-    "mmo-gateway",
-    "mmo-director",
+    "shardspan-core",
+    "shardspan-node",
+    "shardspan-schema",
+    "shardspan-storage",
+    "shardspan-gateway",
+    "shardspan-director",
 })
 
 FORBIDDEN_WASM_CRATES = frozenset({
-    "mmo-client-wasm",
-    "mmo-client-ffi",
+    "shardspan-client-wasm",
+    "shardspan-client-ffi",
     "wasm-bindgen",
     "web-sys",
     "js-sys",
 })
 
-FORBIDDEN_GAMEPLAY_PREFIXES = ("mmo-gameplay", "mmo-plugin-")
+FORBIDDEN_GAMEPLAY_PREFIXES = ("shardspan-gameplay", "shardspan-plugin-")
 
 
 def detect_host_triple() -> str:
@@ -174,10 +174,10 @@ def main() -> int:
         return 1
 
     plugin_crates = {
-        name for name in workspace_pkgs_by_name if name.startswith("mmo-plugin-")
+        name for name in workspace_pkgs_by_name if name.startswith("shardspan-plugin-")
     }
     wasm_checked_names = set(CORE_CRATES) | (
-        {"mmo-gameplay"} & set(workspace_pkgs_by_name)
+        {"shardspan-gameplay"} & set(workspace_pkgs_by_name)
     ) | plugin_crates
 
     core_ids = [workspace_pkgs_by_name[name]["id"] for name in sorted(CORE_CRATES)]

@@ -2,13 +2,13 @@
 
 This document is the authoritative specification for connecting external clients (custom native engines, bots, or web runtimes) to the distributed MMO server platform.
 
-All core protocol definitions live in [`crates/schema`](../crates/schema/src/lib.rs) (`mmo-schema`), edge termination in [`crates/gateway`](../crates/gateway/src/lib.rs) (`mmo-gateway`), and browser/WASM prediction & interpolation primitives in [`crates/client-wasm`](../crates/client-wasm/src/lib.rs) (`mmo-client-wasm`).
+All core protocol definitions live in [`crates/schema`](../crates/schema/src/lib.rs) (`shardspan-schema`), edge termination in [`crates/gateway`](../crates/gateway/src/lib.rs) (`shardspan-gateway`), and browser/WASM prediction & interpolation primitives in [`crates/client-wasm`](../crates/client-wasm/src/lib.rs) (`shardspan-client-wasm`).
 
 ---
 
 ## 1. Crate Exports & Protocol Versioning
 
-`mmo-schema` re-exports the core client wire primitives directly at crate root (`crates/schema/src/lib.rs`):
+`shardspan-schema` re-exports the core client wire primitives directly at crate root (`crates/schema/src/lib.rs`):
 
 | Symbol | Definition | Notes |
 |---|---|---|
@@ -81,7 +81,7 @@ Used inside `EntityDeltaState` (`0x0009`):
 
 ## 3. Complete Opcode Reference (`0x0001` .. `0x001A`)
 
-> **Channel column**: In `mmo-gateway` (`crates/gateway/src/server/dispatcher.rs`), **Ephemeral** packets route via `datagram_tx` (WebTransport/QUIC unreliable datagrams when supported), while **Reliable** packets route via `stream_tx` (bidirectional stream). On TCP and WebSocket all frames share one ordered stream, with WebSocket prioritizing `stream_tx` over `datagram_tx` (`biased; select!`).
+> **Channel column**: In `shardspan-gateway` (`crates/gateway/src/server/dispatcher.rs`), **Ephemeral** packets route via `datagram_tx` (WebTransport/QUIC unreliable datagrams when supported), while **Reliable** packets route via `stream_tx` (bidirectional stream). On TCP and WebSocket all frames share one ordered stream, with WebSocket prioritizing `stream_tx` over `datagram_tx` (`biased; select!`).
 
 | Opcode | Name | Direction | Channel | Payload Wire Layout (after 8B `0x4D4D` header) |
 |---|---|---|---|---|
@@ -158,7 +158,7 @@ Each entry in `EntityDeltaBatchPacket::deltas` encodes `entity_id: varint_u64` a
 
 ### 4.2 WebTransport `/cert-hash` Discovery
 
-When WebTransport starts, `mmo-gateway` registers its lowercase colon-separated SHA-256 SPKI/certificate fingerprint on the telemetry server (`ADMIN_ADDR` `9091`):
+When WebTransport starts, `shardspan-gateway` registers its lowercase colon-separated SHA-256 SPKI/certificate fingerprint on the telemetry server (`ADMIN_ADDR` `9091`):
 
 ```http
 GET /cert-hash HTTP/1.1
@@ -194,7 +194,7 @@ Browser clients decode the hex octets into a 32-byte `serverCertificateHashes` e
 ### 5.2 20 Hz Movement Loop, Prediction & Reconciliation (`crates/client-wasm/src/prediction.rs`)
 
 * Clients send sequenced `Movement` (`0x0001`) updates at fixed intervals (20 Hz / 50 ms typical) while locally advancing kinematic state.
-* `PredictionBuffer` defaults (`mmo-client-wasm`):
+* `PredictionBuffer` defaults (`shardspan-client-wasm`):
   * `DEFAULT_CONVERGENCE_SPEED = 15.0` m/s (exponential visual error decay)
   * `DEFAULT_HARD_SNAP_THRESHOLD = 20.0` m (teleports immediately instead of smoothing)
   * `DEFAULT_TOLERANCE = 0.05` m (ignores minor floating-point drift)

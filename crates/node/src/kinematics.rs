@@ -6,10 +6,10 @@
 
 use std::fmt;
 
-use mmo_core::collision::{CollisionWorld, SpatialQueryFilter};
-use mmo_core::guid::Guid;
-use mmo_core::octree::BoundingBox3D;
-use mmo_core::spatial::Vec3;
+use shardspan_core::collision::{CollisionWorld, SpatialQueryFilter};
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::BoundingBox3D;
+use shardspan_core::spatial::Vec3;
 
 /// Specific reason for a kinematic movement violation.
 #[derive(Debug, Clone, PartialEq)]
@@ -797,8 +797,8 @@ mod tests {
 
     #[test]
     fn test_validate_move_with_collision_unobstructed_and_obstructed() {
-        use mmo_core::collision::AabbCollisionWorld;
-        use mmo_core::octree::BoundingBox3D;
+        use shardspan_core::collision::AabbCollisionWorld;
+        use shardspan_core::octree::BoundingBox3D;
 
         let validator = KinematicValidator::new(10.0);
         let mut collision = AabbCollisionWorld::new();
@@ -855,7 +855,7 @@ mod tests {
 
     #[test]
     fn test_impulse_allowance_knockback_exemption() {
-        use mmo_core::collision::AabbCollisionWorld;
+        use shardspan_core::collision::AabbCollisionWorld;
 
         let validator = KinematicValidator::new(7.0).with_teleport_distance(15.0);
         let collision = AabbCollisionWorld::new();
@@ -903,7 +903,7 @@ mod tests {
 
     #[test]
     fn test_newtonian_6dof_acceleration_validation() {
-        use mmo_core::collision::AabbCollisionWorld;
+        use shardspan_core::collision::AabbCollisionWorld;
 
         let validator = KinematicValidator::new(100.0);
         let collision = AabbCollisionWorld::new();
@@ -1026,8 +1026,8 @@ mod tests {
 
     #[test]
     fn test_volumetric_sweep_test_wall_clipping_rejection() {
-        use mmo_core::collision::AabbCollisionWorld;
-        use mmo_core::octree::BoundingBox3D;
+        use shardspan_core::collision::AabbCollisionWorld;
+        use shardspan_core::octree::BoundingBox3D;
 
         let validator = KinematicValidator::new(10.0);
         let mut collision = AabbCollisionWorld::new();
@@ -1066,8 +1066,8 @@ mod tests {
 
     #[test]
     fn test_mutation_killing_boundary_kinematics_coverage() {
-        use mmo_core::collision::AabbCollisionWorld;
-        use mmo_core::octree::BoundingBox3D;
+        use shardspan_core::collision::AabbCollisionWorld;
+        use shardspan_core::octree::BoundingBox3D;
 
         // 1. KinematicConfig and Default
         let cfg = KinematicConfig::default();

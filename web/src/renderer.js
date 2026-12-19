@@ -275,7 +275,7 @@ function buildHumanoidBody(bodyGroup, palette, options = {}) {
 }
 
 /**
- * Three.js 3D Viewport Renderer for OpenSpec MMO (Game A: Village RPG).
+ * Three.js 3D Viewport Renderer for Shardspan (Game A: Village RPG).
  */
 export class WorldRenderer {
   constructor(containerElement) {

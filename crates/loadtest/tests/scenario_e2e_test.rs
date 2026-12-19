@@ -3,15 +3,15 @@
 
 use std::sync::Arc;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_gateway::auth::EdgeAuthenticator;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_loadtest::scenario::{ScenarioManifest, ScenarioRunner, ScenarioStep};
-use mmo_node::network::NodeServiceImpl;
-use mmo_node::TickSimulation;
-use mmo_schema::client::{ClientPacket, EntityStatePacket};
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_gateway::auth::EdgeAuthenticator;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_loadtest::scenario::{ScenarioManifest, ScenarioRunner, ScenarioStep};
+use shardspan_node::network::NodeServiceImpl;
+use shardspan_node::TickSimulation;
+use shardspan_schema::client::{ClientPacket, EntityStatePacket};
 
 #[tokio::test]
 async fn test_scenario_runner_e2e_cluster_lifecycle() {

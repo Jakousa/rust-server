@@ -683,8 +683,8 @@ export class UIController {
       if (typeof document.title === "string") {
         document.title =
           normalized === "asteroid"
-            ? "OpenSpec MMO - Game B: 6DoF Asteroid Miners"
-            : "OpenSpec MMO - Game A: Village RPG";
+            ? "Shardspan - Game B: 6DoF Asteroid Miners"
+            : "Shardspan - Game A: Village RPG";
       }
     }
   }

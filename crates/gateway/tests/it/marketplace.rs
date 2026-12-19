@@ -16,20 +16,20 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_gateway::auth::EdgeAuthenticator;
-use mmo_gateway::marketplace::GatewayMarketplaceService;
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_gateway::auth::EdgeAuthenticator;
+use shardspan_gateway::marketplace::GatewayMarketplaceService;
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_schema::client::{
     market_error_codes, AuthRequestPacket, ClientPacket, MarketBuyRequestPacket,
     MarketCancelRequestPacket, MarketListRequestPacket, MarketQueryRequestPacket,
     MarketResponsePacket,
 };
-use mmo_storage::container_repo::ContainerRepository;
-use mmo_storage::db::Database;
-use mmo_storage::models::{ContainerRecord, ItemRecord};
-use mmo_storage::{CharacterRepository, MarketplaceRepository};
+use shardspan_storage::container_repo::ContainerRepository;
+use shardspan_storage::db::Database;
+use shardspan_storage::models::{ContainerRecord, ItemRecord};
+use shardspan_storage::{CharacterRepository, MarketplaceRepository};
 
 const TEST_SECRET: &[u8] = b"marketplace_integration_test_secret_123456789";
 
@@ -104,7 +104,7 @@ async fn test_marketplace_e2e_lifecycle_and_simulation_bypass() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(5)),
     );
@@ -135,14 +135,14 @@ async fn test_marketplace_e2e_lifecycle_and_simulation_bypass() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
     let buyer_token = EdgeAuthenticator::create_test_jwt(
         buyer_guid,
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
 
     // 1. Connect Seller
@@ -260,11 +260,11 @@ async fn test_marketplace_e2e_lifecycle_and_simulation_bypass() {
     );
 
     // Seed authoritative buyer currency (300) into payment_container and retry purchase
-    let buyer_gold = mmo_storage::models::ItemRecord::builder("buyer-gold-1")
+    let buyer_gold = shardspan_storage::models::ItemRecord::builder("buyer-gold-1")
         .character_guid(buyer_guid.raw())
         .container_id(payment_container)
         .slot(0)
-        .item_def_id(mmo_storage::marketplace::DEFAULT_CURRENCY_ITEM_DEF_ID)
+        .item_def_id(shardspan_storage::marketplace::DEFAULT_CURRENCY_ITEM_DEF_ID)
         .quantity(300)
         .build();
     CharacterRepository::new(db.clone())
@@ -451,7 +451,7 @@ async fn test_marketplace_query_limit_clamped() {
         EdgeAuthenticator::new_hs256(
             TEST_SECRET,
             Some("mmo-auth".to_string()),
-            Some("mmo-gateway".to_string()),
+            Some("shardspan-gateway".to_string()),
         )
         .with_auth_timeout(Duration::from_secs(5)),
     );
@@ -482,7 +482,7 @@ async fn test_marketplace_query_limit_clamped() {
         TEST_SECRET,
         3600,
         Some("mmo-auth"),
-        Some("mmo-gateway"),
+        Some("shardspan-gateway"),
     );
     let mut stream = TcpStream::connect(local_addr).await.expect("connect");
     let mut buf = BytesMut::with_capacity(8192);

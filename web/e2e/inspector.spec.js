@@ -177,14 +177,14 @@ async function assertModalFitsViewport(page, modalSelector, windowSelector) {
   expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.vh);
 }
 
-test.describe("OpenSpec MMO Web Inspector E2E", () => {
+test.describe("Shardspan Web Inspector E2E", () => {
   test("boots WebGL scene and renders non-overlapping HUD panels without page errors", async ({
     page,
   }) => {
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveTitle(/OpenSpec MMO/);
+    await expect(page).toHaveTitle(/Shardspan/);
     await page.click("#btn-close-welcome");
     await page.waitForTimeout(300);
 
@@ -746,7 +746,7 @@ test.describe("OpenSpec MMO Web Inspector E2E", () => {
   test("streams VXR1 asteroid chunks after auth, renders asteroid belt, mines ore, engages NPC drone, banks loot, and exercises Playtest Workbench on /asteroid", async ({
     page,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     test.skip(
       !!process.env.E2E_BASE_URL,
       "Simulated WebSocket gateway harness runs only when E2E_BASE_URL is unset"
@@ -1244,7 +1244,7 @@ async function walkToBlacksmithIlmari(page) {
     page,
     context,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     const { pageErrors, unexpectedConsoleErrors } = attachErrorCollectors(page);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 

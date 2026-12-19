@@ -15,11 +15,13 @@
 use crate::common::TestClusterBuilder;
 use bytes::BytesMut;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_node::network::{EntityVelocity, GhostBroadcaster};
-use mmo_schema::client::{ClientPacket, InteractionPacket, InteractionType, MovementPacket, Vec3};
-use mmo_schema::cluster::GhostSyncRequest;
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::network::{EntityVelocity, GhostBroadcaster};
+use shardspan_schema::client::{
+    ClientPacket, InteractionPacket, InteractionType, MovementPacket, Vec3,
+};
+use shardspan_schema::cluster::GhostSyncRequest;
 
 #[tokio::test]
 async fn test_end_to_end_cluster_player_movement_and_boundary_handover() {

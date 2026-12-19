@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use mmo_schema::client::{
+use shardspan_schema::client::{
     WorldObjectDeltaPacket, WorldObjectDespawnPacket, WorldObjectSpawnPacket,
 };
 
@@ -172,7 +172,7 @@ impl WorldObjectStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_schema::client::Vec3;
+    use shardspan_schema::client::Vec3;
 
     fn sample_spawn(id: u64, rev: u64) -> WorldObjectSpawnPacket {
         WorldObjectSpawnPacket {

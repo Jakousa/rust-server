@@ -7,16 +7,16 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::{SinkExt, StreamExt};
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_gateway::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_gateway::{
     EdgeAuthenticator, GatewayMarketplaceService, GatewayServer, QuicClientSession, SessionRouter,
 };
-use mmo_schema::client::{
+use shardspan_schema::client::{
     AuthRequestPacket, ClientPacket, InteractionPacket, InteractionType, MarketQueryRequestPacket,
     MovementPacket, SocialSubscribePacket, Vec3,
 };
-use mmo_storage::{Database, MarketplaceRepository, MemorySocialBus};
+use shardspan_storage::{Database, MarketplaceRepository, MemorySocialBus};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::common::TestClusterBuilder;
@@ -83,7 +83,7 @@ async fn test_gateway_direct_backhaul_with_quic_auth_social_and_marketplace() {
     client
         .send_packet_stream(&ClientPacket::AuthRequest(AuthRequestPacket {
             token,
-            client_version: mmo_schema::client::PROTOCOL_VERSION,
+            client_version: shardspan_schema::client::PROTOCOL_VERSION,
         }))
         .await
         .expect("send auth request");
@@ -222,7 +222,7 @@ async fn test_websocket_direct_backhaul_dispatch_without_packet_channel() {
     let token = EdgeAuthenticator::create_test_jwt(player_guid, TEST_JWT_SECRET, 3600, None, None);
     let auth_req = ClientPacket::AuthRequest(AuthRequestPacket {
         token,
-        client_version: mmo_schema::client::PROTOCOL_VERSION,
+        client_version: shardspan_schema::client::PROTOCOL_VERSION,
     });
     ws_stream
         .send(Message::Binary(auth_req.encode().into()))

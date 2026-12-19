@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use mmo_core::{
+use shardspan_core::{
     DomainEvent, EntityDespawnEvent, EntityStore, GameplayPlugin, Guid, Octree, PluginContext,
     TickContext, TickSystem,
 };
@@ -26,7 +26,7 @@ pub struct SpawnTemplate {
     pub armor: u32,
     pub leash_radius: f32,
     #[serde(default)]
-    pub properties: mmo_core::DynamicProperties,
+    pub properties: shardspan_core::DynamicProperties,
 }
 
 impl SpawnTemplate {
@@ -47,12 +47,12 @@ impl SpawnTemplate {
             attack_power,
             armor,
             leash_radius,
-            properties: mmo_core::DynamicProperties::new(),
+            properties: shardspan_core::DynamicProperties::new(),
         }
     }
 
     /// Creates a `SpawnTemplate` populated from a schemaless `DynamicProperties` container.
-    pub fn from_properties(template_id: u32, props: &mmo_core::DynamicProperties) -> Self {
+    pub fn from_properties(template_id: u32, props: &shardspan_core::DynamicProperties) -> Self {
         Self {
             template_id,
             name: props.get_str("name").unwrap_or("NPC").to_string(),
@@ -107,7 +107,7 @@ pub struct SpawnEntityCommand {
     pub max_health: f32,
     pub attack_power: u32,
     pub armor: u32,
-    pub properties: mmo_core::DynamicProperties,
+    pub properties: shardspan_core::DynamicProperties,
 }
 
 impl DomainEvent for SpawnEntityCommand {}
@@ -311,7 +311,7 @@ impl TickSystem for SpawnerSystem {
             let mut seq = self.next_sequence;
             self.flush_commands(ctx.entities, ctx.octree, || {
                 seq += 1;
-                Guid::new(mmo_core::EntityType::Npc, node_id, seq)
+                Guid::new(shardspan_core::EntityType::Npc, node_id, seq)
             });
             self.next_sequence = seq;
             for guid in despawned_guids {
@@ -356,7 +356,7 @@ impl GameplayPlugin for SpawnerPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{BoundingBox3D, EntityType, EventQueue};
+    use shardspan_core::{BoundingBox3D, EntityType, EventQueue};
 
     #[test]
     fn test_spawner_lifecycle_and_deferred_flushing() {
@@ -487,7 +487,7 @@ mod tests {
         ));
         let mut events = EventQueue::new();
 
-        let mut dyn_props = mmo_core::DynamicProperties::new();
+        let mut dyn_props = shardspan_core::DynamicProperties::new();
         dyn_props.set("name", "Elder Dragon");
         dyn_props.set("max_health", 5000.0);
         dyn_props.set("speed", 12.0);

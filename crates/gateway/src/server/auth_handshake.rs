@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use mmo_core::guid::Guid;
-use mmo_schema::client::{auth_error_codes, AuthResponsePacket};
-use mmo_storage::cache::{SessionCacheBackend, SessionData};
+use shardspan_core::guid::Guid;
+use shardspan_schema::client::{auth_error_codes, AuthResponsePacket};
+use shardspan_storage::cache::{SessionCacheBackend, SessionData};
 
 use super::{GatewayError, GatewayInterceptHandler};
 use crate::auth::EdgeAuthenticator;

@@ -1,10 +1,10 @@
 use bytes::{Bytes, BytesMut};
-use mmo_schema::client::{
+use proptest::prelude::*;
+use shardspan_schema::client::{
     AuthRequestPacket, AuthResponsePacket, ClientPacket, InteractionPacket, InteractionType,
     LagCompensationPayload, MovementCorrectionPacket, MovementCorrectionReason, MovementPacket,
     Vec3,
 };
-use proptest::prelude::*;
 
 prop_compose! {
     fn arb_vec3()(
@@ -122,8 +122,8 @@ prop_compose! {
         sender_name in "[a-zA-Z0-9]{1,24}",
         content in "[a-zA-Z0-9 ]{0,100}",
         timestamp in any::<u64>(),
-    ) -> mmo_schema::client::SocialMessagePacket {
-        mmo_schema::client::SocialMessagePacket {
+    ) -> shardspan_schema::client::SocialMessagePacket {
+        shardspan_schema::client::SocialMessagePacket {
             channel_type,
             target_id,
             sender_guid,
@@ -140,8 +140,8 @@ prop_compose! {
         buyer_container_id in any::<u64>(),
         payment_container_id in any::<u64>(),
         price in any::<u64>(),
-    ) -> mmo_schema::client::MarketBuyRequestPacket {
-        mmo_schema::client::MarketBuyRequestPacket {
+    ) -> shardspan_schema::client::MarketBuyRequestPacket {
+        shardspan_schema::client::MarketBuyRequestPacket {
             listing_id,
             buyer_container_id,
             payment_container_id,
@@ -158,10 +158,11 @@ fn arb_any_client_packet() -> impl Strategy<Value = ClientPacket> {
         arb_auth_response_packet().prop_map(ClientPacket::AuthResponse),
         arb_social_message_packet().prop_map(ClientPacket::SocialMessage),
         arb_market_buy_packet().prop_map(ClientPacket::MarketBuyRequest),
-        any::<u64>()
-            .prop_map(|ts| ClientPacket::Ping(mmo_schema::client::PingPacket { timestamp: ts })),
+        any::<u64>().prop_map(
+            |ts| ClientPacket::Ping(shardspan_schema::client::PingPacket { timestamp: ts })
+        ),
         (any::<u64>(), any::<u64>()).prop_map(|(c, s)| ClientPacket::Pong(
-            mmo_schema::client::PongPacket {
+            shardspan_schema::client::PongPacket {
                 client_timestamp: c,
                 server_timestamp: s,
             }
@@ -337,16 +338,16 @@ proptest! {
 
     #[test]
     fn prop_test_quantize_delta_roundtrip(val in -254.9f32..254.9f32) {
-        let q = mmo_schema::quantize::quantize_delta_i16(val);
-        let reconstructed = mmo_schema::quantize::dequantize_delta_i16(q);
+        let q = shardspan_schema::quantize::quantize_delta_i16(val);
+        let reconstructed = shardspan_schema::quantize::dequantize_delta_i16(q);
         let error = (val - reconstructed).abs();
         prop_assert!(error <= 0.008, "Error {} exceeded 8mm tolerance for {}", error, val);
     }
 
     #[test]
     fn prop_test_quantize_yaw_roundtrip(yaw in -100.0f32..100.0f32) {
-        let q = mmo_schema::quantize::quantize_yaw_u8(yaw);
-        let reconstructed = mmo_schema::quantize::dequantize_yaw_u8(q);
+        let q = shardspan_schema::quantize::quantize_yaw_u8(yaw);
+        let reconstructed = shardspan_schema::quantize::dequantize_yaw_u8(q);
         let diff = (yaw.rem_euclid(2.0 * std::f32::consts::PI) - reconstructed).abs();
         let angular_error = diff.min((2.0 * std::f32::consts::PI - diff).abs());
         let max_error_rad = (1.5 / 180.0) * std::f32::consts::PI;
@@ -355,17 +356,17 @@ proptest! {
 
     #[test]
     fn prop_test_quantize_never_panics(fuzz_val in any::<f32>()) {
-        let _ = mmo_schema::quantize::quantize_delta_i16(fuzz_val);
-        let _ = mmo_schema::quantize::quantize_yaw_u8(fuzz_val);
-        let _ = mmo_schema::quantize::quantize_pitch_i8(fuzz_val);
-        let _ = mmo_schema::quantize::quantize_velocity_i16(fuzz_val);
+        let _ = shardspan_schema::quantize::quantize_delta_i16(fuzz_val);
+        let _ = shardspan_schema::quantize::quantize_yaw_u8(fuzz_val);
+        let _ = shardspan_schema::quantize::quantize_pitch_i8(fuzz_val);
+        let _ = shardspan_schema::quantize::quantize_velocity_i16(fuzz_val);
     }
 
     #[test]
     fn prop_test_varint_u64_roundtrip(val in any::<u64>()) {
         let mut buf = bytes::BytesMut::new();
-        mmo_schema::bitpack::put_varint_u64(&mut buf, val);
-        let decoded = mmo_schema::bitpack::get_varint_u64(&mut buf).unwrap();
+        shardspan_schema::bitpack::put_varint_u64(&mut buf, val);
+        let decoded = shardspan_schema::bitpack::get_varint_u64(&mut buf).unwrap();
         prop_assert_eq!(val, decoded);
     }
 
@@ -420,7 +421,7 @@ proptest! {
         bytes in proptest::collection::vec(any::<u8>(), 0..256),
         bit_widths in proptest::collection::vec(1usize..=64usize, 1..64),
     ) {
-        let mut reader = mmo_schema::bitpack::BitReader::new(&bytes);
+        let mut reader = shardspan_schema::bitpack::BitReader::new(&bytes);
         for width in bit_widths {
             let _ = reader.read_bits(width);
             let _ = reader.read_bool();

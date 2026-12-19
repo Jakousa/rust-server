@@ -8,11 +8,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use mmo_core::action::{resolve_boundary_sphere_aoe, AbilityDefinition, CooldownTracker};
-use mmo_core::guid::Guid;
-use mmo_core::AttributeSet;
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::{BatchRemoteAbilityRequest, RemoteAbilityRequest, Vector3};
+use shardspan_core::action::{resolve_boundary_sphere_aoe, AbilityDefinition, CooldownTracker};
+use shardspan_core::guid::Guid;
+use shardspan_core::AttributeSet;
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::{BatchRemoteAbilityRequest, RemoteAbilityRequest, Vector3};
 
 use crate::network::GrpcClientPool;
 use crate::sim::{AbilityCompensation, TickSimulation};
@@ -390,7 +390,7 @@ pub fn cast_boundary_sphere_aoe(
     dispatcher: &CrossNodeDispatcher,
     caster_guid: Guid,
     ability: &AbilityDefinition,
-    center: mmo_core::Vec3,
+    center: shardspan_core::Vec3,
     radius: f32,
     max_targets: usize,
     damage_per_target: u32,
@@ -410,10 +410,10 @@ pub fn cast_boundary_sphere_aoe(
             continue;
         };
         let is_alive = !entity.is_incapacitated();
-        candidates.push(mmo_core::spatial::SpatialTargetCandidate::new(
+        candidates.push(shardspan_core::spatial::SpatialTargetCandidate::new(
             entity.guid,
             sim.node_id as u32,
-            mmo_core::Vec3::new(entity.position.0, entity.position.1, entity.position.2),
+            shardspan_core::Vec3::new(entity.position.0, entity.position.1, entity.position.2),
             is_alive,
             false,
         ));
@@ -425,10 +425,10 @@ pub fn cast_boundary_sphere_aoe(
         if sim.entity_store.contains_guid(ghost.guid) {
             continue;
         }
-        candidates.push(mmo_core::spatial::SpatialTargetCandidate::new(
+        candidates.push(shardspan_core::spatial::SpatialTargetCandidate::new(
             ghost.guid,
             ghost.source_node_id,
-            mmo_core::Vec3::new(ghost.position.0, ghost.position.1, ghost.position.2),
+            shardspan_core::Vec3::new(ghost.position.0, ghost.position.1, ghost.position.2),
             true, // Assume alive unless known otherwise
             false,
         ));
@@ -504,7 +504,7 @@ pub fn cast_boundary_sphere_aoe(
     // 5. Concurrently dispatch remote batches to peer nodes
     let eligible_remote_batches: Vec<(
         u32,
-        &Vec<mmo_core::spatial::SpatialTargetCandidate>,
+        &Vec<shardspan_core::spatial::SpatialTargetCandidate>,
         String,
     )> = targeting
         .remote_batches
@@ -579,8 +579,8 @@ pub fn cast_boundary_sphere_aoe(
 mod tests {
     use super::*;
     use crate::network::GhostRecord;
-    use mmo_core::guid::EntityType;
-    use mmo_core::{ActionInterruptFlags, BoundingBox3D};
+    use shardspan_core::guid::EntityType;
+    use shardspan_core::{ActionInterruptFlags, BoundingBox3D};
 
     fn test_bounds() -> BoundingBox3D {
         BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0))
@@ -744,7 +744,7 @@ mod tests {
             &dispatcher,
             caster,
             &ability,
-            mmo_core::Vec3::new(0.0, 0.0, 0.0),
+            shardspan_core::Vec3::new(0.0, 0.0, 0.0),
             10.0,
             5,
             40,
@@ -789,7 +789,7 @@ mod tests {
 
         sim.spawn_entity(dead_target, (5.0, 0.0, 0.0));
         let ent_t = sim.entity_store.get_mut_by_guid(dead_target).unwrap();
-        ent_t.state_flags |= mmo_core::entity::state_flags::INCAPACITATED;
+        ent_t.state_flags |= shardspan_core::entity::state_flags::INCAPACITATED;
 
         let dispatcher = CrossNodeDispatcher::new(1);
         let ability = AbilityDefinition {
@@ -872,7 +872,7 @@ mod tests {
         // Verify EntityIncapacitatedEvent in sim.event_queue
         let death_events = sim
             .event_queue
-            .drain::<mmo_core::plugin::EntityIncapacitatedEvent>();
+            .drain::<shardspan_core::plugin::EntityIncapacitatedEvent>();
         assert_eq!(death_events.len(), 1);
         assert_eq!(death_events[0].entity, target);
         assert_eq!(death_events[0].instigator, Some(caster));
@@ -976,7 +976,7 @@ mod tests {
             &dispatcher,
             caster,
             &ability,
-            mmo_core::Vec3::new(0.0, 0.0, 0.0),
+            shardspan_core::Vec3::new(0.0, 0.0, 0.0),
             10.0,
             5,
             50,

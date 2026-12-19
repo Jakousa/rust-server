@@ -11,16 +11,16 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::container::ContainerOwner;
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::hook::{Event, EventContext, HookHandler};
-use mmo_core::octree::BoundingBox3D;
-use mmo_core::plugin::{
+use shardspan_core::container::ContainerOwner;
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::hook::{Event, EventContext, HookHandler};
+use shardspan_core::octree::BoundingBox3D;
+use shardspan_core::plugin::{
     EventQueue, GameplayPlugin, ModularPacketHandler, OutboundModuleMessage, OutboundModuleTarget,
     PacketHandlerError, PluginContext,
 };
-use mmo_core::world::{Transform3D, WorldObject};
-use mmo_core::EntityStore;
+use shardspan_core::world::{Transform3D, WorldObject};
+use shardspan_core::EntityStore;
 
 use crate::inventory::{InventoryComponent, InventoryPlugin, ItemStack};
 use crate::navigation::{
@@ -924,7 +924,7 @@ impl GameplayPlugin for VillagePlugin {
 
 /// Installs village gameplay plugins, default spawn position, and static/interactive structures
 /// without spawning the singleton villager NPCs (which originate on node 1 and migrate dynamically).
-pub fn bootstrap_village_plugins_and_structures(sim: &mut mmo_node::TickSimulation) {
+pub fn bootstrap_village_plugins_and_structures(sim: &mut shardspan_node::TickSimulation) {
     // Place default player spawn in the open cobblestone plaza south of the Village Well
     sim.set_default_spawn_position((0.0, 0.0, 5.0));
 
@@ -991,7 +991,7 @@ pub fn bootstrap_village_plugins_and_structures(sim: &mut mmo_node::TickSimulati
 }
 
 /// Bootstraps the full village world by installing plugins, structures, and spawning villager NPCs.
-pub fn bootstrap_village_world(sim: &mut mmo_node::TickSimulation) {
+pub fn bootstrap_village_world(sim: &mut shardspan_node::TickSimulation) {
     bootstrap_village_plugins_and_structures(sim);
 
     // 3. Spawn Villager NPCs
@@ -1132,7 +1132,7 @@ pub fn bootstrap_village_world(sim: &mut mmo_node::TickSimulation) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_node::TickSimulation;
+    use shardspan_node::TickSimulation;
 
     fn setup_village_sim() -> TickSimulation {
         let bounds = BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));

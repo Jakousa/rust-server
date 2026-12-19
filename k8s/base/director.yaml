@@ -31,7 +31,7 @@ spec:
         - name: director
           image: mmo-server:local
           imagePullPolicy: IfNotPresent
-          command: ["mmo-director"]
+          command: ["shardspan-director"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

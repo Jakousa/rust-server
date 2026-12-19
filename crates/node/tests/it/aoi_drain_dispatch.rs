@@ -14,20 +14,20 @@ use tokio::sync::mpsc;
 use tokio::sync::RwLock;
 use tonic::transport::Server;
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_core::BoundingBox3D;
-use mmo_gateway::server::{GatewayServiceImpl, SessionSink};
-use mmo_gateway::SessionRouter;
-use mmo_node::network::NodeServiceImpl;
-use mmo_node::sim::TickSimulation;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_core::BoundingBox3D;
+use shardspan_gateway::server::{GatewayServiceImpl, SessionSink};
+use shardspan_gateway::SessionRouter;
+use shardspan_node::network::NodeServiceImpl;
+use shardspan_node::sim::TickSimulation;
+use shardspan_schema::client::{
     ClientPacket, InteractionResultPacket, MovementCorrectionReason, MovementPacket, Vec3,
 };
-use mmo_schema::cluster::gateway_service_client::GatewayServiceClient;
-use mmo_schema::cluster::gateway_service_server::GatewayServiceServer;
-use mmo_schema::cluster::node_service_client::NodeServiceClient;
-use mmo_schema::cluster::node_service_server::NodeServiceServer;
-use mmo_schema::cluster::{
+use shardspan_schema::cluster::gateway_service_client::GatewayServiceClient;
+use shardspan_schema::cluster::gateway_service_server::GatewayServiceServer;
+use shardspan_schema::cluster::node_service_client::NodeServiceClient;
+use shardspan_schema::cluster::node_service_server::NodeServiceServer;
+use shardspan_schema::cluster::{
     DeliverBroadcastJobsRequest, ForwardClientPacketRequest, SessionPacketBatch,
 };
 

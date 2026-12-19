@@ -280,13 +280,13 @@ impl BackhaulPool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::Guid;
-    use mmo_schema::client::{ClientPacket, MovementPacket, Vec3};
+    use shardspan_core::guid::Guid;
+    use shardspan_schema::client::{ClientPacket, MovementPacket, Vec3};
 
     fn make_test_packet(node_address: &str) -> RoutedPacket {
         RoutedPacket {
             session_id: 1,
-            guid: Some(Guid::new(mmo_core::guid::EntityType::Player, 1, 1)),
+            guid: Some(Guid::new(shardspan_core::guid::EntityType::Player, 1, 1)),
             node_address: node_address.to_string(),
             session_epoch: 1,
             packet: ClientPacket::Movement(MovementPacket {

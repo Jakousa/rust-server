@@ -5,11 +5,11 @@ use std::time::Instant;
 
 use thiserror::Error;
 
-use mmo_core::guid::Guid;
-use mmo_core::octree::BoundingBox3D;
-use mmo_core::world::{SectorCoord3D, SectorSpatialIndex, WorldObject};
-use mmo_storage::db::StorageError;
-use mmo_storage::world_repo::WorldObjectRepository;
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::BoundingBox3D;
+use shardspan_core::world::{SectorCoord3D, SectorSpatialIndex, WorldObject};
+use shardspan_storage::db::StorageError;
+use shardspan_storage::world_repo::WorldObjectRepository;
 
 use crate::world_snapshotter::record_to_world_object;
 
@@ -348,8 +348,8 @@ impl SectorManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::container::ContainerOwner;
-    use mmo_core::world::Transform3D;
+    use shardspan_core::container::ContainerOwner;
+    use shardspan_core::world::Transform3D;
 
     fn make_obj(id: u64, pos: (f32, f32, f32), min_extent: f32, max_extent: f32) -> WorldObject {
         WorldObject::new(

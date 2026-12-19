@@ -13,8 +13,8 @@ export function normalizeGuid(rawBigInt) {
 }
 
 /**
- * Loads and initializes the compiled `mmo-client-wasm` package if available.
- * Uses `import.meta.glob` so Vite bundles `./wasm-pkg/mmo_client_wasm.js` when
+ * Loads and initializes the compiled `shardspan-client-wasm` package if available.
+ * Uses `import.meta.glob` so Vite bundles `./wasm-pkg/shardspan_client_wasm.js` when
  * built via `wasm-pack`, while remaining safe in isolated Vitest environments.
  */
 export async function loadClientWasm(customLoader = null) {
@@ -27,8 +27,8 @@ export async function loadClientWasm(customLoader = null) {
       if (typeof customLoader === "function") {
         mod = await customLoader();
       } else if (typeof import.meta !== "undefined" && typeof import.meta.glob === "function") {
-        const modules = import.meta.glob("./wasm-pkg/mmo_client_wasm.js");
-        const loader = modules["./wasm-pkg/mmo_client_wasm.js"];
+        const modules = import.meta.glob("./wasm-pkg/shardspan_client_wasm.js");
+        const loader = modules["./wasm-pkg/shardspan_client_wasm.js"];
         if (!loader) {
           return null;
         }
@@ -42,7 +42,7 @@ export async function loadClientWasm(customLoader = null) {
       cachedWasmModule = mod;
       return cachedWasmModule;
     } catch (err) {
-      console.warn("[WASM] Failed to initialize mmo-client-wasm, falling back to JS bridge:", err);
+      console.warn("[WASM] Failed to initialize shardspan-client-wasm, falling back to JS bridge:", err);
       return null;
     } finally {
       wasmLoadPromise = null;
@@ -53,7 +53,7 @@ export async function loadClientWasm(customLoader = null) {
 }
 
 /**
- * Adapter wrapping Rust `WasmClientWorld` (`mmo-client-wasm`) with the same
+ * Adapter wrapping Rust `WasmClientWorld` (`shardspan-client-wasm`) with the same
  * interface as `ClientWorldBridge` for `web/src/main.js`.
  */
 export class WasmWorldAdapter {

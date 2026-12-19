@@ -15,8 +15,8 @@ use tokio::sync::mpsc;
 use wtransport::tls::Identity;
 use wtransport::{Endpoint, ServerConfig};
 
-use mmo_schema::client::ClientCodecError;
-use mmo_storage::cache::SessionCacheBackend;
+use shardspan_schema::client::ClientCodecError;
+use shardspan_storage::cache::SessionCacheBackend;
 
 use crate::router::SessionRouter;
 use crate::server::{PacketDispatcher, RoutedPacket, SessionDropGuard, SessionSink};
@@ -272,8 +272,8 @@ impl WebTransportServer {
         mut buf: BytesMut,
         permit: tokio::sync::OwnedSemaphorePermit,
     ) -> tokio::task::JoinHandle<()> {
-        const MAX_STREAM_BUFFER: usize =
-            mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE + mmo_schema::client::HEADER_SIZE;
+        const MAX_STREAM_BUFFER: usize = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
 
         tokio::spawn(async move {
             let _permit = permit;
@@ -281,13 +281,15 @@ impl WebTransportServer {
 
             loop {
                 loop {
-                    match mmo_schema::client::ClientPacket::decode_frame(&mut buf) {
+                    match shardspan_schema::client::ClientPacket::decode_frame(&mut buf) {
                         Ok(Some(pkt)) => {
                             metrics::counter!("mmo_gateway_packets_received_total", "opcode" => pkt.opcode().as_str())
                                 .increment(1);
 
                             // Unauthenticated / PoC mode: respond to AuthRequest with assigned player Guid
-                            if let mmo_schema::client::ClientPacket::AuthRequest(_auth_req) = &pkt {
+                            if let shardspan_schema::client::ClientPacket::AuthRequest(_auth_req) =
+                                &pkt
+                            {
                                 if !has_auth {
                                     let resp = crate::server::handle_unauthenticated_auth_request(
                                         session_id,
@@ -300,7 +302,7 @@ impl WebTransportServer {
                                 }
                             }
 
-                            if let mmo_schema::client::ClientPacket::Ping(ref ping) = pkt {
+                            if let shardspan_schema::client::ClientPacket::Ping(ref ping) = pkt {
                                 let pong = crate::server::build_pong_packet(ping.timestamp);
                                 let _ = send_stream.write_all(&pong.encode()).await;
                                 continue;
@@ -356,8 +358,8 @@ impl WebTransportServer {
         cache: Option<Arc<dyn SessionCacheBackend>>,
     ) {
         const MAX_CONCURRENT_BI_STREAMS: usize = 16;
-        const MAX_STREAM_BUFFER: usize =
-            mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE + mmo_schema::client::HEADER_SIZE;
+        const MAX_STREAM_BUFFER: usize = shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE
+            + shardspan_schema::client::HEADER_SIZE;
 
         struct TaskAbortGuard(Vec<tokio::task::AbortHandle>);
         impl Drop for TaskAbortGuard {
@@ -411,12 +413,12 @@ impl WebTransportServer {
                 let mut buf = BytesMut::with_capacity(4096);
                 let mut temp = [0u8; 1024];
                 let first_pkt = loop {
-                    match mmo_schema::client::ClientPacket::decode_frame(&mut buf) {
+                    match shardspan_schema::client::ClientPacket::decode_frame(&mut buf) {
                         Ok(Some(pkt)) => break pkt,
                         Ok(None) => {}
                         Err(_) => return Err(()),
                     }
-                    if buf.len() > mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE {
+                    if buf.len() > shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE {
                         return Err(());
                     }
                     match recv_stream.read(&mut temp).await {
@@ -425,7 +427,7 @@ impl WebTransportServer {
                                 return Err(());
                             }
                             buf.extend_from_slice(&temp[..n]);
-                            if buf.len() > mmo_schema::client::MAX_PACKET_PAYLOAD_SIZE {
+                            if buf.len() > shardspan_schema::client::MAX_PACKET_PAYLOAD_SIZE {
                                 return Err(());
                             }
                         }
@@ -447,7 +449,7 @@ impl WebTransportServer {
                 };
 
             match first_pkt {
-                mmo_schema::client::ClientPacket::AuthRequest(auth_req) => {
+                shardspan_schema::client::ClientPacket::AuthRequest(auth_req) => {
                     match crate::server::auth_handshake::authenticate_and_register_session(
                         auth,
                         &auth_req.token,
@@ -460,14 +462,15 @@ impl WebTransportServer {
                     .await
                     {
                         Ok(auth_sess) => {
-                            let resp = mmo_schema::client::ClientPacket::AuthResponse(
+                            let resp = shardspan_schema::client::ClientPacket::AuthResponse(
                                 auth_sess.auth_response,
                             );
                             let _ = send_stream.write_all(&resp.encode()).await;
                             initial_stream = Some((send_stream, recv_stream, buf));
                         }
                         Err((_err, err_resp)) => {
-                            let resp = mmo_schema::client::ClientPacket::AuthResponse(err_resp);
+                            let resp =
+                                shardspan_schema::client::ClientPacket::AuthResponse(err_resp);
                             let _ = send_stream.write_all(&resp.encode()).await;
                             let _ = send_stream.finish().await;
                             tokio::time::sleep(std::time::Duration::from_millis(15)).await;
@@ -486,8 +489,8 @@ impl WebTransportServer {
             }
         } else if let Some(ref target_node) = default_node_address {
             // Auto-register default player route in PoC / unauthenticated mode
-            let default_guid = mmo_core::Guid::new(
-                mmo_core::EntityType::Player,
+            let default_guid = shardspan_core::Guid::new(
+                shardspan_core::EntityType::Player,
                 1,
                 (session_id & 0xFFFF_FFFF) as u32,
             );
@@ -563,11 +566,13 @@ impl WebTransportServer {
         let datagram_ingress_task = tokio::spawn(async move {
             while let Ok(datagram) = conn_datagram_in.receive_datagram().await {
                 let mut buf = BytesMut::from(&datagram[..]);
-                while let Ok(Some(pkt)) = mmo_schema::client::ClientPacket::decode_frame(&mut buf) {
+                while let Ok(Some(pkt)) =
+                    shardspan_schema::client::ClientPacket::decode_frame(&mut buf)
+                {
                     metrics::counter!("mmo_gateway_packets_received_total", "opcode" => pkt.opcode().as_str())
                         .increment(1);
 
-                    if let mmo_schema::client::ClientPacket::Ping(ref ping) = pkt {
+                    if let shardspan_schema::client::ClientPacket::Ping(ref ping) = pkt {
                         let pong = crate::server::build_pong_packet(ping.timestamp);
                         let _ = conn_datagram_in.send_datagram(pong.encode());
                         continue;

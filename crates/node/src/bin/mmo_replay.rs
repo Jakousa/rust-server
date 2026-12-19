@@ -1,15 +1,15 @@
 //! Headless CLI binary for deterministic time-travel replay of recorded tick logs.
 //!
-//! Loads a JSONL tick log produced by [`mmo_node::FileTickSink`] (or dumped from
-//! [`mmo_node::RollingRingRecorder`]), replays every tick in a headless
-//! [`mmo_node::TickSimulation`], and exits non-zero if any tick diverges from its
+//! Loads a JSONL tick log produced by [`shardspan_node::FileTickSink`] (or dumped from
+//! [`shardspan_node::RollingRingRecorder`]), replays every tick in a headless
+//! [`shardspan_node::TickSimulation`], and exits non-zero if any tick diverges from its
 //! recorded canonical `state_hash`.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use mmo_core::BoundingBox3D;
-use mmo_node::{FileTickSink, ReplayEngine, TickSimulation};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::{FileTickSink, ReplayEngine, TickSimulation};
 
 #[derive(Debug, PartialEq)]
 struct CliArgs {
@@ -99,7 +99,7 @@ where
 
 fn print_usage() {
     eprintln!(
-        "Usage: mmo-replay <tick-log.jsonl> [--node-id <u16>] [--bounds <min_x,min_y,min_z,max_x,max_y,max_z>] [--verbose]"
+        "Usage: shardspan-replay <tick-log.jsonl> [--node-id <u16>] [--bounds <min_x,min_y,min_z,max_x,max_y,max_z>] [--verbose]"
     );
 }
 
@@ -174,15 +174,15 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{EntityType, Guid};
-    use mmo_node::sim::QueuedClientInput;
-    use mmo_node::BoundaryEvent;
-    use mmo_schema::client::{ClientPacket, MovementPacket, Vec3};
+    use shardspan_core::{EntityType, Guid};
+    use shardspan_node::sim::QueuedClientInput;
+    use shardspan_node::BoundaryEvent;
+    use shardspan_schema::client::{ClientPacket, MovementPacket, Vec3};
 
     #[test]
     fn cli_parses_flags_and_positional_path() {
         let parsed = parse_args([
-            "mmo-replay".to_string(),
+            "shardspan-replay".to_string(),
             "incident.jsonl".to_string(),
             "--node-id".to_string(),
             "7".to_string(),

@@ -203,7 +203,7 @@
       "post_run_dirty_queue": 0
     },
     "soak_suite": {
-      "command": "cargo test -p mmo-loadtest --test cloud_soak_validation",
+      "command": "cargo test -p shardspan-loadtest --test cloud_soak_validation",
       "passed": 2,
       "failed": 0,
       "duration_s": 2.31
@@ -219,7 +219,7 @@
         "t_s": 0.0,
         "phase": "Crash Injection",
         "actor": "scripts/chaos.sh",
-        "detail": "kubectl delete pod mmo-node-0 -n mmo --grace-period=1 while mmo-loadtest swarm streams traffic"
+        "detail": "kubectl delete pod mmo-node-0 -n mmo --grace-period=1 while shardspan-loadtest swarm streams traffic"
       },
       {
         "t_s": 1.0,

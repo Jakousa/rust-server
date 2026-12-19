@@ -1,16 +1,17 @@
 [package]
-name = "mmo-director"
+name = "shardspan-director"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
-mmo-core = { path = "../core" }
-mmo-schema = { path = "../schema" }
+shardspan-core = { path = "../core" }
+shardspan-schema = { path = "../schema" }
 tokio.workspace = true
 tonic.workspace = true
 metrics.workspace = true

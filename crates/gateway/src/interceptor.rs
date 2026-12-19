@@ -6,7 +6,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use mmo_schema::client::ClientPacket;
+use shardspan_schema::client::ClientPacket;
 
 /// Result of offering a packet to an [`EdgePacketInterceptor`].
 #[derive(Debug, Clone, PartialEq)]

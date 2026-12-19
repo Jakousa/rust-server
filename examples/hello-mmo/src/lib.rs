@@ -1,13 +1,13 @@
-//! Minimal standalone `GameplayPlugin` example for `rust-server`.
+//! Minimal standalone `GameplayPlugin` example for `shardspan`.
 //!
 //! Demonstrates how to extend the genre-agnostic MMO substrate without
-//! modifying core crates (`mmo-core`, `mmo-node`, `mmo-schema`):
+//! modifying core crates (`shardspan-core`, `shardspan-node`, `shardspan-schema`):
 //! - Allocate a unique `module_id` (`HELLO_MODULE_ID = 0x00B0`)
 //! - Define a serializable ECS component (`GreetingComponent`) and register its codec
 //! - Implement `ModularPacketHandler` (`HelloPacketHandler`) to process client requests
 //! - Wire everything into `TickSimulation` via `GameplayPlugin` (`HelloMmoPlugin`)
 
-use mmo_core::{
+use shardspan_core::{
     EntityStore, GameplayPlugin, Guid, ModularPacketHandler, PacketHandlerError, PluginContext,
 };
 use serde::{Deserialize, Serialize};
@@ -117,11 +117,11 @@ impl GameplayPlugin for HelloMmoPlugin {
 mod tests {
     use super::*;
     use bytes::Bytes;
-    use mmo_core::guid::EntityType;
-    use mmo_core::{BoundingBox3D, ComponentStore};
-    use mmo_node::sim::QueuedClientInput;
-    use mmo_node::TickSimulation;
-    use mmo_schema::client::{ClientPacket, InteractionPacket, InteractionType};
+    use shardspan_core::guid::EntityType;
+    use shardspan_core::{BoundingBox3D, ComponentStore};
+    use shardspan_node::sim::QueuedClientInput;
+    use shardspan_node::TickSimulation;
+    use shardspan_schema::client::{ClientPacket, InteractionPacket, InteractionType};
 
     #[test]
     fn plugin_registers_module_and_component_codec() {

@@ -2,7 +2,7 @@
 layout: doc
 aside: false
 title: Scale, Bandwidth & Chaos Failover Benchmarks
-description: Reproducible mmo-loadtest throughput, 20 Hz tick latency percentiles, 88.05% delta-compression egress savings, 2PC migration latency, 3.5s orphan failover, and cloud cost per 1,000 CCU.
+description: Reproducible shardspan-loadtest throughput, 20 Hz tick latency percentiles, 88.05% delta-compression egress savings, 2PC migration latency, 3.5s orphan failover, and cloud cost per 1,000 CCU.
 ---
 
 # Scale, Bandwidth &amp; Chaos Failover Benchmarks

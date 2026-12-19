@@ -1,6 +1,6 @@
 use bytes::Bytes;
 use dashmap::DashMap;
-use mmo_schema::client::ClientPacket;
+use shardspan_schema::client::ClientPacket;
 use std::sync::Arc;
 
 use super::sink::SessionSink;
@@ -21,7 +21,7 @@ fn is_valid_topic_chars(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-'))
 }
 
-fn validate_and_authorize_topic(topic: &str, bound_guid: mmo_core::guid::Guid) -> bool {
+fn validate_and_authorize_topic(topic: &str, bound_guid: shardspan_core::guid::Guid) -> bool {
     if !is_valid_topic_chars(topic) {
         return false;
     }
@@ -55,7 +55,7 @@ pub struct GatewayInterceptHandler {
     pub router: Arc<SessionRouter>,
     pub subscription_manager: Arc<GatewaySubscriptionManager>,
     pub interceptors: Vec<Arc<dyn EdgePacketInterceptor>>,
-    pub social_bus: Option<Arc<dyn mmo_storage::SocialBus>>,
+    pub social_bus: Option<Arc<dyn shardspan_storage::SocialBus>>,
     pub session_sinks: Arc<DashMap<u64, SessionSink>>,
     pub active_bus_subscriptions: Arc<DashMap<String, tokio::task::JoinHandle<()>>>,
 }
@@ -66,7 +66,7 @@ impl GatewayInterceptHandler {
         router: Arc<SessionRouter>,
         subscription_manager: Arc<GatewaySubscriptionManager>,
         interceptors: Vec<Arc<dyn EdgePacketInterceptor>>,
-        social_bus: Option<Arc<dyn mmo_storage::SocialBus>>,
+        social_bus: Option<Arc<dyn shardspan_storage::SocialBus>>,
         session_sinks: Arc<DashMap<u64, SessionSink>>,
         active_bus_subscriptions: Arc<DashMap<String, tokio::task::JoinHandle<()>>>,
     ) -> Self {
@@ -111,15 +111,15 @@ impl GatewayInterceptHandler {
                 let sinks = self.session_sinks.clone();
                 let handle = tokio::spawn(async move {
                     while let Ok(envelope) = rx.recv().await {
-                        if let mmo_storage::SocialEnvelope::Chat(chat) = envelope {
+                        if let shardspan_storage::SocialEnvelope::Chat(chat) = envelope {
                             let packet = ClientPacket::SocialMessage(
-                                mmo_schema::client::SocialMessagePacket {
+                                shardspan_schema::client::SocialMessagePacket {
                                     channel_type: match chat.channel {
-                                        mmo_storage::ChatChannel::Global => 0,
-                                        mmo_storage::ChatChannel::Whisper => 1,
-                                        mmo_storage::ChatChannel::Party => 2,
-                                        mmo_storage::ChatChannel::Guild => 3,
-                                        mmo_storage::ChatChannel::Area => 4,
+                                        shardspan_storage::ChatChannel::Global => 0,
+                                        shardspan_storage::ChatChannel::Whisper => 1,
+                                        shardspan_storage::ChatChannel::Party => 2,
+                                        shardspan_storage::ChatChannel::Guild => 3,
+                                        shardspan_storage::ChatChannel::Area => 4,
                                     },
                                     target_id: chat.target_guid.unwrap_or(0),
                                     sender_guid: chat.sender_guid,
@@ -215,15 +215,15 @@ impl GatewayInterceptHandler {
                 };
 
                 let chat_channel = match msg.channel_type {
-                    0 => mmo_storage::ChatChannel::Global,
-                    1 => mmo_storage::ChatChannel::Whisper,
-                    2 => mmo_storage::ChatChannel::Party,
-                    3 => mmo_storage::ChatChannel::Guild,
-                    4 => mmo_storage::ChatChannel::Area,
-                    _ => mmo_storage::ChatChannel::Global,
+                    0 => shardspan_storage::ChatChannel::Global,
+                    1 => shardspan_storage::ChatChannel::Whisper,
+                    2 => shardspan_storage::ChatChannel::Party,
+                    3 => shardspan_storage::ChatChannel::Guild,
+                    4 => shardspan_storage::ChatChannel::Area,
+                    _ => shardspan_storage::ChatChannel::Global,
                 };
 
-                let chat_msg = mmo_storage::ChatMessage {
+                let chat_msg = shardspan_storage::ChatMessage {
                     channel: chat_channel,
                     sender_guid: msg.sender_guid,
                     sender_name: msg.sender_name.clone(),
@@ -238,7 +238,7 @@ impl GatewayInterceptHandler {
 
                 if let Some(ref bus) = self.social_bus {
                     let _ = bus
-                        .publish(&topic, &mmo_storage::SocialEnvelope::Chat(chat_msg))
+                        .publish(&topic, &shardspan_storage::SocialEnvelope::Chat(chat_msg))
                         .await;
                 } else {
                     let encoded = Bytes::from(packet.encode());
@@ -345,8 +345,8 @@ impl GatewayInterceptHandler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::Guid;
-    use mmo_schema::client::{
+    use shardspan_core::guid::Guid;
+    use shardspan_schema::client::{
         market_error_codes, MarketBuyRequestPacket, MarketCancelRequestPacket,
         MarketListRequestPacket, MarketQueryRequestPacket, MarketResponsePacket,
         SocialMessagePacket, SocialSubscribePacket, SocialUnsubscribePacket,
@@ -598,8 +598,8 @@ mod tests {
     #[tokio::test]
     async fn test_market_requests_unauthenticated_and_unavailable_errors() {
         let (mut handler, _router, _sub_mgr, sinks) = create_test_handler();
-        let db = mmo_storage::Database::connect_memory().await.unwrap();
-        let repo = Arc::new(mmo_storage::MarketplaceRepository::new(db));
+        let db = shardspan_storage::Database::connect_memory().await.unwrap();
+        let repo = Arc::new(shardspan_storage::MarketplaceRepository::new(db));
         handler.interceptors.push(Arc::new(
             crate::marketplace::GatewayMarketplaceService::new(repo),
         ));
@@ -700,16 +700,16 @@ mod tests {
     struct TrackingSocialBus {
         subscribes: std::sync::Mutex<Vec<String>>,
         unsubscribes: std::sync::Mutex<Vec<String>>,
-        inner: mmo_storage::MemorySocialBus,
+        inner: shardspan_storage::MemorySocialBus,
     }
 
     #[tonic::async_trait]
-    impl mmo_storage::SocialBus for TrackingSocialBus {
+    impl shardspan_storage::SocialBus for TrackingSocialBus {
         async fn publish(
             &self,
             topic: &str,
-            envelope: &mmo_storage::SocialEnvelope,
-        ) -> Result<(), mmo_storage::SocialBusError> {
+            envelope: &shardspan_storage::SocialEnvelope,
+        ) -> Result<(), shardspan_storage::SocialBusError> {
             self.inner.publish(topic, envelope).await
         }
 
@@ -717,14 +717,14 @@ mod tests {
             &self,
             topic: &str,
         ) -> Result<
-            tokio::sync::broadcast::Receiver<mmo_storage::SocialEnvelope>,
-            mmo_storage::SocialBusError,
+            tokio::sync::broadcast::Receiver<shardspan_storage::SocialEnvelope>,
+            shardspan_storage::SocialBusError,
         > {
             self.subscribes.lock().unwrap().push(topic.to_string());
             self.inner.subscribe(topic).await
         }
 
-        async fn unsubscribe(&self, topic: &str) -> Result<(), mmo_storage::SocialBusError> {
+        async fn unsubscribe(&self, topic: &str) -> Result<(), shardspan_storage::SocialBusError> {
             self.unsubscribes.lock().unwrap().push(topic.to_string());
             self.inner.unsubscribe(topic).await
         }

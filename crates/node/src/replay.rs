@@ -11,9 +11,9 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use mmo_core::{AttributeSet, Entity, Guid};
-use mmo_schema::client::{ClientCodecError, ClientPacket};
 use serde::{Deserialize, Serialize};
+use shardspan_core::{AttributeSet, Entity, Guid};
+use shardspan_schema::client::{ClientCodecError, ClientPacket};
 use thiserror::Error;
 
 use crate::sim::{
@@ -504,7 +504,7 @@ impl ReplayEngine {
                 observed_tick,
                 ack_mask,
             } => {
-                let ack = mmo_schema::client::ClientAckPacket {
+                let ack = shardspan_schema::client::ClientAckPacket {
                     session_id: *session_id,
                     observed_tick: *observed_tick,
                     ack_mask: *ack_mask,
@@ -584,8 +584,8 @@ impl ReplayEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{BoundingBox3D, EntityType};
-    use mmo_schema::client::{ClientAckPacket, MovementPacket, Vec3};
+    use shardspan_core::{BoundingBox3D, EntityType};
+    use shardspan_schema::client::{ClientAckPacket, MovementPacket, Vec3};
 
     fn test_bounds() -> BoundingBox3D {
         BoundingBox3D::new((-1000.0, -1000.0, -1000.0), (1000.0, 1000.0, 1000.0))

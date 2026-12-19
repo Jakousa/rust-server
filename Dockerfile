@@ -22,18 +22,20 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \
     cargo build --release --bins && \
     mkdir -p /app/bin && \
-    cp /app/target/release/mmo-director \
-       /app/target/release/mmo-node \
-       /app/target/release/mmo-village-node \
-       /app/target/release/mmo-asteroid-node \
-       /app/target/release/mmo-gateway \
-       /app/target/release/mmo-loadtest \
+    cp /app/target/release/shardspan-director \
+       /app/target/release/shardspan-node \
+       /app/target/release/shardspan-village-node \
+       /app/target/release/shardspan-asteroid-node \
+       /app/target/release/shardspan-gateway \
+       /app/target/release/shardspan-loadtest \
+       /app/target/release/shardspan-replay \
        /app/bin/
 
 # Runtime stage
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS runtime
 
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+# Refresh Debian security patches (CVE-2026-150246, 2026-12-19)
+RUN apt-get update && apt-get dist-upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     && rm -rf /var/lib/apt/lists/* \
@@ -44,15 +46,25 @@ WORKDIR /app
 RUN chown 10001:10001 /app
 
 # Copy compiled binaries from builder stage
-COPY --from=builder /app/bin/mmo-director /usr/local/bin/mmo-director
-COPY --from=builder /app/bin/mmo-node /usr/local/bin/mmo-node
-COPY --from=builder /app/bin/mmo-village-node /usr/local/bin/mmo-village-node
-COPY --from=builder /app/bin/mmo-asteroid-node /usr/local/bin/mmo-asteroid-node
-COPY --from=builder /app/bin/mmo-gateway /usr/local/bin/mmo-gateway
-COPY --from=builder /app/bin/mmo-loadtest /usr/local/bin/mmo-loadtest
+COPY --from=builder /app/bin/shardspan-director /usr/local/bin/shardspan-director
+COPY --from=builder /app/bin/shardspan-node /usr/local/bin/shardspan-node
+COPY --from=builder /app/bin/shardspan-village-node /usr/local/bin/shardspan-village-node
+COPY --from=builder /app/bin/shardspan-asteroid-node /usr/local/bin/shardspan-asteroid-node
+COPY --from=builder /app/bin/shardspan-gateway /usr/local/bin/shardspan-gateway
+COPY --from=builder /app/bin/shardspan-loadtest /usr/local/bin/shardspan-loadtest
+COPY --from=builder /app/bin/shardspan-replay /usr/local/bin/shardspan-replay
+
+# Backwards-compatible symlinks for legacy external manifests
+RUN ln -s /usr/local/bin/shardspan-director /usr/local/bin/mmo-director && \
+    ln -s /usr/local/bin/shardspan-node /usr/local/bin/mmo-node && \
+    ln -s /usr/local/bin/shardspan-village-node /usr/local/bin/mmo-village-node && \
+    ln -s /usr/local/bin/shardspan-asteroid-node /usr/local/bin/mmo-asteroid-node && \
+    ln -s /usr/local/bin/shardspan-gateway /usr/local/bin/mmo-gateway && \
+    ln -s /usr/local/bin/shardspan-loadtest /usr/local/bin/mmo-loadtest && \
+    ln -s /usr/local/bin/shardspan-replay /usr/local/bin/mmo-replay
 
 USER 10001:10001
 
 EXPOSE 50051 50052 8080 9091 4433/udp
 
-CMD ["mmo-director"]
+CMD ["shardspan-director"]

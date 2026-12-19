@@ -2,18 +2,18 @@
 //!
 //! Provides polygonal navigation mesh generation, dynamic obstacle carving,
 //! A* dual-graph corridor search, string-pulling waypoint smoothing,
-//! and implementation of the abstract [`mmo_core::collision::CollisionWorld`] trait.
+//! and implementation of the abstract [`shardspan_core::collision::CollisionWorld`] trait.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
-use mmo_core::collision::{
+use shardspan_core::collision::{
     AabbCollisionWorld, CollisionWorld, RayHit, SpatialQueryFilter, SweepHit,
 };
-use mmo_core::guid::Guid;
-use mmo_core::octree::BoundingBox3D;
-use mmo_core::spatial::Vec3;
-use mmo_core::{GameplayPlugin, PluginContext};
+use shardspan_core::guid::Guid;
+use shardspan_core::octree::BoundingBox3D;
+use shardspan_core::spatial::Vec3;
+use shardspan_core::{GameplayPlugin, PluginContext};
 
 /// Convex polygon node in the navigation mesh.
 #[derive(Debug, Clone, PartialEq)]

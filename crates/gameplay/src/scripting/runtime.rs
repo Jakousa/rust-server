@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use mmo_core::{DomainEvent, EntityStore, FuelMeteredExecutor, Guid, ScriptError, ScriptValue};
+use shardspan_core::{
+    DomainEvent, EntityStore, FuelMeteredExecutor, Guid, ScriptError, ScriptValue,
+};
 use wasmtime::{InstancePre, Linker, Module, Store};
 
 use super::engine::WasmScriptEngine;
@@ -94,8 +96,8 @@ impl WasmRuntime {
         func_name: &str,
         args: &[ScriptValue],
         entities: &mut EntityStore,
-        octree: &mut mmo_core::Octree,
-        events: &mut mmo_core::EventQueue,
+        octree: &mut shardspan_core::Octree,
+        events: &mut shardspan_core::EventQueue,
         fuel_limit: u64,
     ) -> Result<(Vec<ScriptValue>, u64), ScriptError> {
         let host_ctx = HostContext::with_tick_context(entities, octree, events);
@@ -424,7 +426,7 @@ mod tests {
 
     #[test]
     fn test_runtime_drains_and_forwards_logs_and_dispatched_events() {
-        use mmo_core::{BoundingBox3D, EntityType, EventQueue, Octree};
+        use shardspan_core::{BoundingBox3D, EntityType, EventQueue, Octree};
 
         let engine = Arc::new(WasmScriptEngine::new().unwrap());
         let wat = r#"

@@ -1,7 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use mmo_plugin_voxel::{decode_rle, decode_rle_raw, encode_rle};
+use shardspan_plugin_voxel::{decode_rle, decode_rle_raw, encode_rle};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(chunk) = decode_rle(data) {

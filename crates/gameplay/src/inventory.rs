@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use mmo_core::{
+use shardspan_core::{
     ComponentStore, EntityStore, Event, EventContext, GameplayPlugin, Guid, HookHandler,
     ModularPacketHandler, PacketHandlerError, PluginContext,
 };
@@ -457,7 +457,7 @@ mod tests {
 
     #[test]
     fn test_inventory_plugin_and_hook() {
-        use mmo_core::{
+        use shardspan_core::{
             ComponentCodecRegistry, HookDispatcher, ModularPacketRouter, PluginManager,
         };
 
@@ -468,7 +468,7 @@ mod tests {
         mgr.add_plugin(Box::new(InventoryPlugin));
         let mut hooks = HookDispatcher::new();
         let mut codecs = ComponentCodecRegistry::new();
-        let mut event_queue = mmo_core::EventQueue::new();
+        let mut event_queue = shardspan_core::EventQueue::new();
         let mut packets = ModularPacketRouter::new();
         let mut tick_systems = Vec::new();
         let mut combat_resolver = None;
@@ -484,7 +484,7 @@ mod tests {
         let handler = EncumbranceHookHandler;
         let mut event_ctx = EventContext::new();
         let event = Event::BeforeMove {
-            entity: Guid::new(mmo_core::EntityType::Player, 1, 1),
+            entity: Guid::new(shardspan_core::EntityType::Player, 1, 1),
             from: (0.0, 0.0, 0.0),
             to: (1.0, 0.0, 0.0),
         };
@@ -493,7 +493,7 @@ mod tests {
 
     #[test]
     fn test_inventory_packet_handler_flows() {
-        use mmo_core::EntityType;
+        use shardspan_core::EntityType;
 
         let handler = InventoryPacketHandler;
         let mut entities = EntityStore::new();
@@ -591,7 +591,7 @@ mod tests {
 
     #[test]
     fn test_encumbrance_hook_handler_cancels_before_move() {
-        use mmo_core::EntityType;
+        use shardspan_core::EntityType;
 
         let mut store = EntityStore::new();
         let player = Guid::new(EntityType::Player, 1, 777);
@@ -653,7 +653,7 @@ mod tests {
 
     #[test]
     fn test_equip_swap_full_inventory_and_rollback() {
-        use mmo_core::EntityType;
+        use shardspan_core::EntityType;
 
         let handler = InventoryPacketHandler;
         let mut entities = EntityStore::new();
@@ -693,7 +693,7 @@ mod tests {
 
     #[test]
     fn test_unequip_handler_flows() {
-        use mmo_core::EntityType;
+        use shardspan_core::EntityType;
 
         let handler = InventoryPacketHandler;
         let mut entities = EntityStore::new();

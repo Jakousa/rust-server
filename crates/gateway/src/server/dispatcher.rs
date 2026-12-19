@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use bytes::BytesMut;
-use mmo_core::guid::Guid;
-use mmo_schema::client::ClientPacket;
+use shardspan_core::guid::Guid;
+use shardspan_schema::client::ClientPacket;
 
 use super::{GatewayError, RoutedPacket};
 use crate::router::SessionRouter;
@@ -15,16 +15,16 @@ pub const DEFAULT_STREAM_CHANNEL_CAPACITY: usize = 1024;
 pub fn is_ephemeral_packet(bytes: &[u8]) -> bool {
     if bytes.len() >= 4 && bytes[0] == 0x4D && bytes[1] == 0x4D {
         let opcode_raw = u16::from_le_bytes([bytes[2], bytes[3]]);
-        if let Ok(opcode) = mmo_schema::client::Opcode::from_u16(opcode_raw) {
+        if let Ok(opcode) = shardspan_schema::client::Opcode::from_u16(opcode_raw) {
             return matches!(
                 opcode,
-                mmo_schema::client::Opcode::Movement
-                    | mmo_schema::client::Opcode::MovementCorrection
-                    | mmo_schema::client::Opcode::EntityState
-                    | mmo_schema::client::Opcode::EntityDespawn
-                    | mmo_schema::client::Opcode::EntityDeltaBatch
-                    | mmo_schema::client::Opcode::Ping
-                    | mmo_schema::client::Opcode::Pong
+                shardspan_schema::client::Opcode::Movement
+                    | shardspan_schema::client::Opcode::MovementCorrection
+                    | shardspan_schema::client::Opcode::EntityState
+                    | shardspan_schema::client::Opcode::EntityDespawn
+                    | shardspan_schema::client::Opcode::EntityDeltaBatch
+                    | shardspan_schema::client::Opcode::Ping
+                    | shardspan_schema::client::Opcode::Pong
             );
         }
     }
@@ -163,7 +163,7 @@ impl PacketDispatcher {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_schema::client::Opcode;
+    use shardspan_schema::client::Opcode;
 
     #[test]
     fn test_ephemeral_valid_opcodes() {

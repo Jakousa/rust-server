@@ -2,8 +2,8 @@
 
 use bytes::BytesMut;
 use libfuzzer_sys::fuzz_target;
-use mmo_schema::bitpack::{get_varint_u32, get_varint_u64, BitReader};
-use mmo_schema::ClientPacket;
+use shardspan_schema::bitpack::{get_varint_u32, get_varint_u64, BitReader};
+use shardspan_schema::ClientPacket;
 
 fuzz_target!(|data: &[u8]| {
     // 1. Streaming frame decoder on arbitrary bytes.

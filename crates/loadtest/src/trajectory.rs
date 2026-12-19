@@ -3,8 +3,8 @@
 //! Generates realistic kinematic movements with random-walk wander behaviors
 //! that cross configured boundary planes to exercise cluster route handovers.
 
-use mmo_schema::client::Vec3;
 use rand::Rng;
+use shardspan_schema::client::Vec3;
 
 /// Defines a 3D bounding box for the simulation arena.
 #[derive(Debug, Clone, Copy)]

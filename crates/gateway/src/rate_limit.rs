@@ -1,6 +1,6 @@
 //! Per-session, per-opcode token-bucket rate limiting and behavioral anti-cheat anomaly scoring.
 //!
-//! Provides genre-agnostic edge protection for `mmo-gateway` ahead of backhaul packet dispatch:
+//! Provides genre-agnostic edge protection for `shardspan-gateway` ahead of backhaul packet dispatch:
 //! - [`TokenBucketLimiter`]: isolates burst capacity and refill rates per `(session_id, Opcode)`.
 //! - [`AnomalyScorer`]: accumulates weighted [`AnomalySignal`] events with linear time decay
 //!   and shadow-flagging telemetry.
@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use dashmap::DashMap;
-use mmo_schema::client::Opcode;
+use shardspan_schema::client::Opcode;
 
 /// Configuration for a single token bucket.
 #[derive(Debug, Clone, Copy, PartialEq)]

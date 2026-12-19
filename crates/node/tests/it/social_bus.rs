@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use mmo_core::guid::EntityType;
-use mmo_core::{BoundingBox3D, Guid};
-use mmo_gameplay::{
+use shardspan_core::guid::EntityType;
+use shardspan_core::{BoundingBox3D, Guid};
+use shardspan_gameplay::{
     CombatPlugin, GuildPlugin, InventoryPlugin, PartyManager, PartyMemberComponent, PartyPlugin,
 };
-use mmo_node::sim::TickSimulation;
-use mmo_storage::{
+use shardspan_node::sim::TickSimulation;
+use shardspan_storage::{
     ChatChannel, ChatMessage, GuildSyncAction, MemorySocialBus, PartyAction, SocialBus,
     SocialEnvelope,
 };

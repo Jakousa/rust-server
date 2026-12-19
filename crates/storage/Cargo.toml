@@ -1,11 +1,12 @@
 [package]
-name = "mmo-storage"
+name = "shardspan-storage"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -18,14 +19,14 @@ thiserror.workspace = true
 async-trait = "0.1"
 sha2 = "0.10"
 subtle = "2.6"
-mmo-core = { path = "../core" }
+shardspan-core = { path = "../core" }
 rmp-serde.workspace = true
 arc-swap = "1.7"
 futures-util.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-mmo-storage = { path = ".", features = ["test-helpers"] }
+shardspan-storage = { path = ".", features = ["test-helpers"] }
 
 [lints]
 workspace = true

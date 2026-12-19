@@ -1953,200 +1953,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mmo-client-ffi"
-version = "0.1.0"
-dependencies = [
- "mmo-schema",
-]
-
-[[package]]
-name = "mmo-client-wasm"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "mmo-schema",
- "proptest",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-test",
-]
-
-[[package]]
-name = "mmo-core"
-version = "0.1.0"
-dependencies = [
- "axum",
- "metrics",
- "metrics-exporter-prometheus",
- "mmo-schema",
- "proptest",
- "rmp-serde",
- "serde",
- "serde_json",
- "slotmap",
- "thiserror",
- "tokio",
- "tower 0.5.2",
- "tracing",
-]
-
-[[package]]
-name = "mmo-director"
-version = "0.1.0"
-dependencies = [
- "metrics",
- "mmo-core",
- "mmo-schema",
- "ring",
- "thiserror",
- "tokio",
- "tonic",
- "tracing",
-]
-
-[[package]]
-name = "mmo-gameplay"
-version = "0.1.0"
-dependencies = [
- "mmo-core",
- "mmo-node",
- "mmo-plugin-voxel",
- "mmo-storage",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "wasmtime",
- "wat",
-]
-
-[[package]]
-name = "mmo-gateway"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "dashmap",
- "data-encoding",
- "futures-util",
- "jsonwebtoken",
- "metrics",
- "mmo-core",
- "mmo-director",
- "mmo-node",
- "mmo-schema",
- "mmo-storage",
- "quinn",
- "rcgen 0.13.2",
- "ring",
- "rustls",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tonic",
- "tracing",
- "wtransport",
-]
-
-[[package]]
-name = "mmo-loadtest"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "clap",
- "hdrhistogram",
- "jsonwebtoken",
- "mmo-core",
- "mmo-gateway",
- "mmo-node",
- "mmo-schema",
- "mmo-storage",
- "rand 0.8.8",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tonic",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "mmo-node"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "criterion",
- "dashmap",
- "metrics",
- "mmo-core",
- "mmo-director",
- "mmo-gameplay",
- "mmo-gateway",
- "mmo-schema",
- "mmo-storage",
- "proptest",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-stream",
- "tonic",
- "tracing",
-]
-
-[[package]]
-name = "mmo-plugin-voxel"
-version = "0.1.0"
-dependencies = [
- "dashmap",
- "mmo-core",
- "proptest",
- "serde",
- "thiserror",
-]
-
-[[package]]
-name = "mmo-schema"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "proptest",
- "prost",
- "protoc-bin-vendored",
- "serde",
- "serde_json",
- "thiserror",
- "tonic",
- "tonic-build",
-]
-
-[[package]]
-name = "mmo-storage"
-version = "0.1.0"
-dependencies = [
- "arc-swap",
- "async-trait",
- "futures-util",
- "mmo-core",
- "mmo-storage",
- "redis",
- "rmp-serde",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sqlx",
- "subtle",
- "tempfile",
- "thiserror",
- "tokio",
-]
-
-[[package]]
 name = "multimap"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3225,6 +3031,200 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
+]
+
+[[package]]
+name = "shardspan-client-ffi"
+version = "0.1.0"
+dependencies = [
+ "shardspan-schema",
+]
+
+[[package]]
+name = "shardspan-client-wasm"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "proptest",
+ "serde",
+ "serde_json",
+ "shardspan-schema",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
+]
+
+[[package]]
+name = "shardspan-core"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "metrics",
+ "metrics-exporter-prometheus",
+ "proptest",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "shardspan-schema",
+ "slotmap",
+ "thiserror",
+ "tokio",
+ "tower 0.5.2",
+ "tracing",
+]
+
+[[package]]
+name = "shardspan-director"
+version = "0.1.0"
+dependencies = [
+ "metrics",
+ "ring",
+ "shardspan-core",
+ "shardspan-schema",
+ "thiserror",
+ "tokio",
+ "tonic",
+ "tracing",
+]
+
+[[package]]
+name = "shardspan-gameplay"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "shardspan-core",
+ "shardspan-node",
+ "shardspan-plugin-voxel",
+ "shardspan-storage",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wasmtime",
+ "wat",
+]
+
+[[package]]
+name = "shardspan-gateway"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "dashmap",
+ "data-encoding",
+ "futures-util",
+ "jsonwebtoken",
+ "metrics",
+ "quinn",
+ "rcgen 0.13.2",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "shardspan-core",
+ "shardspan-director",
+ "shardspan-node",
+ "shardspan-schema",
+ "shardspan-storage",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tonic",
+ "tracing",
+ "wtransport",
+]
+
+[[package]]
+name = "shardspan-loadtest"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "clap",
+ "hdrhistogram",
+ "jsonwebtoken",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "shardspan-core",
+ "shardspan-gateway",
+ "shardspan-node",
+ "shardspan-schema",
+ "shardspan-storage",
+ "thiserror",
+ "tokio",
+ "tonic",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "shardspan-node"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "criterion",
+ "dashmap",
+ "metrics",
+ "proptest",
+ "serde",
+ "serde_json",
+ "shardspan-core",
+ "shardspan-director",
+ "shardspan-gameplay",
+ "shardspan-gateway",
+ "shardspan-schema",
+ "shardspan-storage",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tracing",
+]
+
+[[package]]
+name = "shardspan-plugin-voxel"
+version = "0.1.0"
+dependencies = [
+ "dashmap",
+ "proptest",
+ "serde",
+ "shardspan-core",
+ "thiserror",
+]
+
+[[package]]
+name = "shardspan-schema"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "proptest",
+ "prost",
+ "protoc-bin-vendored",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tonic",
+ "tonic-build",
+]
+
+[[package]]
+name = "shardspan-storage"
+version = "0.1.0"
+dependencies = [
+ "arc-swap",
+ "async-trait",
+ "futures-util",
+ "redis",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "shardspan-core",
+ "shardspan-storage",
+ "sqlx",
+ "subtle",
+ "tempfile",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

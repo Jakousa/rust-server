@@ -1,26 +1,26 @@
 # Build Your First MMO in 15 Minutes
 
-This hands-on tutorial walks you through building a custom, decoupled MMO gameplay module using the [`examples/hello-mmo/`](https://github.com/Jakousa/rust-server/tree/main/examples/hello-mmo) starter crate — without modifying any core engine crates (`mmo-core`, `mmo-node`, `mmo-schema`, `mmo-gateway`, `mmo-director`, or `mmo-storage`).
+This hands-on tutorial walks you through building a custom, decoupled MMO gameplay module using the [`examples/hello-mmo/`](https://github.com/Jakousa/shardspan/tree/main/examples/hello-mmo) starter crate — without modifying any core engine crates (`shardspan-core`, `shardspan-node`, `shardspan-schema`, `shardspan-gateway`, `shardspan-director`, or `shardspan-storage`).
 
 By the end, you will have:
 1. Defined a custom ECS component (`GreetingComponent`) with dynamic JSON/MessagePack serialization.
 2. Registered a non-colliding `module_id` (`0x00B0`) and `ModularPacketHandler` (`HelloPacketHandler`).
 3. Verified the full `TickSimulation` packet roundtrip with `cargo test`.
-4. Booted a local `mmo-director` + `hello-mmo` node + `mmo-gateway` stack and connected a client.
+4. Booted a local `shardspan-director` + `hello-mmo` node + `shardspan-gateway` stack and connected a client.
 
 ---
 
 ## Prerequisites
 
 - **Rust toolchain** (matching `rust-toolchain.toml`)
-- **`protoc`** (Protocol Buffers compiler, required by `mmo-schema`)
+- **`protoc`** (Protocol Buffers compiler, required by `shardspan-schema`)
 - **Node.js 20+** (optional, for running the Three.js Web Inspector in `web/`)
 
 ---
 
 ## Step 1 (0–4 min): Scaffold a Standalone Plugin Crate
 
-`examples/hello-mmo/` is a standalone Cargo package (`[workspace]` in its `Cargo.toml`) that depends on `mmo-core`, `mmo-node`, and `mmo-schema` via relative paths:
+`examples/hello-mmo/` is a standalone Cargo package (`[workspace]` in its `Cargo.toml`) that depends on `shardspan-core`, `shardspan-node`, and `shardspan-schema` via relative paths:
 
 ```toml
 # examples/hello-mmo/Cargo.toml
@@ -33,9 +33,9 @@ publish = false
 [workspace]
 
 [dependencies]
-mmo-core = { path = "../../crates/core" }
-mmo-node = { path = "../../crates/node" }
-mmo-schema = { path = "../../crates/schema" }
+shardspan-core = { path = "../../crates/core" }
+shardspan-node = { path = "../../crates/node" }
+shardspan-schema = { path = "../../crates/schema" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.42", features = ["full"] }
@@ -91,7 +91,7 @@ When `TickSimulation` receives a `ClientPacket::Interaction` whose `action_id` i
 Finally, wire the component codec and packet handler in `GameplayPlugin::build`:
 
 ```rust
-use mmo_core::{GameplayPlugin, PluginContext};
+use shardspan_core::{GameplayPlugin, PluginContext};
 
 pub struct HelloMmoPlugin;
 
@@ -132,8 +132,8 @@ The included tests verify:
 
 ```rust
 use hello_mmo::HelloMmoPlugin;
-use mmo_core::BoundingBox3D;
-use mmo_node::{run_node_daemon_with_sim, TickSimulation};
+use shardspan_core::BoundingBox3D;
+use shardspan_node::{run_node_daemon_with_sim, TickSimulation};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -154,7 +154,7 @@ Start the three-tier local stack in three terminals:
 
 ```bash
 # Terminal 1: Cluster Director (topology & shard placement)
-cargo run --bin mmo-director
+cargo run --bin shardspan-director
 ```
 
 ```bash
@@ -166,7 +166,7 @@ NODE_ID=1 LISTEN_ADDR=127.0.0.1:50052 DIRECTOR_ADDR=http://127.0.0.1:50051 \
 ```bash
 # Terminal 3: Edge Gateway (WebTransport / WebSocket ingress)
 LISTEN_ADDR=127.0.0.1:8080 DIRECTOR_ADDR=http://127.0.0.1:50051 DEFAULT_NODE_ADDR=127.0.0.1:50052 \
-  cargo run --bin mmo-gateway
+  cargo run --bin shardspan-gateway
 ```
 
 > [!TIP]
@@ -176,7 +176,7 @@ LISTEN_ADDR=127.0.0.1:8080 DIRECTOR_ADDR=http://127.0.0.1:50051 DEFAULT_NODE_ADD
 
 ## Step 5 (13–15 min): Connect a Client
 
-With `mmo-gateway` listening on `127.0.0.1:8080`, you can connect either:
+With `shardspan-gateway` listening on `127.0.0.1:8080`, you can connect either:
 
 - **Browser Web Inspector (`web/`)**:
   ```bash
@@ -185,8 +185,8 @@ With `mmo-gateway` listening on `127.0.0.1:8080`, you can connect either:
   GATEWAY=local npm run dev
   ```
   Open `http://localhost:5173` to authenticate via `AuthRequest` (`0x0011`) and interact with your node over WebTransport or WebSocket.
-- **CLI / Loadtest Client (`mmo-loadtest`)**:
-  Use `mmo-loadtest` or any `0x4D4D`-framed WebSocket/WebTransport client to send `ClientPacket::Interaction` (`0x0003`) with `action_id = 0x00B0_0001` and JSON payload `{"message":"MMO"}`. See the [Wire Protocol & Client SDK](/docs/wire-protocol) guide for the exact binary framing layout.
+- **CLI / Loadtest Client (`shardspan-loadtest`)**:
+  Use `shardspan-loadtest` or any `0x4D4D`-framed WebSocket/WebTransport client to send `ClientPacket::Interaction` (`0x0003`) with `action_id = 0x00B0_0001` and JSON payload `{"message":"MMO"}`. See the [Wire Protocol & Client SDK](/docs/wire-protocol) guide for the exact binary framing layout.
 
 ---
 
@@ -194,5 +194,5 @@ With `mmo-gateway` listening on `127.0.0.1:8080`, you can connect either:
 
 - [Gameplay Plugin Authoring](/docs/gameplay-plugins) — `EventQueue`, `TickSystem`, `HookDispatcher`, and cross-plugin communication.
 - [Cluster Architecture](/docs/architecture) — 20 Hz simulation loop, 2PC live entity migration, and dual-game plugin composition.
-- [Wire Protocol & Client SDK](/docs/wire-protocol) — `0x4D4D` binary framing, LEB128 varints, and `mmo-client-wasm`.
+- [Wire Protocol & Client SDK](/docs/wire-protocol) — `0x4D4D` binary framing, LEB128 varints, and `shardspan-client-wasm`.
 - [Kubernetes Cluster Ops](/docs/kubernetes-ops) — deploying custom node images to a local `k3d` cluster.

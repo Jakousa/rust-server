@@ -4,8 +4,8 @@ use std::time::Duration;
 use tokio::sync::RwLock;
 use tonic::transport::Server;
 
-use mmo_director::{DirectorServiceImpl, GlobalOctreeCoordinator, NodeRegistry};
-use mmo_schema::cluster::director_service_server::DirectorServiceServer;
+use shardspan_director::{DirectorServiceImpl, GlobalOctreeCoordinator, NodeRegistry};
+use shardspan_schema::cluster::director_service_server::DirectorServiceServer;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -83,7 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|_| "0.0.0.0:9091".to_string())
         .parse()?;
 
-    let telemetry = mmo_core::TelemetryServer::init()?;
+    let telemetry = shardspan_core::TelemetryServer::init()?;
     telemetry.spawn(admin_addr);
     telemetry.mark_ready();
 
@@ -93,7 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Server::builder()
         .add_service(DirectorServiceServer::new(service))
         .serve_with_shutdown(addr, async move {
-            mmo_core::shutdown_signal().await;
+            shardspan_core::shutdown_signal().await;
             println!("[Director] Shutdown signal received, initiating graceful drain...");
             telemetry_shutdown.mark_unready();
             detector_handle.abort();

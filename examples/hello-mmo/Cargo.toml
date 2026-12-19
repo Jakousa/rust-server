@@ -7,9 +7,9 @@ publish = false
 [workspace]
 
 [dependencies]
-mmo-core = { path = "../../crates/core" }
-mmo-node = { path = "../../crates/node" }
-mmo-schema = { path = "../../crates/schema" }
+shardspan-core = { path = "../../crates/core" }
+shardspan-node = { path = "../../crates/node" }
+shardspan-schema = { path = "../../crates/schema" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.42", features = ["full"] }

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use mmo_core::{
+use shardspan_core::{
     EntityStore, Event, EventContext, GameplayPlugin, HookHandler, PluginContext, ScriptError,
     ScriptValue, TickContext, TickSystem,
 };
@@ -181,8 +181,8 @@ impl TickSystem for ScriptTickSystem {
 mod tests {
     use super::*;
     use crate::scripting::engine::WasmScriptEngine;
-    use mmo_core::guid::EntityType;
-    use mmo_core::Guid;
+    use shardspan_core::guid::EntityType;
+    use shardspan_core::Guid;
 
     #[test]
     fn test_before_interact_success_and_veto() {

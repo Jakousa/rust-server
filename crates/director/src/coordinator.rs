@@ -3,7 +3,7 @@
 //! Tracks cluster-wide octree partition bounds, evaluates node density thresholds,
 //! issues split and merge commands, and assigns sub-octants to simulation nodes.
 
-use mmo_core::BoundingBox3D;
+use shardspan_core::BoundingBox3D;
 
 use crate::registry::NodeRegistry;
 
@@ -2417,13 +2417,13 @@ mod tests {
         assert_eq!(collapsible[0].0, sub_branch);
 
         // High combined entity count prevents merge
-        registry.record_heartbeat(&mmo_schema::cluster::HeartbeatRequest {
+        registry.record_heartbeat(&shardspan_schema::cluster::HeartbeatRequest {
             node_id: node1,
             entity_count: 15,
             tick_duration_ms: 5.0,
             ..Default::default()
         });
-        registry.record_heartbeat(&mmo_schema::cluster::HeartbeatRequest {
+        registry.record_heartbeat(&shardspan_schema::cluster::HeartbeatRequest {
             node_id: node2,
             entity_count: 10,
             tick_duration_ms: 5.0,
@@ -2435,7 +2435,7 @@ mod tests {
 
         // Under threshold (15 <= 20) but one owner is saturated -> blocked
         for _ in 0..12 {
-            registry.record_heartbeat(&mmo_schema::cluster::HeartbeatRequest {
+            registry.record_heartbeat(&shardspan_schema::cluster::HeartbeatRequest {
                 node_id: node1,
                 entity_count: 5,
                 tick_duration_ms: 40.0,
@@ -2449,14 +2449,14 @@ mod tests {
 
         // Normal tick time + total entities <= 20 -> merges into lower-load owner (tie-broken by smaller node_id or lowest load_score)
         for _ in 0..12 {
-            registry.record_heartbeat(&mmo_schema::cluster::HeartbeatRequest {
+            registry.record_heartbeat(&shardspan_schema::cluster::HeartbeatRequest {
                 node_id: node1,
                 entity_count: 12,
                 tick_duration_ms: 5.0,
                 ..Default::default()
             });
         }
-        registry.record_heartbeat(&mmo_schema::cluster::HeartbeatRequest {
+        registry.record_heartbeat(&shardspan_schema::cluster::HeartbeatRequest {
             node_id: node2,
             entity_count: 6,
             tick_duration_ms: 5.0,

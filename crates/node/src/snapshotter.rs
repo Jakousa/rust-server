@@ -6,9 +6,9 @@ use std::time::Duration;
 use tokio::sync::{mpsc, watch, Notify};
 use tokio::time::sleep;
 
-use mmo_core::guid::Guid;
-use mmo_storage::models::EntitySnapshot;
-use mmo_storage::repository::CharacterRepository;
+use shardspan_core::guid::Guid;
+use shardspan_storage::models::EntitySnapshot;
+use shardspan_storage::repository::CharacterRepository;
 
 /// Default maximum capacity of the dirty snapshot map before non-critical entities are dropped.
 pub const DEFAULT_MAX_DIRTY_CAPACITY: usize = 50_000;
@@ -350,8 +350,8 @@ impl WriteBehindSnapshotter {
     /// Captures a snapshot of an `Entity` using the `ComponentCodecRegistry` to dynamically serialize attached components
     /// into both attributes JSON and an opaque MessagePack binary blob.
     pub fn capture_entity_snapshot(
-        entity: &mmo_core::Entity,
-        codecs: &mmo_core::ComponentCodecRegistry,
+        entity: &shardspan_core::Entity,
+        codecs: &shardspan_core::ComponentCodecRegistry,
         version: u64,
     ) -> EntitySnapshot {
         let attributes = codecs.serialize_all(&entity.components);
@@ -374,8 +374,8 @@ impl WriteBehindSnapshotter {
 
     /// Captures a lightweight `SnapshotPayload` for non-blocking MPSC channel transmission.
     pub fn capture_entity_payload(
-        entity: &mmo_core::Entity,
-        codecs: &mmo_core::ComponentCodecRegistry,
+        entity: &shardspan_core::Entity,
+        codecs: &shardspan_core::ComponentCodecRegistry,
         version: u64,
     ) -> SnapshotPayload {
         let snapshot = Self::capture_entity_snapshot(entity, codecs, version);
@@ -393,8 +393,8 @@ impl WriteBehindSnapshotter {
     /// Marks an entity as dirty by dynamically extracting its components using the `ComponentCodecRegistry`.
     pub fn mark_entity_dirty(
         &self,
-        entity: &mmo_core::Entity,
-        codecs: &mmo_core::ComponentCodecRegistry,
+        entity: &shardspan_core::Entity,
+        codecs: &shardspan_core::ComponentCodecRegistry,
         version: u64,
     ) {
         let snapshot = Self::capture_entity_snapshot(entity, codecs, version);
@@ -404,10 +404,10 @@ impl WriteBehindSnapshotter {
     /// Restores dynamic components from an `EntitySnapshot` into an `Entity`.
     /// Prefers the opaque binary `state_blob` if present, falling back to JSON `attributes`.
     pub fn restore_entity_components(
-        entity: &mut mmo_core::Entity,
+        entity: &mut shardspan_core::Entity,
         snapshot: &EntitySnapshot,
-        codecs: &mmo_core::ComponentCodecRegistry,
-    ) -> Result<usize, mmo_core::CodecError> {
+        codecs: &shardspan_core::ComponentCodecRegistry,
+    ) -> Result<usize, shardspan_core::CodecError> {
         if let Some(ref blob) = snapshot.state_blob {
             codecs.deserialize_binary_into(blob, &mut entity.components)
         } else {
@@ -428,13 +428,13 @@ pub(crate) async fn deregister_node_from_director(node_id: u16, director_addr: &
     let dereg_res: Result<Result<_, String>, _> =
         tokio::time::timeout(Duration::from_secs(2), async move {
             let mut client =
-                mmo_schema::cluster::director_service_client::DirectorServiceClient::connect(
+                shardspan_schema::cluster::director_service_client::DirectorServiceClient::connect(
                     endpoint,
                 )
                 .await
                 .map_err(|e| e.to_string())?;
             client
-                .deregister_node(mmo_schema::cluster::DeregisterNodeRequest {
+                .deregister_node(shardspan_schema::cluster::DeregisterNodeRequest {
                     node_id: u32::from(node_id),
                 })
                 .await
@@ -488,7 +488,7 @@ pub(crate) async fn flush_snapshotter_on_shutdown(
 /// 5. Signals the gRPC `NodeServiceServer` to shut down cleanly.
 pub async fn drain_and_shutdown_node(
     node_id: u16,
-    telemetry: &mmo_core::TelemetryServer,
+    telemetry: &shardspan_core::TelemetryServer,
     heartbeat_handle: tokio::task::JoinHandle<()>,
     snapshotter: Option<Arc<WriteBehindSnapshotter>>,
     snapshot_worker_handle: Option<tokio::task::JoinHandle<()>>,
@@ -508,8 +508,8 @@ pub async fn drain_and_shutdown_node(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
-    use mmo_storage::Database;
+    use shardspan_core::guid::EntityType;
+    use shardspan_storage::Database;
 
     #[tokio::test]
     async fn test_write_behind_snapshotter_coalescing_and_flush() {
@@ -694,7 +694,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_snapshotter_telemetry_metrics() {
-        let server = mmo_core::TelemetryServer::init().unwrap();
+        let server = shardspan_core::TelemetryServer::init().unwrap();
         let db = Database::connect_memory().await.unwrap();
         let repo = CharacterRepository::new(db);
         let snapshotter = WriteBehindSnapshotter::with_limits(repo, 10, 5);
@@ -780,7 +780,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_tick_simulation_periodic_snapshot_dispatch() {
-        let bounds = mmo_core::BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
+        let bounds =
+            shardspan_core::BoundingBox3D::new((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0));
         let mut sim = crate::sim::TickSimulation::new(1, bounds);
 
         let (tx, mut rx) = mpsc::channel(10);
@@ -855,7 +856,7 @@ mod tests {
             timestamp: 9999,
         }));
 
-        let telemetry = mmo_core::TelemetryServer::init().unwrap();
+        let telemetry = shardspan_core::TelemetryServer::init().unwrap();
         telemetry.mark_ready();
         assert!(telemetry.is_ready());
 

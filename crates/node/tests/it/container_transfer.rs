@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use mmo_core::BoundingBox3D;
-use mmo_node::network::NodeServiceImpl;
-use mmo_node::sim::TickSimulation;
-use mmo_schema::cluster::node_service_server::NodeService;
-use mmo_schema::cluster::{CommitContainerTransferRequest, ReserveContainerSlotRequest};
-use mmo_storage::{
+use shardspan_core::BoundingBox3D;
+use shardspan_node::network::NodeServiceImpl;
+use shardspan_node::sim::TickSimulation;
+use shardspan_schema::cluster::node_service_server::NodeService;
+use shardspan_schema::cluster::{CommitContainerTransferRequest, ReserveContainerSlotRequest};
+use shardspan_storage::{
     ContainerRecord, ContainerRepository, Database, EscrowCoordinator, EscrowStatus, ItemRecord,
     TransactionCoordinator,
 };
@@ -91,7 +91,7 @@ async fn test_e2e_cross_partition_container_transfer_and_escrow_lifecycle() {
         .await
         .unwrap();
 
-    let char_repo = mmo_storage::CharacterRepository::new(db.clone());
+    let char_repo = shardspan_storage::CharacterRepository::new(db.clone());
 
     // Alice has a rare sword in C1 slot 0
     let sword_item = ItemRecord {

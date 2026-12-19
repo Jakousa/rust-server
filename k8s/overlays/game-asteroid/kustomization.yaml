@@ -45,8 +45,8 @@ patches:
                       echo "Applying startup delay of ${STARTUP_DELAY_SECS}s..."
                       sleep "${STARTUP_DELAY_SECS}"
                     fi
-                    echo "Starting asteroid simulation node (mmo-asteroid-node)..."
-                    exec mmo-asteroid-node
+                    echo "Starting asteroid simulation node (shardspan-asteroid-node)..."
+                    exec shardspan-asteroid-node
                 env:
                   - name: DATABASE_URL
                     value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres.mmo-asteroid.svc.cluster.local:5432/$(POSTGRES_DB)"

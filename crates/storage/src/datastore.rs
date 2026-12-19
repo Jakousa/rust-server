@@ -10,8 +10,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use arc_swap::ArcSwap;
-use mmo_core::{DynamicProperties, Entity, PropertyValue};
 use serde::{Deserialize, Serialize};
+use shardspan_core::{DynamicProperties, Entity, PropertyValue};
 
 /// An ingested schemaless static asset document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -479,7 +479,7 @@ impl DataStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{EntityType, Guid};
+    use shardspan_core::{EntityType, Guid};
 
     #[test]
     fn test_datastore_in_memory_crud_and_query() {

@@ -10,8 +10,8 @@ This directory contains repeatable technical Go-To-Market (GTM) collateral for s
 | Document | Audience | Purpose |
 | :--- | :--- | :--- |
 | [`CTO_EVALUATION_CHECKLIST.md`](CTO_EVALUATION_CHECKLIST.md) | CTOs, Principal Engineers, Technical Directors | **"Can this run our MMO?"** — Pass/fail technical evaluation checklist covering server authority, 3D Octree spatial scale, persistence & 2PC migration, HTTP/3 + `:8443` WSS transport, and zero-pollution architecture. |
-| [`GENRE_BLUEPRINTS.md`](GENRE_BLUEPRINTS.md) | Game Architects, Gameplay Engineers | **Genre Blueprints** — Concrete architectural mappings for MMORPG (Village RPG), 6DoF Space Sim (Asteroid Miners), Voxel Survival Sandbox, and Social Metaverse onto `mmo-core`, `mmo-node`, `mmo-gateway`, `mmo-storage`, and `GameplayPlugin`. |
-| [`SHOW_HN_LAUNCH_POST.md`](SHOW_HN_LAUNCH_POST.md) | Developer Community (Show HN, r/rust, Rust GameDev) | **Flagship Technical Launch Post** — Draft narrative covering the genre-agnostic Rust engine, HTTP/3 WebTransport + WSS fallback, 3D Octree live migration, and the dual-game proof (`mmo-village-node` & `mmo-asteroid-node`). |
+| [`GENRE_BLUEPRINTS.md`](GENRE_BLUEPRINTS.md) | Game Architects, Gameplay Engineers | **Genre Blueprints** — Concrete architectural mappings for MMORPG (Village RPG), 6DoF Space Sim (Asteroid Miners), Voxel Survival Sandbox, and Social Metaverse onto `shardspan-core`, `shardspan-node`, `shardspan-gateway`, `shardspan-storage`, and `GameplayPlugin`. |
+| [`SHOW_HN_LAUNCH_POST.md`](SHOW_HN_LAUNCH_POST.md) | Developer Community (Show HN, r/rust, Rust GameDev) | **Flagship Technical Launch Post** — Draft narrative covering the genre-agnostic Rust engine, HTTP/3 WebTransport + WSS fallback, 3D Octree live migration, and the dual-game proof (`shardspan-village-node` & `shardspan-asteroid-node`). |
 
 ## Related Documentation
 

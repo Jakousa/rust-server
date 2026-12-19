@@ -14,10 +14,10 @@ use tokio::time::timeout;
 use wtransport::tls::Sha256Digest;
 use wtransport::{ClientConfig, Endpoint};
 
-use mmo_core::guid::{EntityType, Guid};
-use mmo_gateway::router::SessionRouter;
-use mmo_gateway::server::GatewayServer;
-use mmo_schema::client::{
+use shardspan_core::guid::{EntityType, Guid};
+use shardspan_gateway::router::SessionRouter;
+use shardspan_gateway::server::GatewayServer;
+use shardspan_schema::client::{
     delta_flags, ClientPacket, EntityDeltaBatchPacket, EntityDeltaState, InteractionPacket,
     InteractionType, MovementPacket, Vec3,
 };
@@ -194,7 +194,7 @@ async fn test_webtransport_gateway_e2e_full_lifecycle() {
 
 #[tokio::test]
 async fn test_webtransport_gateway_poc_auth_handshake() {
-    use mmo_schema::client::AuthRequestPacket;
+    use shardspan_schema::client::AuthRequestPacket;
 
     let router = Arc::new(SessionRouter::new());
     let (packet_tx, _packet_rx) = mpsc::channel(100);
@@ -273,7 +273,7 @@ async fn test_webtransport_gateway_poc_auth_handshake() {
         assert_eq!(resp.assigned_node, "127.0.0.1:50052");
 
         // Verify route registered in router
-        let player_guid = mmo_core::Guid::from_raw(resp.player_guid);
+        let player_guid = shardspan_core::Guid::from_raw(resp.player_guid);
         let route = router.get_route_by_guid(player_guid).expect("route exists");
         assert_eq!(route, "127.0.0.1:50052");
     } else {

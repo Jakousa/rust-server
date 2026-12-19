@@ -7,9 +7,9 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tonic::{Request, Response, Status};
 
-use mmo_core::BoundingBox3D;
-use mmo_schema::cluster::director_service_server::DirectorService;
-use mmo_schema::cluster::{
+use shardspan_core::BoundingBox3D;
+use shardspan_schema::cluster::director_service_server::DirectorService;
+use shardspan_schema::cluster::{
     BoundingBox, CreateInstanceRequest, CreateInstanceResponse, DeregisterGatewayRequest,
     DeregisterGatewayResponse, DeregisterNodeRequest, DeregisterNodeResponse,
     GatewayHeartbeatRequest, GatewayHeartbeatResponse, HeartbeatRequest, HeartbeatResponse,
@@ -311,9 +311,9 @@ impl DirectorServiceImpl {
         }
 
         let targets = self.resolve_gateway_endpoints(fallback_gateway_addr).await;
-        let requests: Vec<mmo_schema::cluster::ReassignNodeRoutesRequest> = recovery_events
+        let requests: Vec<shardspan_schema::cluster::ReassignNodeRoutesRequest> = recovery_events
             .iter()
-            .map(|ev| mmo_schema::cluster::ReassignNodeRoutesRequest {
+            .map(|ev| shardspan_schema::cluster::ReassignNodeRoutesRequest {
                 dead_node_address: ev.previous_node_address.clone(),
                 new_node_address: ev.new_node_address.clone(),
             })
@@ -325,7 +325,7 @@ impl DirectorServiceImpl {
             join_handles.push(tokio::spawn(async move {
                 let res = tokio::time::timeout(std::time::Duration::from_secs(2), async move {
                     let mut client =
-                        mmo_schema::cluster::gateway_service_client::GatewayServiceClient::connect(
+                        shardspan_schema::cluster::gateway_service_client::GatewayServiceClient::connect(
                             target.clone(),
                         )
                         .await
@@ -1123,7 +1123,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_director_telemetry_metrics() {
-        let telemetry = mmo_core::TelemetryServer::init().unwrap();
+        let telemetry = shardspan_core::TelemetryServer::init().unwrap();
         let service = DirectorServiceImpl::default_service();
 
         let bounds = BoundingBox3D::new((-50.0, -50.0, -50.0), (50.0, 50.0, 50.0));
@@ -1487,32 +1487,33 @@ mod tests {
     }
 
     #[tonic::async_trait]
-    impl mmo_schema::cluster::gateway_service_server::GatewayService for MockGatewayService {
+    impl shardspan_schema::cluster::gateway_service_server::GatewayService for MockGatewayService {
         async fn update_route(
             &self,
-            _request: Request<mmo_schema::cluster::RouteUpdateRequest>,
-        ) -> Result<Response<mmo_schema::cluster::RouteUpdateResponse>, Status> {
+            _request: Request<shardspan_schema::cluster::RouteUpdateRequest>,
+        ) -> Result<Response<shardspan_schema::cluster::RouteUpdateResponse>, Status> {
             Err(Status::unimplemented("mock"))
         }
 
         async fn update_batch_routes(
             &self,
-            _request: Request<mmo_schema::cluster::BatchRouteUpdateRequest>,
-        ) -> Result<Response<mmo_schema::cluster::BatchRouteUpdateResponse>, Status> {
+            _request: Request<shardspan_schema::cluster::BatchRouteUpdateRequest>,
+        ) -> Result<Response<shardspan_schema::cluster::BatchRouteUpdateResponse>, Status> {
             Err(Status::unimplemented("mock"))
         }
 
         async fn reassign_node_routes(
             &self,
-            request: Request<mmo_schema::cluster::ReassignNodeRoutesRequest>,
-        ) -> Result<Response<mmo_schema::cluster::ReassignNodeRoutesResponse>, Status> {
+            request: Request<shardspan_schema::cluster::ReassignNodeRoutesRequest>,
+        ) -> Result<Response<shardspan_schema::cluster::ReassignNodeRoutesResponse>, Status>
+        {
             let req = request.into_inner();
             self.reassigned
                 .lock()
                 .unwrap()
                 .push((req.dead_node_address, req.new_node_address));
             Ok(Response::new(
-                mmo_schema::cluster::ReassignNodeRoutesResponse {
+                shardspan_schema::cluster::ReassignNodeRoutesResponse {
                     success: true,
                     reassigned_count: 3,
                 },
@@ -1521,23 +1522,25 @@ mod tests {
 
         async fn revoke_gateway_session(
             &self,
-            _request: Request<mmo_schema::cluster::RevokeGatewaySessionRequest>,
-        ) -> Result<Response<mmo_schema::cluster::RevokeGatewaySessionResponse>, Status> {
+            _request: Request<shardspan_schema::cluster::RevokeGatewaySessionRequest>,
+        ) -> Result<Response<shardspan_schema::cluster::RevokeGatewaySessionResponse>, Status>
+        {
             Err(Status::unimplemented("mock"))
         }
 
         async fn broadcast_route(
             &self,
-            _request: Request<mmo_schema::cluster::MultiGatewayRouteBroadcastRequest>,
-        ) -> Result<Response<mmo_schema::cluster::MultiGatewayRouteBroadcastResponse>, Status>
+            _request: Request<shardspan_schema::cluster::MultiGatewayRouteBroadcastRequest>,
+        ) -> Result<Response<shardspan_schema::cluster::MultiGatewayRouteBroadcastResponse>, Status>
         {
             Err(Status::unimplemented("mock"))
         }
 
         async fn deliver_broadcast_jobs(
             &self,
-            _request: Request<mmo_schema::cluster::DeliverBroadcastJobsRequest>,
-        ) -> Result<Response<mmo_schema::cluster::DeliverBroadcastJobsResponse>, Status> {
+            _request: Request<shardspan_schema::cluster::DeliverBroadcastJobsRequest>,
+        ) -> Result<Response<shardspan_schema::cluster::DeliverBroadcastJobsResponse>, Status>
+        {
             Err(Status::unimplemented("mock"))
         }
     }
@@ -1561,7 +1564,7 @@ mod tests {
                     .unwrap();
             tonic::transport::Server::builder()
                 .add_service(
-                    mmo_schema::cluster::gateway_service_server::GatewayServiceServer::new(
+                    shardspan_schema::cluster::gateway_service_server::GatewayServiceServer::new(
                         MockGatewayService {
                             reassigned: r1_clone,
                         },
@@ -1582,7 +1585,7 @@ mod tests {
                     .unwrap();
             tonic::transport::Server::builder()
                 .add_service(
-                    mmo_schema::cluster::gateway_service_server::GatewayServiceServer::new(
+                    shardspan_schema::cluster::gateway_service_server::GatewayServiceServer::new(
                         MockGatewayService {
                             reassigned: r2_clone,
                         },
@@ -1705,7 +1708,7 @@ mod tests {
                 tonic::transport::server::TcpIncoming::from_listener(listener, true, None).unwrap();
             tonic::transport::Server::builder()
                 .add_service(
-                    mmo_schema::cluster::gateway_service_server::GatewayServiceServer::new(
+                    shardspan_schema::cluster::gateway_service_server::GatewayServiceServer::new(
                         MockGatewayService {
                             reassigned: r_clone,
                         },

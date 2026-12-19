@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""PreToolUse lifecycle guardrail hook for the rust-server repository.
+"""PreToolUse lifecycle guardrail hook for the Shardspan repository.
 
 Enforces deterministic invariants from AGENTS.md and CONTRIBUTING.md:
 1. Never commit or push directly to 'main'.
 2. Validate Conventional Commits format on `git commit -m "..."`.
 3. Never hand-create openspec/changes/<name>/ without scaffolding via `openspec new change`.
 4. Never add forbidden leaf/gameplay crates to core crate Cargo.toml files
-   (allowing `mmo-gameplay` only under `[dev-dependencies]` of `crates/node/Cargo.toml`).
+   (allowing `shardspan-gameplay` only under `[dev-dependencies]` of `crates/node/Cargo.toml`).
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ CORE_CARGO_TOML_RE = re.compile(
 
 FORBIDDEN_CRATES_EXACT = frozenset(
     {
-        "mmo-gameplay",
-        "mmo-client-wasm",
+        "shardspan-gameplay",
+        "shardspan-client-wasm",
         "wasm-bindgen",
         "web-sys",
         "js-sys",
@@ -40,7 +40,7 @@ FORBIDDEN_CRATES_EXACT = frozenset(
 
 
 def is_forbidden_crate(name: str) -> bool:
-    return name in FORBIDDEN_CRATES_EXACT or name.startswith("mmo-plugin-")
+    return name in FORBIDDEN_CRATES_EXACT or name.startswith("shardspan-plugin-")
 
 
 def emit(decision: str, reason: str | None = None) -> None:
@@ -201,7 +201,7 @@ def check_cargo_toml_content(core_crate: str, content: str) -> str | None:
                     dep_name = parts[-1]
                     if is_forbidden_crate(dep_name):
                         if (
-                            dep_name == "mmo-gameplay"
+                            dep_name == "shardspan-gameplay"
                             and core_crate == "node"
                             and parts[-2] == "dev-dependencies"
                         ):
@@ -229,7 +229,7 @@ def check_cargo_toml_content(core_crate: str, content: str) -> str | None:
             continue
 
         if (
-            dep_name == "mmo-gameplay"
+            dep_name == "shardspan-gameplay"
             and core_crate == "node"
             and is_dev_dependencies_section(section)
         ):

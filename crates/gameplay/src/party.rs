@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use mmo_core::{GameplayPlugin, Guid, PluginContext};
+use shardspan_core::{GameplayPlugin, Guid, PluginContext};
 
 /// Dynamic component attached to player entities representing active party membership.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -206,7 +206,7 @@ impl GameplayPlugin for PartyPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::guid::EntityType;
+    use shardspan_core::guid::EntityType;
 
     #[test]
     fn test_party_lifecycle_invite_and_leadership_handover() {

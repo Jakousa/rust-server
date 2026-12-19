@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use mmo_core::{GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
+use shardspan_core::{GameplayPlugin, Guid, PluginContext, TickContext, TickSystem};
 
 /// Loop behavior when traversing a sequence of waypoints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -294,7 +294,7 @@ impl GameplayPlugin for NpcMovementPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mmo_core::{BoundingBox3D, EntityStore, EntityType, EventQueue, Octree};
+    use shardspan_core::{BoundingBox3D, EntityStore, EntityType, EventQueue, Octree};
 
     #[test]
     fn test_waypoint_component_modes() {
@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn test_nav_steering_system_with_path_waypoints() {
-        use mmo_core::{Entity, EntityStore, EventQueue, Guid, Octree, TickContext};
+        use shardspan_core::{Entity, EntityStore, EventQueue, Guid, Octree, TickContext};
 
         let mut store = EntityStore::new();
         let mut octree = Octree::new(BoundingBox3D::new(

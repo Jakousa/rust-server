@@ -1,6 +1,8 @@
-use mmo_core::BoundingBox3D;
-use mmo_gameplay::village::{bootstrap_village_plugins_and_structures, bootstrap_village_world};
-use mmo_node::{run_node_daemon_with_sim, TickSimulation};
+use shardspan_core::BoundingBox3D;
+use shardspan_gameplay::village::{
+    bootstrap_village_plugins_and_structures, bootstrap_village_world,
+};
+use shardspan_node::{run_node_daemon_with_sim, TickSimulation};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
