@@ -38,7 +38,7 @@ ring = "0.17"
 rmp-serde = "1.3"
 jsonwebtoken = "9.3"
 futures-util = "0.3.31"
-proptest = "1.6"
+proptest = "1.12.0"
 tempfile = "3.14"
 
 [workspace.lints.clippy]
